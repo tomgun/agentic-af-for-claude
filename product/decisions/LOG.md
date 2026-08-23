@@ -51,3 +51,9 @@
   remains the home for Cursor/Copilot/Codex parity if multitool demand returns. Its
   CONTINUATION.md records the pause-time state and resume order. Learnings from this repo are
   backported there consciously, never assumed to sync.
+- 2026-08-23 [proof] Phase-2 done-gate reality check, three live firings: (1) the gate
+  PR's own first CI run went red — three reverse_ownership findings demanding F-003's
+  flip before its code could land (self-catch, runs/32645631142); (2) lying proof PR #8
+  went red with two co_change findings naming F-001 (code touched, no tests/docs,
+  runs/32645646433); (3) a Sync-Waived: F-001 all: trailer turned the same PR green
+  (runs/32646028856) — closed unmerged. Existence ≠ activation: verified for F-003.
