@@ -1,7 +1,7 @@
 ---
 id: F-005
 title: Init & adoption
-status: in-progress
+status: shipped
 parent: null
 blocked: null
 personas: [adopter, maintainer]
@@ -60,4 +60,31 @@ activation kills the old repo's wiring-theater failure mode.
 
 ## Acceptance review
 
-(pending — written by the verifier at /af:done)
+- verdict: match
+- reviewed-sha: 148e259
+- date: 2026-08-23
+- R1: pass — all deliverables asserted genuinely (valid starter feature, +x hooks,
+  exact hooksPath command, adopter ci.yml sans pytest, CLAUDE.md append ==5 lines
+  with inline marker, byte-idempotent rerun).
+- R2: pass — baseline = adoption commit's parent, full X...A adoption range gated
+  green via real run_gate, grandfathered edit passes, new unowned file blocks,
+  budgets skipped only on a schema-valid baseline.
+- R3: pass — vendored bin/af + every af_lib/*.py byte-identical to source; offline
+  is structural (hook runs under a PATH holding only python3).
+- R4: pass — each partial install exits 1 naming the piece; crashed vendored module
+  is a wiring failure not a findings-pass (C4); unborn-HEAD fallback and exact rerun
+  message verified, rerun writes the baseline.
+- R5: pass — .new staged with current template/source bytes, originals
+  byte-unchanged, per-file diff instructions, stale .new overwritten on next
+  --upgrade (C7).
+- docs: adoption.md truthful on 7 spot-checks incl. the self-grant paragraph
+  (matches gate.py and the verifier's independent live attack), the greenfield
+  rerun path (run live), ancestor rule, self-verify contract, framework-vs-adopter
+  ci.yml difference; checks.md's loose "exists" wording fixed to schema-valid in
+  the review commit.
+- notes: D1 verified independently in a tmp repo — minting baseline.json into an
+  af-managed repo yields the not-self-grantable finding and the backdoor file still
+  blocks; garbage baselines never disable budgets. Dogfood real on this repo:
+  .githooks executable, core.hooksPath=.githooks, af status clean (hooks line
+  honestly pends on F-006's half). F-007 R5 tracks the settings.json + presets
+  deferral. 27/27 green at 148e259.
