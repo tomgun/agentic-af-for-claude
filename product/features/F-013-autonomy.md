@@ -1,0 +1,40 @@
+---
+id: F-013
+title: Autonomy (/af:auto + CI mode)
+status: backlog
+parent: null
+blocked: null
+personas: [maintainer]
+owns:
+  code: [commands/auto.md, .github/workflows/auto.yml]
+  tests: [tests/test_auto.py]
+  docs: [docs/autonomy.md]
+requirements:
+  - id: R1
+    must: "/af:auto N loops over the Queue running spec-check → plan → panel → build → verify → PR per feature, each implementation in a fresh subagent on its own branch"
+    test: "python3 -m pytest tests/test_auto.py::test_local_queue_loop -q"
+  - id: R2
+    must: "Features with blocked: set are skipped and surfaced; the human merges every PR — autonomy never merges to main"
+    test: "python3 -m pytest tests/test_auto.py::test_skips_blocked_human_merges -q"
+  - id: R3
+    must: "CI mode runs via claude-code-action with an explicit runner permission allowlist — never a blanket permission skip"
+    test: "python3 -m pytest tests/test_auto.py::test_ci_permission_allowlist -q"
+  - id: R4
+    must: "CI mode enforces max-turns and token budgets, and a failed run is reported as a PR comment, not a silent red job"
+    test: "python3 -m pytest tests/test_auto.py::test_budgets_and_failure_comment -q"
+---
+## Why
+
+Phase 4 — autonomy on top of the same gates, not around them: the bot ships one real backlog
+feature end-to-end, passing the identical walls, merged by a human. This feature gets its own
+mini-plan before build (parallel-PR semantics, runner permissions, and budgets are designed
+there, not here).
+
+## Notes / decisions
+
+- 2026-08-23 seeded from founding plan (Phase 4) / old-repo capability F-029 + cap 9
+  (Autonomous Workflows / Autonomous Formal Profile; profile → command, human still merges).
+
+## Acceptance review
+
+(pending — written by the verifier at /af:done)
