@@ -9,8 +9,8 @@ from pathlib import Path
 
 from af_lib import checks
 
-STRICT_HELP = ("reserved for CI; Phase 1: no additional checks "
-               "(reverse-ownership lands with F-003)")
+STRICT_HELP = ("with --gate: also blocks unowned tests and docs; "
+               "without a range it adds no checks")
 
 
 def _git_lines(root, *args) -> list:
@@ -48,6 +48,9 @@ def build_parser() -> argparse.ArgumentParser:
                      help="scope per-feature checks to features touched by the git "
                           "changed set; repo-global checks always run")
     chk.add_argument("--strict", action="store_true", help=STRICT_HELP)
+    chk.add_argument("--gate", metavar="BASE...HEAD",
+                     help="also run the diff gate checks (F-003) on the given "
+                          "committed range — see docs/gates.md")
     chk.set_defaults(func=cmd_check)
     return parser
 
@@ -57,12 +60,16 @@ def cmd_check(args) -> int:
     mode = "all" if args.all else "fast"
     changed = changed_set(root) if args.changed else None
     findings, n_features = checks.run_checks(root, mode=mode, changed=changed)
+    if args.gate:
+        from af_lib import gate
+        findings += gate.run_gate(root, args.gate, strict=args.strict)
     for f in findings:
         print(f"{f.check}: {f.path}: {f.message}")
     if findings:
         print(f"af check: {len(findings)} finding(s)")
         return 1
-    label = mode + ("+changed" if args.changed else "") + ("+strict" if args.strict else "")
+    label = (mode + ("+changed" if args.changed else "")
+             + ("+gate" if args.gate else "") + ("+strict" if args.strict else ""))
     print(f"af check: ok ({n_features} features, {label})")
     return 0
 

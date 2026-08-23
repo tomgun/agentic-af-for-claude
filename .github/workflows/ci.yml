@@ -13,4 +13,15 @@ jobs:
           fetch-depth: 0
       - run: python3 -m pip install pytest
       - run: python3 -m pytest tests/ -q
-      - run: ./bin/af check --all --strict
+      # explicit PR head sha, not the synthetic merge ref (C7)
+      - if: github.event_name == 'pull_request'
+        run: ./bin/af check --all --strict --gate "origin/${{ github.base_ref }}...${{ github.event.pull_request.head.sha }}"
+      # re-gate the FULL pushed range on main, not just the tip commit (C4, D3):
+      # catches PR-side ci.yml neutering and multi-commit direct pushes
+      - if: github.event_name == 'push'
+        run: |
+          BASE="${{ github.event.before }}"
+          if [ "$BASE" = "0000000000000000000000000000000000000000" ] || ! git cat-file -e "$BASE" 2>/dev/null; then
+            BASE="HEAD^"
+          fi
+          ./bin/af check --all --strict --gate "${BASE}...HEAD"

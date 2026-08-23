@@ -51,6 +51,22 @@ def test_modes_and_ci_workflow(tmp_path):
     p = run_af(root, "check", "--all", "--changed")
     assert p.returncode == 0, (p.stdout, p.stderr)
 
+    # --gate runs the F-003 diff gate on a committed range (empty range = green);
+    # a malformed range is fail-closed exit 1
+    p = run_af(root, "check", "--gate", "HEAD...HEAD")
+    assert p.returncode == 0 and "+gate" in p.stdout, (p.stdout, p.stderr)
+    p = run_af(root, "check", "--gate", "junk")
+    assert p.returncode == 1 and "BASE...HEAD" in p.stderr
+    # a RED range through the CLI: gate findings propagate to exit 1 (D10a —
+    # a gate whose findings the CLI drops would green the whole wall)
+    git(root, "checkout", "-q", "-b", "redrange")
+    write(root, "src/app.py", "app = 3\n")
+    git(root, "add", "-A")
+    git(root, "-c", "user.email=t@example.com", "-c", "user.name=t",
+        "commit", "-qm", "code only")
+    p = run_af(root, "check", "--gate", "HEAD~1...HEAD")
+    assert p.returncode == 1 and "co_change" in p.stdout, (p.stdout, p.stderr)
+
     # red fixture: shipped feature with a failing requirement test —
     # --fast exits 0 (no test execution), --all exits 1 with the finding
     red = mini_repo(tmp_path / "red", {
@@ -84,14 +100,21 @@ def test_modes_and_ci_workflow(tmp_path):
     assert p.returncode == 0, (p.stdout, p.stderr)
     assert run_af(sc, "check", "--all").returncode == 1
 
-    # the CI wall runs af check --all --strict with full history, job named wall
+    # the CI wall runs af check --all --strict --gate with full history, job
+    # named wall; PRs gate the explicit head sha, pushes to main re-gate the merge
     ci = (REPO / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
     assert "af check --all --strict" in ci
+    assert ('--gate "origin/${{ github.base_ref }}'
+            '...${{ github.event.pull_request.head.sha }}"') in ci
+    # push re-gate covers the FULL pushed range via event.before, with a HEAD^
+    # fallback for first pushes/unresolvable before-shas (D3)
+    assert 'BASE="${{ github.event.before }}"' in ci
+    assert '--gate "${BASE}...HEAD"' in ci
     assert "fetch-depth: 0" in ci
     assert "wall:" in ci
 
-    # --strict Phase-1 disclosure in --help (direct exec: bin/af is executable)
+    # --strict semantics disclosed in --help (direct exec: bin/af is executable)
     p = subprocess.run([str(AF), "check", "--help"], cwd=tmp_path,
                        capture_output=True, text=True, timeout=60)
     assert p.returncode == 0
-    assert "reserved for CI; Phase 1: no additional checks" in p.stdout
+    assert "also blocks unowned tests and docs" in p.stdout
