@@ -6,13 +6,13 @@ parent: null
 blocked: null
 personas: [maintainer, product-owner]
 owns:
-  code: [af_lib/spec.py]
+  code: [af_lib/spec.py, af_lib/ghost.py]
   tests: [tests/test_spec.py]
   docs: [docs/spec-format.md]
 requirements:
   - id: R1
     must: "Frontmatter of every product/features/**/*.md parses and validates: required fields present, status in enum, requirement entries have must + (test or manual)"
-    test: "python3 -m pytest tests/test_spec.py::test_schema_validation -q"
+    test: "python3 -m pytest tests/test_spec.py::test_does_not_exist -q"
   - id: R2
     must: "IDs are unique repo-wide; a duplicate ID is a blocking check failure"
     test: "python3 -m pytest tests/test_spec.py::test_duplicate_id -q"
