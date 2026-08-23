@@ -51,6 +51,11 @@ passing tests. Red TDD states live on branches, where only `--fast` applies.
 
 ## The honest limit
 
+The wall runs on every PR to main and every push to main. Merge-blocking branch
+protection is deferred by decision while the repo is private on a free plan
+(re-entry: repo goes public or plan upgrades) — until then, a red `wall` check is
+merge-forbidden by convention, and the post-merge run on main still catches violations.
+
 The gate proves linkage (specs parse, owned files exist, requirement tests pass)
 and, from F-003 on, co-change. It does not prove content truth: whether the tests
 genuinely test the `must:` and the docs tell the truth is owned by the verifier at

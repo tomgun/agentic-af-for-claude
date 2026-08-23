@@ -39,6 +39,14 @@
   findings and was closed unmerged; PR #2 ran the same wall green. Existence ≠ activation:
   verified. Merge-blocking half (branch protection) is blocked on a plan/visibility
   decision — recorded in F-002 blocked:.
+- 2026-08-23 [decision] Unprotected main accepted while the repo is private (Tomas,
+  resolving F-002 blocked:). The wall stays on every PR/push; a red check is
+  merge-forbidden by convention; re-entry for hard protection: repo public or plan
+  upgrade. F-002 R6 amended to match; F-002 shipped.
+- 2026-08-23 [decision] Git history is human-authored — no AI attribution (trailers or
+  footers) in commits/PRs (Tomas). Full history rewritten same day to scrub existing
+  trailers (trees identical; acceptance-review sha re-pinned 9d890e2 → f2a60d4).
+  Rule added to CLAUDE.md hard rules.
 - 2026-08-23 [decision] Correction (user): the old multitool repo is PAUSED, not archived — it
   remains the home for Cursor/Copilot/Codex parity if multitool demand returns. Its
   CONTINUATION.md records the pause-time state and resume order. Learnings from this repo are
