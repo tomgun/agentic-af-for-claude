@@ -13,5 +13,6 @@ for the full architecture, the multi-agent review record, and the build phases; 
 for values; `docs/ANTIPATTERNS.md` for the empirically earned hard rules; `product/BACKLOG.md`
 for what's next.
 
-Predecessor: [`agentic-framework`](https://github.com/tomgun/agentic-framework) (archived) —
-this rebuild distills its specs and lessons; see the founding plan for why.
+Predecessor: [`agentic-framework`](https://github.com/tomgun/agentic-framework) (multitool;
+paused — see its `CONTINUATION.md` for how development there resumes) — this rebuild distills
+its specs and lessons; see the founding plan for why.
