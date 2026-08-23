@@ -193,3 +193,13 @@ accept findings, judge fixes; one round sufficed.
 | A4 (minor) | settings.json defer must be tracked work, not a LOG line | **Accepted.** Requirement added to F-007's feature file in this PR |
 | A5 (minor) | CLAUDE.md loop line must not name pre-plugin /af: commands | **Accepted.** Mechanism-agnostic wording; waiver-trailer mechanism confirmed shipped (F-003) |
 | A3/A6/A7 | Adopter ci.yml status step keep; one-file init.py; dogfood step in-scope | Endorsements; load-bearing set protected (probe executes the hook with the C4 rule; exact hooksPath command string; fail-closed init; .new contract; R2 against the real gate; idempotent skip-on-exists; offline vendoring test; dogfood evidence) |
+
+Diff-critic round (post-build, verdict fix-first — findings D1–D5, all accepted):
+
+| # | Finding | Disposition |
+|---|---|---|
+| D1 (blocker) | Adopter mode self-grantable: one PR minting baseline.json strips the footprint exemption onto itself (PROVEN) and any parseable-or-not baseline file disabled budgets (PROVEN) | **Accepted.** Exemption keyed on baseline-at-base OR genuine-adoption range (zero features at base); in-range baseline into an af-managed repo = blocking finding; budgets need a schema-valid baseline; attack regression tests added (the old exemption test had encoded the hole as intended behavior — rewritten) |
+| D2 (blocker) | The candidate fails its own gate — F-005 still backlog while owning the new files | **Accepted.** Flipped in-progress in the implementation commit |
+| D3 (major) | Dogfood step from the plan absent | **Accepted.** Executed post-fix: CLAUDE.md inline marker, real `af init` run, .githooks committed, evidence in PR body |
+| D4 (minor) | init on a non-git dir scaffolds-then-crashes | **Accepted.** Early guard before any writes |
+| D5 (minor) | CLAUDE-append-without-trailing-newline untested | **Accepted as noted** (behavior verified correct by the critic; coverage rides the next touch of test_init) |

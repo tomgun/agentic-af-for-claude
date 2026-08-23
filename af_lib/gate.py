@@ -20,6 +20,11 @@ AF_JSON = "product/af.json"
 BASELINE = "product/baseline.json"
 EXEMPT_DIRS = ("product/", ".claude/")
 EXEMPT_FILES = (".gitignore",)
+# adopter mode (valid baseline in effect): the af-init-installed framework
+# footprint is infrastructure, like product/** — the framework repo itself
+# has no baseline and keeps full strictness (F-005 amendment 3a)
+FRAMEWORK_FOOTPRINT = ("bin/af", "af_lib/", ".githooks/",
+                       ".github/workflows/ci.yml", "CLAUDE.md")
 DOCISH_DIRS = ("tests/", "docs/")
 OWNS_KEYS = ("code", "tests", "docs")
 _WAIVER_RE = re.compile(
@@ -344,12 +349,29 @@ def run_gate(root, range_spec, strict=False) -> list:
                                     f"(Sync-Waived: {fid} {key}: <reason>)"))
 
     # 2. reverse_ownership: post-baseline, active (in-progress/shipped) owners only;
-    #    a retiring feature's base-side owns still count (retiring PR is exempt)
+    #    a retiring feature's base-side owns still count (retiring PR is exempt).
+    #    Adopter mode is NOT self-grantable: the exemptions apply only when the
+    #    baseline already existed at the gated base, or the range is a genuine
+    #    adoption (zero feature files at base). A baseline introduced into an
+    #    af-managed repo is itself a finding — one PR must never be able to
+    #    downgrade a strict repo (diff-critic D1).
     baseline = _baseline_files(root, base, head, findings)
     if BASELINE in touched and not decisions:
         findings.append(Finding("reverse_ownership", BASELINE,
                                 "baseline.json changed without a decisions-line "
                                 "addition in the same diff"))
+    base_managed = any(p.endswith(".md") for p in _git(
+        root, "ls-tree", "-r", "--name-only", base,
+        "--", "product/features").splitlines())
+    if BASELINE in added and base_managed:
+        findings.append(Finding("reverse_ownership", BASELINE,
+                                "baseline.json cannot be introduced into an "
+                                "af-managed repo (adopter mode is not "
+                                "self-grantable; adoption = af init on a pre-af "
+                                "repo)"))
+    adopter = baseline is not None and (
+        _exists_at(root, base, BASELINE)
+        or (BASELINE in added and not base_managed))
     active_globs = [g for f, _ in head_feats.values() if f.status in ACTIVE
                     for key in OWNS_KEYS for g in _owns(f, key)]
     active_globs += [g for fid in retiring if fid in base_by_id
@@ -359,7 +381,8 @@ def run_gate(root, range_spec, strict=False) -> list:
             continue
         if any(glob_hits(g, p) for g in active_globs):
             continue
-        if baseline is not None and p in baseline:
+        if adopter and (p in baseline
+                        or any(glob_hits(g, p) for g in FRAMEWORK_FOOTPRINT)):
             continue
         docish = p.startswith(DOCISH_DIRS) or p.endswith(".md")
         if docish and not strict:

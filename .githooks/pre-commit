@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# pre-commit hook installed by af init — the deterministic wall (see docs/adoption.md
+# in the framework repo); re-stage with: af init --upgrade
+set -euo pipefail
+cd "$(git rev-parse --show-toplevel)"
+exec ./bin/af check --fast --changed

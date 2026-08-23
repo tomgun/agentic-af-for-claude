@@ -120,6 +120,20 @@ def test_modes_and_ci_workflow(tmp_path):
     assert "also blocks unowned tests and docs" in p.stdout
 
 
+def test_init_subcommand_smoke(tmp_path):
+    # F-005: af init through bin/af on a fresh fixture — idempotent, exit 0
+    write(tmp_path, "app.py", "x = 1\n")
+    git(tmp_path, "init", "-q")
+    git(tmp_path, "add", "-A")
+    git(tmp_path, "-c", "user.email=t@example.com", "-c", "user.name=t",
+        "commit", "-qm", "pre-adoption")
+    p = run_af(tmp_path, "init")
+    assert p.returncode == 0, (p.stdout, p.stderr)
+    assert "did: self-verify" in p.stdout
+    p = run_af(tmp_path, "init")  # rerun: all steps skip, still exit 0
+    assert p.returncode == 0, (p.stdout, p.stderr)
+
+
 def test_status_subcommand_smoke(tmp_path):
     # F-004: the status subcommand renders through bin/af on a green fixture
     root = green_repo(tmp_path)
