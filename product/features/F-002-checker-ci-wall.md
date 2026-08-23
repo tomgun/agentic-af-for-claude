@@ -1,9 +1,9 @@
 ---
 id: F-002
 title: af check core + CI wall
-status: backlog
+status: in-progress
 parent: null
-blocked: null
+blocked: "Branch protection needs GitHub Pro or a public repo (API 403). Make agentic-af-for-claude public, upgrade, or accept an unprotected main? R6 (merge-blocking wall) and the shipped flip wait on this."
 personas: [maintainer]
 owns:
   code: [af_lib/checks.py, af_lib/cli.py, bin/af, .github/workflows/ci.yml]
@@ -20,11 +20,14 @@ requirements:
     must: "A duplicate feature ID anywhere under product/features/ is a blocking failure, and any internal exception in af check exits nonzero (fail-closed, never fail-open)"
     test: "python3 -m pytest tests/test_checks.py::test_duplicate_id_and_fail_closed -q"
   - id: R4
-    must: "Budget checks block when CLAUDE.md exceeds 60 lines or 6KB, or when custom LOC measured by cloc over bin/ af_lib/ .githooks/ (tests excluded) exceeds 3000"
+    must: "Budget checks block when CLAUDE.md exceeds 60 lines or 6KB, when custom LOC counted by af's built-in counter over bin/ af_lib/ .githooks/ (tests excluded; non-blank non-comment lines) exceeds 3000, or when counts exceed hooks 2, skills 8, commands 12, features 20"
     test: "python3 -m pytest tests/test_checks.py::test_budget_checks -q"
   - id: R5
     must: "af check supports --fast, --changed, and --all modes, and .github/workflows/ci.yml runs af check --all --strict with fetch-depth: 0 as the required status check"
     test: "python3 -m pytest tests/test_cli.py::test_modes_and_ci_workflow -q"
+  - id: R6
+    must: "Branch protection on main requires the CI wall job so a red check blocks merge; verified by activation evidence recorded in the acceptance review (PR blocked until green; lying-spec PR shown merge-blocked)"
+    manual: true
 ---
 ## Why
 
@@ -36,7 +39,48 @@ Phase 1's proof is that CI goes red when F-001's own spec lies.
 
 - 2026-08-23 seeded from founding plan (Phase 1) / old-repo capability F-009 + DEV-002 + cap 12
   (Quality Gates); shipped-requirement protection (cap 8) folds into this checker + F-003.
+- 2026-08-23 [decision] R4 reworded cloc → built-in counter (a gate must not depend on an
+  optional external tool) and count budgets folded in; R6 (manual) added for wall-activation
+  evidence. Plan review findings C1/C2/A1/A4.
+- 2026-08-23 [decision] Shipped flip deferred, status set in-progress with blocked: —
+  branch protection is unavailable on the private free-plan repo (per-plan escalation,
+  finding C2). Phase-1 red-CI proof ran and passed (see Acceptance review R6).
 
 ## Acceptance review
 
-(pending — written by the verifier at /af:done)
+- verdict: match
+- reviewed-sha: f2a60d4 (history rewritten 2026-08-23 to scrub attribution trailers;
+  tree byte-identical to the originally reviewed 9d890e2)
+- date: 2026-08-23
+- R1: test node passed; genuine — real-repo clean, bogus status → finding naming path +
+  `status` field, ParseError and zero-features-vacuous-pass are findings, run_checks wiring
+  asserted; finding→exit-1 mapping asserted in test_cli.
+- R2: test node passed; genuine — backlog/retired stay green with dead refs AND failing
+  test commands; shipped/in-progress tests execute (fail → finding with req id + command);
+  manual skipped; empty-owns finding; trailing-`/` subtree vs bare-dir; `--fast` never
+  executes tests; timeout = failure. The "every CI run" half is closed by ci.yml running
+  `--all` (asserted under R5).
+- R3: test node passed; genuine — duplicate ID across a subdirectory reaches run_checks;
+  fail-closed truly tested (run_checks monkeypatched to raise → cli.main returns 1,
+  error on stderr, never 0).
+- R4: test node passed; genuine and boundary-exact — 61 lines, 6144 vs 6145 bytes,
+  3000 vs 3001 LOC, counter semantics, hooks 3>2 + unparseable JSON, skills 9>8,
+  commands 13>12, features 21>20; green mini-repo clean.
+- R5: test node passed; genuine — four flag combos green; red fixture: `--fast` 0 /
+  `--all` 1; `--changed` scopes in and out while unscoped `--all` still fails; ci.yml
+  asserted to contain `af check --all --strict`, `fetch-depth: 0`, job `wall`;
+  `./bin/af check --all --strict` at repo root: ok (14 features), exit 0.
+- R6: blocked — the wall demonstrably works (PR #2 green: actions/runs/32637753629;
+  lying-spec PR #3 red with duplicate_id + ghost-file refs + dead pytest node,
+  `af check: 3 finding(s)`: actions/runs/32637820105, closed unmerged), but branch
+  protection returned 403 "Upgrade to GitHub Pro or make this repository public" —
+  merge-BLOCKING enforcement is impossible on this private free-plan repo; human
+  decision needed (make public / upgrade / accept unprotected main).
+- docs: docs/checks.md truthful — scoping, modes, `--changed` set, exact budget
+  definitions, exit semantics, honest-limit all match the implementation; only
+  unverified claim is the cosmetic "<2s" for `--fast`.
+- notes: verdict `match` covers R1–R5 content truth only; the shipped flip is explicitly
+  deferred pending R6 (blocked: set). Reviewed the working tree at 9d890e2 including the
+  two critic-fix files in that commit. R5's test proves workflow content, not GitHub's
+  "required" designation — that evidence lives in R6 and is half-satisfied (red proof
+  exists, blocking does not).
