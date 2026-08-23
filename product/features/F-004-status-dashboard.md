@@ -1,7 +1,7 @@
 ---
 id: F-004
 title: Status dashboard
-status: backlog
+status: shipped
 parent: null
 blocked: null
 personas: [maintainer, product-owner]
@@ -40,4 +40,28 @@ fail-soft — a bad merge must never brick the dashboard.
 
 ## Acceptance review
 
-(pending — written by the verifier at /af:done)
+- verdict: match
+- reviewed-sha: 84cede4
+- date: 2026-08-23
+- R1: pass — all five positions asserted incl. precedence collisions (blocked>building,
+  PR>building, shipped never merges) plus a byte-level repo snapshot proving nothing
+  is stored.
+- R2: pass — blocked block occupies the lines immediately after the header, question
+  verbatim, everything else strictly after.
+- R3: pass — queue top with stale-skip, empty-vs-missing-section distinction, failing
+  fast-check surfacing, full wiring probe (core.hooksPath + hooks.json +
+  settings-registration, F-006-pending suffix both ways).
+- R4: pass — real subprocess on corrupt frontmatter: exit 0, path under
+  `unparseable (1):`, valid features still render; handler catch-all yields exactly
+  one degraded line exit 0 while `af check` on the same repo still exits 1.
+- R5: pass — golden full-output equality pins the quiet surface; --verbose is a
+  strict superset; gh degrade on nonzero exit AND a 5s hang bounded <4.5s proves the
+  3s timeout.
+- docs: truthful — precedence, queue grammar/three-way, verdict-token-value-ignored,
+  gh degrade + files cap, degraded one-liner + CI consumer, probe semantics,
+  --verbose additivity all match code; checks.md cross-ref and CLAUDE.md
+  session-start line updated.
+- notes: real-repo runs clean (F-004 correctly derived awaiting-merge #9 pre-flip).
+  Pre-flip gate evidence: exactly three reverse_ownership findings on F-004's new
+  files — the gate demanding this flip. Non-blocking observation: no direct test
+  with a non-approve verdict value (documented behavior).
