@@ -33,5 +33,7 @@ CLAUDE.md ≤60 lines & ≤6KB · Claude Code hooks = 2 · skills ≤8 · comman
 custom LOC ≤3000 (cloc over bin/ af_lib/ .githooks/, excl. tests) · features ≤20 at v1.0.
 
 ## Old repo
-`/Users/tomas/code/agentic-framework` is the archived design-history reference: read-only,
-via subagent, by absolute path. Never a dependency; never copy code from it.
+`/Users/tomas/code/agentic-framework` (multitool predecessor) is PAUSED, not archived — its
+CONTINUATION.md is the resume contract if multitool demand returns. From here treat it as a
+read-only design-history reference: via subagent, by absolute path. Never a dependency;
+never copy code from it. Multitool-relevant learnings are backported consciously, never assumed.

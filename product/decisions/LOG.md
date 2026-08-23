@@ -23,3 +23,7 @@
   adopting repos; no PyPI until a second external adopter exists.
 - 2026-08-23 [decision] Monorepo support via optional `area:` label + path-scoped owns +
   `common` NFR files — composition, not machinery.
+- 2026-08-23 [decision] Correction (user): the old multitool repo is PAUSED, not archived — it
+  remains the home for Cursor/Copilot/Codex parity if multitool demand returns. Its
+  CONTINUATION.md records the pause-time state and resume order. Learnings from this repo are
+  backported there consciously, never assumed to sync.
