@@ -34,6 +34,11 @@
 - 2026-08-23 [decision] Phase-1 bootstrap PRs are agent-authored and human-merged; the
   acceptance-review reviewed-sha refers to the implementation head, with the review commit
   allowed on top (exact gate rule = F-003 design input; F-002 plan review, finding C13).
+- 2026-08-23 [proof] Phase-1 reality check ran: lying-spec PR #3 (duplicate ID, ghost
+  owned file, dead pytest node on in-progress F-001) turned the CI wall red with 3
+  findings and was closed unmerged; PR #2 ran the same wall green. Existence ≠ activation:
+  verified. Merge-blocking half (branch protection) is blocked on a plan/visibility
+  decision — recorded in F-002 blocked:.
 - 2026-08-23 [decision] Correction (user): the old multitool repo is PAUSED, not archived — it
   remains the home for Cursor/Copilot/Codex parity if multitool demand returns. Its
   CONTINUATION.md records the pause-time state and resume order. Learnings from this repo are
