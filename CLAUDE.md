@@ -1,0 +1,37 @@
+# CLAUDE.md — Agentic AF for Claude (constitution)
+
+This repo IS the framework AND its first dogfood project: a product-management-for-agents
+Claude Code plugin + one small deterministic checker (`af`). Read `product/VISION.md` when
+planning. `docs/ANTIPATTERNS.md` is law for plan reviews.
+
+## Session start
+Run `af status` first (once Phase 1 lands; until then: read `product/BACKLOG.md` + `git log -5`).
+State is DERIVED — there is no STATUS.md and no session log. Never create one.
+
+## The loop
+`/af:spec` → `/af:plan` (critic + advocate panel, max 2 rounds) → `/af:build` → `/af:done`
+(verifier subagent → `## Acceptance review` with verdict + head SHA). Until the plugin exists
+(Phase 3), follow the same steps manually per `product/plans/2026-08-founding-plan.md`.
+
+## Hard rules
+- Shipped = code + tests + docs all match the spec. The gate enforces linkage and co-change;
+  the verifier and the human merge own content truth. Humans accept by merging (shipped ≠ accepted).
+- One feature = one file in `product/features/` (YAML frontmatter is the machine half).
+  One feature = one PR. Status changes ride inside the feature's own PR — never separate
+  state-flush commits.
+- Small batches, essential context: fresh subagent per work unit; load the feature file, its
+  plan, its `owns` files, VISION, ANTIPATTERNS — nothing else. 5–10 files per commit.
+- No advisory gates. No fail-open. No sentinel or mirror files. No machine-local memory —
+  all agent-instructing knowledge is committed to git.
+- Decisions → `product/decisions/LOG.md` (append-only, committed with the work it belongs to).
+  Architecturally significant ones → `product/decisions/ADR-NNN.md`.
+- Escalate uncertainty by setting `blocked:` in the feature file — never by guessing.
+- Never fabricate APIs, data, or behavior. Check for existing implementations before creating.
+
+## Budgets (CI-enforced from Phase 1; raising one = ci.yml edit + LOG entry)
+CLAUDE.md ≤60 lines & ≤6KB · Claude Code hooks = 2 · skills ≤8 · commands ≤12 ·
+custom LOC ≤3000 (cloc over bin/ af_lib/ .githooks/, excl. tests) · features ≤20 at v1.0.
+
+## Old repo
+`/Users/tomas/code/agentic-framework` is the archived design-history reference: read-only,
+via subagent, by absolute path. Never a dependency; never copy code from it.

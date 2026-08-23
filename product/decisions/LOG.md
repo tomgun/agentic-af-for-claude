@@ -1,0 +1,25 @@
+# Decision log (append-only; entries committed with the work they belong to)
+
+- 2026-08-23 [decision] Founded v6 as a new repo (`agentic-af-for-claude`), extract-and-rebuild
+  from the old framework's specs and lessons — never porting code. Old repo
+  (`agentic-framework`) archived as read-only design history. Rationale + full multi-agent
+  review record: product/plans/2026-08-founding-plan.md.
+- 2026-08-23 [decision] Claude Code–first; no Cursor/Copilot/Codex parity (old repo's own
+  verdict: "a fiction maintained at significant cost").
+- 2026-08-23 [decision] Shipped = code + tests + docs match the spec; enforcement split into a
+  mechanical gate (linkage, co-change, verdict consumption) and a content-review layer
+  (verifier subagent + human merge). Shipped ≠ accepted — humans accept by merging.
+- 2026-08-23 [decision] No Stop hook in v1 (user-confirmed): sessions are not work units;
+  walls sit at commit/push/merge; SessionStart dashboard is the recovery net. Promotion rule
+  is the re-entry path.
+- 2026-08-23 [decision] Budgets: CLAUDE.md ≤60 lines/≤6KB, hooks = 2, skills ≤8, commands ≤12,
+  custom LOC ≤3000, features ≤20 at v1.0. CI-enforced from Phase 1; raising one requires a
+  ci.yml edit + an entry here.
+- 2026-08-23 [decision] wip_limit default 2, evaluated against main; backlog → shipped in a
+  single PR allowed; a PR may only flip status of features it touches.
+- 2026-08-23 [decision] Waivers = commit trailers only (`Sync-Waived: F-NNN <part>: <reason>`),
+  one channel; PR-body parsing is the named re-entry path if squash-merge eats trailers.
+- 2026-08-23 [decision] Distribution v1 = plugin from the GitHub repo + `af` vendored into
+  adopting repos; no PyPI until a second external adopter exists.
+- 2026-08-23 [decision] Monorepo support via optional `area:` label + path-scoped owns +
+  `common` NFR files — composition, not machinery.
