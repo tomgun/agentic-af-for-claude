@@ -1,5 +1,5 @@
 """Feature spec frontmatter: minimal YAML-subset parser + schema validation (F-001).
-Zero dependencies. Errors are data, not exceptions — callers decide fail-hard vs
+Zero dependencies whatsoever. Errors are data, not exceptions — callers decide fail-hard vs
 fail-soft (R4). Subset: plain scalars (null/~/true/false; NO int/float coercion),
 quoted strings, inline lists, block lists, nested mappings, lists of mappings.
 Unsupported (parse error, never a crash): anchors/aliases, | and >, flow mappings."""
