@@ -1,9 +1,9 @@
 ---
 id: F-002
 title: af check core + CI wall
-status: in-progress
+status: shipped
 parent: null
-blocked: "Branch protection needs GitHub Pro or a public repo (API 403). Make agentic-af-for-claude public, upgrade, or accept an unprotected main? R6 (merge-blocking wall) and the shipped flip wait on this."
+blocked: null
 personas: [maintainer]
 owns:
   code: [af_lib/checks.py, af_lib/cli.py, bin/af, .github/workflows/ci.yml]
@@ -26,7 +26,7 @@ requirements:
     must: "af check supports --fast, --changed, and --all modes, and .github/workflows/ci.yml runs af check --all --strict with fetch-depth: 0 as the required status check"
     test: "python3 -m pytest tests/test_cli.py::test_modes_and_ci_workflow -q"
   - id: R6
-    must: "Branch protection on main requires the CI wall job so a red check blocks merge; verified by activation evidence recorded in the acceptance review (PR blocked until green; lying-spec PR shown merge-blocked)"
+    must: "The CI wall runs on every PR to main and every push to main, with activation evidence recorded in the acceptance review (a real green run and a lying-spec run gone red). Merge-blocking branch protection is deferred by decision — re-entry: repo goes public or plan upgrades"
     manual: true
 ---
 ## Why
@@ -45,6 +45,10 @@ Phase 1's proof is that CI goes red when F-001's own spec lies.
 - 2026-08-23 [decision] Shipped flip deferred, status set in-progress with blocked: —
   branch protection is unavailable on the private free-plan repo (per-plan escalation,
   finding C2). Phase-1 red-CI proof ran and passed (see Acceptance review R6).
+- 2026-08-23 [decision] Human resolution of blocked:: unprotected main accepted while the
+  repo is private (Tomas). R6 amended accordingly — wall-on-every-PR/push + activation
+  evidence is the requirement; merge-blocking protection has a named re-entry path
+  (repo public or plan upgrade). Status flipped to shipped; humans accept by merging.
 
 ## Acceptance review
 
@@ -70,17 +74,18 @@ Phase 1's proof is that CI goes red when F-001's own spec lies.
   `--all` 1; `--changed` scopes in and out while unscoped `--all` still fails; ci.yml
   asserted to contain `af check --all --strict`, `fetch-depth: 0`, job `wall`;
   `./bin/af check --all --strict` at repo root: ok (14 features), exit 0.
-- R6: blocked — the wall demonstrably works (PR #2 green: actions/runs/32637753629;
-  lying-spec PR #3 red with duplicate_id + ghost-file refs + dead pytest node,
-  `af check: 3 finding(s)`: actions/runs/32637820105, closed unmerged), but branch
-  protection returned 403 "Upgrade to GitHub Pro or make this repository public" —
-  merge-BLOCKING enforcement is impossible on this private free-plan repo; human
-  decision needed (make public / upgrade / accept unprotected main).
+- R6: verified (manual, amended 2026-08-23) — the wall demonstrably runs on PRs and
+  main pushes (PR #2 green: actions/runs/32637753629; lying-spec PR #3 red with
+  duplicate_id + ghost-file refs + dead pytest node, `af check: 3 finding(s)`:
+  actions/runs/32637820105, closed unmerged; post-merge main push green:
+  actions/runs/32641976646). Branch protection returned 403 on the private free plan;
+  the human resolved blocked: by accepting an unprotected main (decision in Notes),
+  and R6 was amended to match — the human decision IS the manual verification.
 - docs: docs/checks.md truthful — scoping, modes, `--changed` set, exact budget
   definitions, exit semantics, honest-limit all match the implementation; only
   unverified claim is the cosmetic "<2s" for `--fast`.
-- notes: verdict `match` covers R1–R5 content truth only; the shipped flip is explicitly
-  deferred pending R6 (blocked: set). Reviewed the working tree at 9d890e2 including the
-  two critic-fix files in that commit. R5's test proves workflow content, not GitHub's
-  "required" designation — that evidence lives in R6 and is half-satisfied (red proof
-  exists, blocking does not).
+- notes: verdict `match` covers R1–R5 content truth; R6 (manual) verified per its
+  amended text after the human resolved blocked:. Reviewed the working tree at the
+  implementation head (f2a60d4, identical tree to 9d890e2) with the review/flip commits
+  on top per the C13 convention. R5's test proves workflow content; the "required"
+  designation is deferred with R6's protection half (named re-entry path).
