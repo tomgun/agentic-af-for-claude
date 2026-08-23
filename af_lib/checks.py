@@ -4,9 +4,10 @@ af_lib.spec: run_checks parses once and shares the result across checks."""
 from __future__ import annotations
 
 import json
+import re
 import subprocess
 from dataclasses import dataclass
-from fnmatch import fnmatch
+from functools import lru_cache
 from pathlib import Path
 
 from af_lib import spec
@@ -215,16 +216,37 @@ def check_budgets(root) -> list:
     return out
 
 
-def _glob_hits(pattern: str, path: str) -> bool:
+@lru_cache(maxsize=None)
+def _glob_re(pattern: str):
+    out, i = [], 0
+    while i < len(pattern):
+        if pattern.startswith("**", i):
+            out.append(".*")
+            i += 2
+        elif pattern[i] == "*":
+            out.append("[^/]*")
+            i += 1
+        elif pattern[i] == "?":
+            out.append("[^/]")
+            i += 1
+        else:
+            out.append(re.escape(pattern[i]))
+            i += 1
+    return re.compile("^" + "".join(out) + "$")
+
+
+def glob_hits(pattern: str, path: str) -> bool:
+    """The one owns-glob ↔ diff-path matcher (shared with af_lib.gate):
+    `*`/`?` never cross `/`, `**` does, trailing `/` = the directory subtree."""
     if pattern.endswith("/"):
         return path.startswith(pattern)
-    return path == pattern or fnmatch(path, pattern)
+    return path == pattern or bool(_glob_re(pattern).match(path))
 
 
 def _touched(root, f, changed) -> bool:
     if _rel(f.path, root) in changed:
         return True
-    return any(_glob_hits(g, c) for _, g in _owns_globs(f) for c in changed)
+    return any(glob_hits(g, c) for _, g in _owns_globs(f) for c in changed)
 
 
 def run_checks(root, mode="fast", changed=None, timeout=300):

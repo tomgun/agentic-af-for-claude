@@ -1,0 +1,78 @@
+---
+summary: "af check --gate — the diff gate on git ranges: checks, waiver grammar, freshness rule, retire semantics, honest limits"
+---
+
+# The done gate (`af check --gate BASE...HEAD`)
+
+The gate (F-003, `af_lib/gate.py`) checks a **committed** git range — the PR range
+`origin/main...HEAD` in CI, `HEAD^...HEAD` on every push to main. It never reads the
+working tree. One severity: every finding blocks. Fail-closed: a malformed range,
+an unexpected git failure, or an unparseable feature file on **either** side of the
+range is a finding or an exit 1, never a skip — base absence is derived only from
+diff status letter `A`. Pure renames (`git diff -M100%`) are exempt from co-change
+and reverse ownership; a rename with edits is a delete+add and gets gated.
+
+## Checks
+
+| Check | Trigger | Rule | Exemptions / waivers |
+|---|---|---|---|
+| `feature_files` | a `product/features/**/*.md` is deleted, fails to parse at base or head, or **changes its `id` in place** | finding — retire instead, files are history; unparseable base/head cannot be gated, fix forward; ids are permanent (an in-place id change would strip every shipped protection) | pure renames of feature files (same `id`) |
+| `co_change` | diff ∩ `owns.code` of a feature **active (in-progress/shipped) on either side**, owns taken as base∪head union | diff must also intersect that feature's `owns.tests` AND `owns.docs`; empty owns lists demand nothing | `Sync-Waived:` trailer (grammar below); the feature retiring in this diff; pure renames |
+| `reverse_ownership` | file added/modified outside the exempt set `product/**`, `.claude/**`, `.gitignore` | must be owned by an **in-progress or shipped** feature (backlog ownership does not satisfy) or by a feature retiring in this diff; unowned code blocks always, unowned `tests/**`, `docs/**`, `*.md` block in `--strict` | files existing at the `product/baseline.json` commit are grandfathered — the baseline commit must be an **ancestor of the gated base** (never minted inside the range), and touching baseline.json needs a decisions-line addition |
+| `shipped_requirements` | parsed `requirements:` **or `owns:`** of a feature **shipped at base** differ base→head | the same diff must add non-whitespace content to that file's `## Notes / decisions` section (parsed-section comparison, not hunks) | — |
+| `status_flip` | `status:` differs base→head (same file, same id) | the diff must touch ≥1 owned file — the feature's own file subtracted and **exempt-zone paths ineligible** (`product/**` listed in owns is not a flip ticket) | flips to `retired` (check `shipped_flip`); new files have no flip — but new-at-shipped routes to `shipped_flip` |
+| `wip_limit` | every gated range | in-progress count **on the head tree** ≤ `wip_limit` (default 2; `product/af.json`, schema exactly `{"wip_limit": <int>}` — anything else is a finding); any diff touching af.json needs a decisions-line addition (LOG.md or a feature's Notes) in the same diff | — |
+| `shipped_flip` | a feature is `shipped` at head and wasn't at base (including a new file entering at shipped), or flips to `retired` | shipped: `verdict: match` + two-part freshness (below); retired: a decisions entry in the same diff; owns released; requirement-test deletion allowed | — |
+
+## Waiver grammar (pinned)
+
+```
+Sync-Waived: (F|NFR)-NNN (tests|docs|all): <non-empty reason>
+Sync-Waived: refactor: <non-empty reason>          # repo-wide
+```
+
+Commit-message trailers in the gated range, nothing else. A line starting
+`Sync-Waived:` that does not match the grammar, or that names an unknown feature id,
+is itself a finding — malformed waivers are loud, never silently inert. Waivers are
+cheap to grant and impossible to grant silently; counting them is deferred to F-014.
+Squash-merges lose trailers — merge commits are the practice. Any message body line
+matching the grammar counts (not just the trailer block), and a waiver on a commit
+later reverted within the same range still waives — both visible in `git log`.
+
+"Decisions-line addition" (af.json, baseline.json, retiring) means **non-whitespace
+growth** of `product/decisions/LOG.md` or of a feature's `## Notes / decisions`
+section — whitespace-only or line-shuffling touches don't qualify.
+
+## The freshness rule (shipped flips)
+
+A flip to shipped requires an `## Acceptance review` with `verdict: match` whose
+`reviewed-sha` resolves, is an ancestor of the gated head, and satisfies both:
+
+1. the feature's parsed `requirements:` AND `owns:` are **identical** at
+   reviewed-sha and head — the spec cannot drift after review;
+2. `git diff reviewed-sha..head` restricted to the owns globs **as parsed at
+   reviewed-sha** is empty, the feature file itself excluded (only its status line
+   and review section may change, guaranteed by 1).
+
+So the review/flip commits sit on top of the reviewed sha and change nothing owned.
+
+## Retire semantics
+
+Deleting a feature file is blocked — flip `status: retired` instead (the file is
+history). A retiring diff requires a decisions entry (the feature's Notes or
+LOG.md), is exempt from co-change, releases the feature's owns from all gates, and
+may delete the feature's requirement tests.
+
+## Honest limits (named, not discovered)
+
+`pull_request` CI runs the PR's **own** ci.yml, so a PR can neuter the gate — the
+push-to-main re-gate (the full pushed range, `event.before...HEAD`) turns main red
+right after; with branch protection deferred, red-on-main is the loudest available
+alarm. A **pure rename** can move a file out of its owner's globs silently — refs and
+reverse-ownership catch it on its next modification; a rename that also edits the
+file is a delete+add, so renaming a feature file must ride its own no-edit diff
+(a rename cannot carry a status flip). **Freshness is blind** to post-review edits of
+shared files outside the feature's owns. Two racing PRs can each pass `wip_limit`
+and exceed it at merge — the main re-gate catches it right after (the window is the
+time between the merges). Owns globs use the shared matcher: `*`/`?` never cross
+`/`, `**` does, trailing `/` is the subtree.

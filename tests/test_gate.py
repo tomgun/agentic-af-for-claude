@@ -1,0 +1,454 @@
+"""F-003 R1-R5: af_lib.gate. Fixture repos are tmp_path git repos with real
+history (base tag + scenario branches); the real repo is never touched."""
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+REPO = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(REPO))
+
+from af_lib import gate  # noqa: E402
+from tests.test_checks import feature, mini_repo, write  # noqa: E402
+
+FEAT = "product/features/F-100-x.md"
+
+
+def git(cwd, *args):
+    subprocess.run(["git", "-c", "user.email=t@e.co", "-c", "user.name=t", *args],
+                   cwd=cwd, capture_output=True, check=True, text=True)
+
+
+def out(cwd, *args):
+    return subprocess.run(["git", *args], cwd=cwd, capture_output=True,
+                          text=True, check=True).stdout.strip()
+
+
+def snap(root, *msgs):
+    git(root, "add", "-A")
+    args = []
+    for m in msgs or ("c",):
+        args += ["-m", m]
+    git(root, "commit", "-q", *args)
+
+
+def grepo(tmp_path, files):
+    root = mini_repo(tmp_path, files)
+    git(root, "init", "-q")
+    snap(root, "base")
+    git(root, "tag", "base")
+    return root
+
+
+def branch(root, name):
+    git(root, "checkout", "-q", "-b", name, "base")
+
+
+def gated(root, name, strict=False):
+    return gate.run_gate(root, f"base...{name}", strict=strict)
+
+
+OWNED = dict(code="[src/a.py]", tests="[tests/test_a.py]", docs="[docs/a.md]")
+OWNED_FILES = {"src/a.py": "a = 1\n", "tests/test_a.py": "def test_a(): pass\n",
+               "docs/a.md": "a\n"}
+
+
+def test_co_change_and_waiver(tmp_path):
+    root = grepo(tmp_path, {FEAT: feature("F-100", "in-progress", **OWNED),
+                            **OWNED_FILES})
+    # blocked: owned code touched, tests+docs untouched -> two findings
+    branch(root, "s1")
+    write(root, "src/a.py", "a = 2\n")
+    snap(root, "wip")
+    fnds = gated(root, "s1")
+    assert len(fnds) == 2 and all(f.check == "co_change" for f in fnds)
+    assert any("owns.tests" in f.message for f in fnds)
+    assert any("owns.docs" in f.message for f in fnds)
+    # feature-scoped all-waiver greens it
+    branch(root, "s2")
+    write(root, "src/a.py", "a = 3\n")
+    snap(root, "wip", "Sync-Waived: F-100 all: emergency fix")
+    assert gated(root, "s2") == []
+    # tests-only waiver leaves the docs half blocked
+    branch(root, "s3")
+    write(root, "src/a.py", "a = 4\n")
+    snap(root, "wip", "Sync-Waived: F-100 tests: covered elsewhere")
+    fnds = gated(root, "s3")
+    assert len(fnds) == 1 and "owns.docs" in fnds[0].message
+    # repo-wide refactor waiver
+    branch(root, "s4")
+    write(root, "src/a.py", "a = 5\n")
+    snap(root, "wip", "Sync-Waived: refactor: mechanical rename pass")
+    assert gated(root, "s4") == []
+    # malformed trailer, empty reason, unknown id: all loud findings
+    branch(root, "s5")
+    write(root, "src/a.py", "a = 6\n")
+    snap(root, "wip", "Sync-Waived: bogus stuff")
+    assert any("malformed" in f.message for f in gated(root, "s5"))
+    branch(root, "s6")
+    write(root, "src/a.py", "a = 7\n")
+    snap(root, "wip", "Sync-Waived: F-100 docs:")
+    assert any("malformed" in f.message for f in gated(root, "s6"))
+    branch(root, "s7")
+    write(root, "src/a.py", "a = 8\n")
+    snap(root, "wip", "Sync-Waived: F-999 all: sounds legit")
+    fnds = gated(root, "s7")
+    assert any("unknown feature F-999" in f.message for f in fnds)
+    assert any(f.check == "co_change" and "owns." in f.message for f in fnds)
+    # pure rename: exempt (co_change and reverse_ownership)
+    branch(root, "s8")
+    (root / "src/a.py").rename(root / "src/a2.py")
+    snap(root, "mv")
+    assert gated(root, "s8", strict=True) == []
+    # base-side-owns dodge: narrowing owns.code in the same diff still gates
+    branch(root, "s9")
+    write(root, "src/a.py", "a = 9\n")
+    write(root, FEAT, feature("F-100", "in-progress", code="[]",
+                              tests="[tests/test_a.py]", docs="[docs/a.md]"))
+    snap(root, "dodge")
+    fnds = gated(root, "s9")
+    assert sum(f.check == "co_change" for f in fnds) == 2
+    # narrowing also orphans the file: reverse_ownership catches the head side
+    assert sum(f.check == "reverse_ownership" for f in fnds) == 1
+    # retiring in this diff exempts co-change (owned code touched, no tests/docs)
+    branch(root, "s11")
+    write(root, "src/a.py", "a = 11\n")
+    write(root, FEAT, feature("F-100", "retired", **OWNED)
+          + "## Notes / decisions\n- 2026-08-23 [decision] retired\n")
+    snap(root, "retire with last touch")
+    assert gated(root, "s11") == []
+    # green: code + tests + docs co-change
+    branch(root, "s10")
+    write(root, "src/a.py", "a = 10\n")
+    write(root, "tests/test_a.py", "def test_a(): assert True\n")
+    write(root, "docs/a.md", "a v10\n")
+    snap(root, "full")
+    assert gated(root, "s10") == []
+
+
+def test_reverse_ownership(tmp_path):
+    # two-commit base: legacy.py exists at the baseline commit, the rest after
+    root = mini_repo(tmp_path, {"src/legacy.py": "old = 1\n"})
+    git(root, "init", "-q")
+    snap(root, "c1")
+    c1 = out(root, "rev-parse", "HEAD")
+    write(root, FEAT, feature("F-100", "in-progress", code="[src/a.py]"))
+    write(root, "product/features/F-101-b.md",
+          feature("F-101", "backlog", code="[src/b.py]"))
+    write(root, "src/a.py", "a = 1\n")
+    write(root, "src/b.py", "b = 1\n")
+    write(root, ".gitignore", "*.pyc\n")
+    write(root, "product/baseline.json", json.dumps({"commit": c1}))
+    snap(root, "c2")
+    git(root, "tag", "base")
+    # unowned new code blocked; in-progress-owned change green
+    branch(root, "r1")
+    write(root, "src/new.py", "n = 1\n")
+    write(root, "src/a.py", "a = 2\n")
+    snap(root)
+    fnds = gated(root, "r1")
+    assert [f.path for f in fnds] == ["src/new.py"]
+    assert fnds[0].check == "reverse_ownership"
+    # backlog ownership does NOT satisfy
+    branch(root, "r2")
+    write(root, "src/b.py", "b = 2\n")
+    snap(root)
+    assert [f.path for f in gated(root, "r2")] == ["src/b.py"]
+    # unowned tests/docs/md: strict-only
+    branch(root, "r3")
+    write(root, "tests/test_new.py", "def test_n(): pass\n")
+    write(root, "docs/new.md", "n\n")
+    write(root, "notes.md", "n\n")
+    snap(root)
+    assert gated(root, "r3") == []
+    fnds = gated(root, "r3", strict=True)
+    assert len(fnds) == 3 and all("--strict" in f.message for f in fnds)
+    # exempt set: product/**, .claude/**, .gitignore
+    branch(root, "r4")
+    write(root, "product/plans/x.md", "p\n")
+    write(root, ".claude/settings.json", "{}\n")
+    write(root, ".gitignore", "*.pyc\n*.log\n")
+    snap(root)
+    assert gated(root, "r4", strict=True) == []
+    # baseline grandfathers legacy.py, never new files
+    branch(root, "r5")
+    write(root, "src/legacy.py", "old = 2\n")
+    write(root, "src/new2.py", "n = 2\n")
+    snap(root)
+    assert [f.path for f in gated(root, "r5")] == ["src/new2.py"]
+    # bad baseline.json: finding, and grandfathering is off (fail-closed)
+    branch(root, "r6")
+    write(root, "product/baseline.json", '{"commit": "zzz", "extra": 1}')
+    write(root, "src/legacy.py", "old = 3\n")
+    snap(root)
+    fnds = gated(root, "r6")
+    assert any("schema" in f.message and f.path.endswith("baseline.json")
+               for f in fnds)
+    assert any(f.path == "src/legacy.py" for f in fnds)
+
+    # self-serve baseline kill switch (D2): a baseline minted INSIDE the range
+    # cannot grandfather its own backdoor, and touching baseline.json needs a
+    # decisions line
+    branch(root, "r7")
+    write(root, "src/backdoor.py", "b = 1\n")
+    snap(root, "sneak in code")
+    inside = out(root, "rev-parse", "HEAD")
+    write(root, "product/baseline.json", json.dumps({"commit": inside}))
+    snap(root, "bless it")
+    fnds = gated(root, "r7")
+    assert any("ancestor of the gated base" in f.message for f in fnds)
+    assert any("decisions-line" in f.message for f in fnds)
+    assert any(f.path == "src/backdoor.py" for f in fnds)
+
+    # retiring feature's base-side owns still satisfy reverse ownership (D8)
+    branch(root, "r8")
+    write(root, FEAT, feature("F-100", "retired", code="[src/a.py]")
+          + "## Notes / decisions\n- 2026-08-23 [decision] retired\n")
+    write(root, "src/a.py", "a = 99\n")
+    snap(root)
+    assert gated(root, "r8", strict=True) == []
+
+
+NOTES = "## Notes / decisions\n\n- 2026-08-23 seeded\n"
+
+
+def test_shipped_requirements_protection(tmp_path):
+    root = grepo(tmp_path, {
+        FEAT: feature("F-100", "shipped", **OWNED) + NOTES, **OWNED_FILES})
+    changed = feature("F-100", "shipped", reqs=[("R1", "changed", "true")], **OWNED)
+    # blocked bare: requirements changed, notes untouched
+    branch(root, "q1")
+    write(root, FEAT, changed + NOTES)
+    snap(root)
+    fnds = gated(root, "q1")
+    assert len(fnds) == 1 and fnds[0].check == "shipped_requirements"
+    # green with a decisions-line addition
+    branch(root, "q2")
+    write(root, FEAT, changed + NOTES + "- 2026-08-23 [decision] R1 amended\n")
+    snap(root)
+    assert gated(root, "q2") == []
+    # whitespace-only addition still blocked
+    branch(root, "q3")
+    write(root, FEAT, changed + NOTES + "\n   \n")
+    snap(root)
+    assert len(gated(root, "q3")) == 1
+    # owns changes of a shipped feature need the same ceremony (D6)
+    widened = feature("F-100", "shipped", code="[src/a.py, src/anything/]",
+                      tests="[tests/test_a.py]", docs="[docs/a.md]")
+    branch(root, "q4")
+    write(root, FEAT, widened + NOTES)
+    write(root, "src/anything/evil.py", "e = 1\n")
+    snap(root, "widen", "Sync-Waived: F-100 all: nothing to see")
+    fnds = gated(root, "q4", strict=True)
+    assert any(f.check == "shipped_requirements" and "owns" in f.message
+               for f in fnds)
+    branch(root, "q5")
+    write(root, FEAT, widened + NOTES + "- 2026-08-23 [decision] owns widened\n")
+    write(root, "src/anything/fine.py", "f = 1\n")
+    snap(root, "widen", "Sync-Waived: F-100 all: infra move")
+    assert gated(root, "q5", strict=True) == []
+
+    # id-change laundering: in-place id swap strips every protection -> blocked (D1)
+    branch(root, "q6")
+    write(root, FEAT, feature("F-777", "in-progress",
+                              reqs=[("R1", "gutted", "true")], **OWNED) + NOTES)
+    write(root, "src/a.py", "a = 666\n")
+    write(root, "tests/test_a.py", "def test_a(): pass  # gutted\n")
+    write(root, "docs/a.md", "gutted\n")
+    snap(root, "launder")
+    fnds = gated(root, "q6")
+    assert any(f.check == "feature_files" and "ids are permanent" in f.message
+               for f in fnds)
+
+    # a base-side feature file that fails to parse is a gate finding
+    bad = grepo(tmp_path / "bad", {
+        "product/features/F-999-bad.md": "---\nid: [unclosed\n---\nbody\n"})
+    branch(bad, "b1")
+    write(bad, "product/plans/n.md", "n\n")
+    snap(bad)
+    fnds = gated(bad, "b1")
+    assert any(f.check == "feature_files" and "unparseable at base" in f.message
+               for f in fnds)
+
+
+def test_status_flip_and_wip_limit(tmp_path):
+    root = grepo(tmp_path, {
+        FEAT: feature("F-100", "backlog", code="[src/a.py]"),
+        "product/features/F-101-y.md": feature("F-101", "in-progress",
+                                               code="[src/b.py]"),
+        "product/features/F-102-z.md": feature("F-102", "backlog",
+                                               code="[src/c.py]"),
+        "src/a.py": "a = 1\n", "src/b.py": "b = 1\n", "src/c.py": "c = 1\n"})
+    # drive-by flip: only the feature's own file touched (subtracted) -> blocked
+    branch(root, "w1")
+    write(root, FEAT, feature("F-100", "in-progress", code="[src/a.py]"))
+    snap(root)
+    fnds = gated(root, "w1")
+    assert len(fnds) == 1 and fnds[0].check == "status_flip"
+    # flip + owned-file touch, wip 2 <= 2: green
+    branch(root, "w2")
+    write(root, FEAT, feature("F-100", "in-progress", code="[src/a.py]"))
+    write(root, "src/a.py", "a = 2\n")
+    snap(root)
+    assert gated(root, "w2") == []
+
+    def three_wip(name, extra=None):
+        branch(root, name)
+        write(root, FEAT, feature("F-100", "in-progress", code="[src/a.py]"))
+        write(root, "product/features/F-102-z.md",
+              feature("F-102", "in-progress", code="[src/c.py]"))
+        write(root, "src/a.py", "a = 3\n")
+        write(root, "src/c.py", "c = 3\n")
+        for rel, text in (extra or {}).items():
+            write(root, rel, text)
+        snap(root)
+        return gated(root, name)
+
+    # 3 in-progress at head > default 2: blocked
+    fnds = three_wip("w3")
+    assert len(fnds) == 1 and fnds[0].check == "wip_limit" and "3 in-progress" in fnds[0].message
+    # af.json raise honored when a decisions line rides along
+    fnds = three_wip("w4", {"product/af.json": '{"wip_limit": 3}',
+                            "product/decisions/LOG.md": "- 2026-08-23 raised wip\n"})
+    assert fnds == []
+    # af.json touched without a decisions line: blocked
+    fnds = three_wip("w5", {"product/af.json": '{"wip_limit": 3}'})
+    assert len(fnds) == 1 and "decisions-line" in fnds[0].message
+    # bad af.json (unknown key): schema finding, default limit still enforced
+    fnds = three_wip("w6", {"product/af.json": '{"wip_limit": 3, "x": 1}',
+                            "product/decisions/LOG.md": "- 2026-08-23 raised wip\n"})
+    assert any('{"wip_limit": <int>}' in f.message for f in fnds)
+    assert any("3 in-progress" in f.message for f in fnds)
+    # whitespace-only LOG.md touch is NOT a decisions line (D4)
+    fnds = three_wip("w7", {"product/af.json": '{"wip_limit": 3}',
+                            "product/decisions/LOG.md": "\n\n\n"})
+    assert any("decisions-line" in f.message for f in fnds)
+    # wip_limit: 0 and true violate the one-key int>=1 schema
+    fnds = three_wip("w8", {"product/af.json": '{"wip_limit": 0}',
+                            "product/decisions/LOG.md": "- 2026-08-23 note\n"})
+    assert any('{"wip_limit": <int>}' in f.message for f in fnds)
+    fnds = three_wip("w9", {"product/af.json": '{"wip_limit": true}',
+                            "product/decisions/LOG.md": "- 2026-08-23 note2\n"})
+    assert any('{"wip_limit": <int>}' in f.message for f in fnds)
+
+    # exempt-zone paths listed in owns are not flip tickets (D5)
+    branch(root, "w10")
+    write(root, FEAT, feature("F-100", "in-progress",
+                              code="[src/a.py]",
+                              docs="[product/decisions/LOG.md]"))
+    write(root, "product/decisions/LOG.md", "- 2026-08-23 free ticket?\n")
+    snap(root)
+    fnds = gated(root, "w10")
+    assert any(f.check == "status_flip" for f in fnds)
+
+
+def test_shipped_flip_and_retire(tmp_path):
+    root = grepo(tmp_path, {FEAT: feature("F-100", "in-progress", **OWNED),
+                            **OWNED_FILES})
+
+    def review(sha, verdict="match"):
+        return f"## Acceptance review\n- verdict: {verdict}\n- reviewed-sha: {sha}\n"
+
+    def impl(name, n):
+        branch(root, name)
+        write(root, "src/a.py", f"a = {n}\n")
+        write(root, "tests/test_a.py", f"def test_a(): assert {n}\n")
+        write(root, "docs/a.md", f"a v{n}\n")
+        snap(root, "impl")
+        return out(root, "rev-parse", "HEAD")
+
+    # clean flip: verdict match, fresh reviewed-sha, review commit on top
+    r = impl("ok", 1)
+    write(root, FEAT, feature("F-100", "shipped", **OWNED) + review(r))
+    snap(root, "ship")
+    assert gated(root, "ok") == []
+    # no review at all
+    impl("norev", 2)
+    write(root, FEAT, feature("F-100", "shipped", **OWNED))
+    snap(root, "ship")
+    fnds = gated(root, "norev")
+    assert len(fnds) == 1 and fnds[0].check == "shipped_flip"
+    # verdict mismatch
+    r = impl("mism", 3)
+    write(root, FEAT, feature("F-100", "shipped", **OWNED) + review(r, "mismatch"))
+    snap(root, "ship")
+    assert any("verdict: match" in f.message for f in gated(root, "mism"))
+    # stale: owned file edited after the review
+    r = impl("stale", 4)
+    write(root, FEAT, feature("F-100", "shipped", **OWNED) + review(r))
+    snap(root, "ship")
+    write(root, "src/a.py", "a = 44\n")
+    snap(root, "sneaky edit")
+    assert any("after review" in f.message for f in gated(root, "stale"))
+    # requirements edited post-review -> parsed-identical rule blocks
+    r = impl("reqs", 5)
+    write(root, FEAT, feature("F-100", "shipped",
+                              reqs=[("R1", "different", "true")], **OWNED) + review(r))
+    snap(root, "ship")
+    assert any("stale" in f.message for f in gated(root, "reqs"))
+    # owns narrowed post-review -> same rule blocks
+    r = impl("owns", 6)
+    write(root, FEAT, feature("F-100", "shipped", code="[src/a.py]",
+                              tests="[tests/test_a.py]", docs="[]") + review(r))
+    snap(root, "ship")
+    assert any("stale" in f.message for f in gated(root, "owns"))
+    # unresolvable reviewed-sha
+    impl("ghost", 7)
+    write(root, FEAT, feature("F-100", "shipped", **OWNED) + review("0" * 40))
+    snap(root, "ship")
+    assert any("does not resolve" in f.message for f in gated(root, "ghost"))
+    # resolvable but not an ancestor of the gated head
+    branch(root, "side")
+    write(root, "docs/a.md", "side\n")
+    snap(root, "side")
+    side = out(root, "rev-parse", "HEAD")
+    impl("nonanc", 8)
+    write(root, FEAT, feature("F-100", "shipped", **OWNED) + review(side))
+    snap(root, "ship")
+    assert any("not an ancestor" in f.message for f in gated(root, "nonanc"))
+    # new file entering at shipped routes through the freshness check
+    n_feat = "product/features/F-200-n.md"
+    n_owns = dict(code="[src/n.py]", tests="[tests/test_n.py]", docs="[docs/n.md]")
+    branch(root, "new")
+    write(root, "src/n.py", "n = 1\n")
+    write(root, "tests/test_n.py", "def test_n(): pass\n")
+    write(root, "docs/n.md", "n\n")
+    write(root, n_feat, feature("F-200", "in-progress", **n_owns))
+    snap(root, "seed")
+    r = out(root, "rev-parse", "HEAD")
+    write(root, n_feat, feature("F-200", "shipped", **n_owns) + review(r))
+    snap(root, "ship")
+    assert gated(root, "new") == []
+    branch(root, "newbad")
+    write(root, "src/m.py", "m = 1\n")
+    write(root, "product/features/F-201-m.md",
+          feature("F-201", "shipped", code="[src/m.py]"))
+    snap(root, "no review")
+    fnds = gated(root, "newbad")
+    assert len(fnds) == 1 and fnds[0].check == "shipped_flip"
+    # deleting a feature file is blocked - retire instead
+    branch(root, "del")
+    (root / FEAT).unlink()
+    snap(root, "rm")
+    fnds = gated(root, "del")
+    assert any(f.check == "feature_files" and "retire instead" in f.message
+               for f in fnds)
+    # retire: decisions entry present, owns released, test deletion allowed
+    branch(root, "ret")
+    write(root, FEAT, feature("F-100", "retired", **OWNED)
+          + "## Notes / decisions\n- 2026-08-23 [decision] retired\n")
+    (root / "tests/test_a.py").unlink()
+    snap(root, "retire")
+    assert gated(root, "ret") == []
+    # retire without a decisions entry: blocked
+    branch(root, "retbad")
+    write(root, FEAT, feature("F-100", "retired", **OWNED))
+    snap(root, "retire")
+    assert any("decisions entry" in f.message for f in gated(root, "retbad"))
+    # fail-closed: nonsense ranges raise (the CLI maps this to exit 1)
+    with pytest.raises(Exception):
+        gate.run_gate(root, "nonsense...alsobad")
+    with pytest.raises(Exception):
+        gate.run_gate(root, "no-dots-here")
