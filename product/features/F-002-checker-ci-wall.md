@@ -49,7 +49,8 @@ Phase 1's proof is that CI goes red when F-001's own spec lies.
 ## Acceptance review
 
 - verdict: match
-- reviewed-sha: 9d890e2
+- reviewed-sha: f2a60d4 (history rewritten 2026-08-23 to scrub attribution trailers;
+  tree byte-identical to the originally reviewed 9d890e2)
 - date: 2026-08-23
 - R1: test node passed; genuine — real-repo clean, bogus status → finding naming path +
   `status` field, ParseError and zero-features-vacuous-pass are findings, run_checks wiring
