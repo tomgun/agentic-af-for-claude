@@ -28,6 +28,25 @@ Each requirement: `id` (`R1`, `R2`, …), `must` (one testable sentence), and ei
 `test` (ANY shell command run from repo root; exit 0 = requirement holds) or `manual: true`
 (human-verified at `/af:done`, recorded in the Acceptance review).
 
+## Frontmatter YAML subset (the contract `af_lib/spec.py` parses)
+
+Zero-dependency by design: `af` implements a strict YAML subset, not full YAML.
+Supported: `key: value` mappings; nested mappings by indentation (spaces only);
+inline lists `[a, b]`; block lists (`- item`); lists of mappings (`requirements:`);
+plain scalars (`null`/`~`/empty → null, `true`/`false` → bool; **no int/float
+coercion — everything else is a string**); single/double-quoted strings; `#`
+comments (full-line, or after whitespace outside a quoted value).
+
+Rejected with a `line N:` error (never silently misread): anchors/aliases (`&`/`*`),
+multiline scalars (`|`/`>`), flow mappings (`{}`), tabs in indentation, duplicate
+keys, mis-indented block lists under a key (`owns: - x`), bare `-` values,
+empty or nested items in inline lists, unterminated quotes/lists.
+
+Deliberate deviations from full YAML: quotes are special only at a value/item start
+(an apostrophe in prose is text, so `blocked: what's next? # ask` parses as intended);
+unquoted `: ` inside a plain value is accepted (`blocked: use X: or Y?`) even though
+strict YAML errors — quote the value if other YAML tooling must read the file.
+
 ## Body sections
 
 - `## Why` — intent, context, links. Starting rough is OK: 2–3 bullets are a valid spec;
@@ -35,8 +54,10 @@ Each requirement: `id` (`R1`, `R2`, …), `must` (one testable sentence), and ei
 - `## Notes / decisions` — dated entries; **required in the same diff whenever the
   `requirements` of a `shipped` feature change** (shipped protection).
 - `## Acceptance review` — written by the verifier subagent at `/af:done`: `verdict: match|mismatch`,
-  `reviewed-sha: <PR head>`, per-requirement notes. The gate refuses a shipped flip without
-  `verdict: match` at the current head SHA.
+  `reviewed-sha: <implementation head>`, per-requirement notes. The gate refuses a shipped
+  flip without `verdict: match` at the implementation head; the commit(s) writing the
+  review/flip themselves may sit on top of the reviewed sha (exact gate rule lands with
+  F-003 — a head that only appends review/flip content to the reviewed sha is valid).
 
 ## Status semantics
 
@@ -44,7 +65,9 @@ Each requirement: `id` (`R1`, `R2`, …), `must` (one testable sentence), and ei
   "…when this PR merges". A PR may flip `status:` only for features whose owned files it touches.
 - `backlog` — may reference not-yet-written tests (planning precedes code).
 - `in-progress` — counted against `wip_limit` (default 2, evaluated against main);
-  tests must pass at `/af:done` and at merge-to-main. `backlog → shipped` in one PR is allowed.
+  tests must pass at `/af:done` and on **every CI run** (main is always green — an
+  in-progress feature on main has passing tests; red TDD states live on branches, where
+  only `--fast` checks apply). `backlog → shipped` in one PR is allowed.
 - `shipped` — requirement tests pass on **every** CI run (regression wall); requirements
   changes need a decisions entry; code+tests+docs match the spec (verifier-attested, human-accepted).
 - `retired` — file stays as history; `owns` are released from all gates; its requirement

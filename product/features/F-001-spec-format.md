@@ -34,6 +34,10 @@ workflow — consumes this format, so it ships first and this very file is its f
 
 - 2026-08-23 [decision] Format defined in docs/spec-format.md; this feature is in-progress until
   the Phase 1 parser (af_lib/spec.py) validates the format against its own spec files in CI.
+- 2026-08-23 shipping condition met: the parser landed via PR #1, and the CI wall (PR #2)
+  runs it against the repo's own spec files on every run (green on main). This PR adds the
+  YAML-subset contract + status-semantics/reviewed-sha clarifications to docs/spec-format.md
+  (plan-review findings C4/C13, diff-critic finding F4) and flips to shipped.
 
 ## Acceptance review
 
