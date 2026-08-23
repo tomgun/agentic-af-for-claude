@@ -5,7 +5,8 @@ summary: "af check --gate — the diff gate on git ranges: checks, waiver gramma
 # The done gate (`af check --gate BASE...HEAD`)
 
 The gate (F-003, `af_lib/gate.py`) checks a **committed** git range — the PR range
-`origin/main...HEAD` in CI, `HEAD^...HEAD` on every push to main. It never reads the
+`origin/main...HEAD` in CI, and the full pushed range (`event.before...HEAD`, falling
+back to `HEAD^` for first pushes) on every push to main. It never reads the
 working tree. One severity: every finding blocks. Fail-closed: a malformed range,
 an unexpected git failure, or an unparseable feature file on **either** side of the
 range is a finding or an exit 1, never a skip — base absence is derived only from

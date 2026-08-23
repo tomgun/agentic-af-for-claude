@@ -1,7 +1,7 @@
 ---
 id: F-003
 title: Done gate
-status: backlog
+status: shipped
 parent: null
 blocked: null
 personas: [maintainer]
@@ -50,4 +50,37 @@ grant, impossible to grant silently, counted by /af:retro.
 
 ## Acceptance review
 
-(pending — written by the verifier at /af:done)
+- verdict: match
+- reviewed-sha: 35b6e00
+- date: 2026-08-23
+- R1: test_co_change_and_waiver passed; genuinely asserts tests-AND-docs blocking,
+  all/scoped/refactor waiver grammar with loud malformed/empty-reason/unknown-id
+  findings, pure-rename exemption (-M100%), the base-side owns-narrowing dodge, and
+  the retiring exemption.
+- R2: test_reverse_ownership passed; genuinely asserts backlog-ownership-does-not-
+  satisfy, exempt set product/**+.claude/**+.gitignore, strict-only unowned
+  tests/docs/*.md, baseline grandfathering incl. the inside-range baseline kill
+  switch and fail-closed bad schema, retiring base-owns.
+- R3: test_shipped_requirements_protection passed; genuinely asserts requirements AND
+  owns changes of a shipped feature blocked without non-whitespace Notes growth
+  (whitespace-only rejected), owns-widening laundering, in-place id-change
+  permanence, unparseable-base finding.
+- R4: test_status_flip_and_wip_limit passed; genuinely asserts drive-by flip blocked
+  (own file subtracted), exempt-zone owns not a flip ticket, head-tree wip count vs
+  default 2, af.json schema/ceremony incl. whitespace-LOG and 0/true rejections;
+  "every gated range" holds in code (check runs unconditionally).
+- R5: test_shipped_flip_and_retire passed; genuinely asserts verdict:match required,
+  unresolvable and non-ancestor reviewed-sha, both freshness parts (parsed-identical
+  reqs/owns + zero owned-file drift, feature file excluded), new-at-shipped routing,
+  delete-blocked/retire-instead, retire needs decisions entry and may delete tests,
+  fail-closed ranges.
+- docs: gates.md (table, waiver grammar, two-part freshness with globs as parsed at
+  reviewed-sha, baseline-ancestor rule, id-permanence, exempt-zone flip
+  ineligibility, glob semantics, CI ranges) and checks.md --gate/--strict rows all
+  match gate.py and ci.yml as implemented.
+- notes: self-catch evidence — `af check --gate origin/main...HEAD --strict` at the
+  pre-flip head exited 1 with exactly three reverse_ownership findings on F-003's own
+  files (the gate demanding its own flip; same on gate PR #7's first CI run,
+  actions/runs/32645631142). Lying-proof PR #8 red with two co_change findings naming
+  F-001 (actions/runs/32645646433); waiver-green demonstration recorded post-flip in
+  LOG.
