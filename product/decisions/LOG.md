@@ -23,6 +23,17 @@
   adopting repos; no PyPI until a second external adopter exists.
 - 2026-08-23 [decision] Monorepo support via optional `area:` label + path-scoped owns +
   `common` NFR files — composition, not machinery.
+- 2026-08-23 [decision] Custom-LOC budget measured by af's built-in counter (non-blank,
+  non-#-comment lines over bin/ af_lib/ .githooks/, tests excluded), not cloc: a gate must
+  not depend on an optional external tool. Semantics pinned in docs/checks.md; CLAUDE.md
+  budget line edited accordingly. (F-002 plan review, finding C1.)
+- 2026-08-23 [decision] `af check --all` (= every CI run) executes requirement tests of
+  in-progress AND shipped features: main is always green; red TDD states live on branches,
+  where only --fast applies. spec-format.md's "at merge-to-main" phrasing gets a clarifying
+  edit in F-001's shipping PR. (F-002 plan review, finding C4.)
+- 2026-08-23 [decision] Phase-1 bootstrap PRs are agent-authored and human-merged; the
+  acceptance-review reviewed-sha refers to the implementation head, with the review commit
+  allowed on top (exact gate rule = F-003 design input; F-002 plan review, finding C13).
 - 2026-08-23 [decision] Correction (user): the old multitool repo is PAUSED, not archived — it
   remains the home for Cursor/Copilot/Codex parity if multitool demand returns. Its
   CONTINUATION.md records the pause-time state and resume order. Learnings from this repo are

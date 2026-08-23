@@ -30,7 +30,7 @@ State is DERIVED — there is no STATUS.md and no session log. Never create one.
 
 ## Budgets (CI-enforced from Phase 1; raising one = ci.yml edit + LOG entry)
 CLAUDE.md ≤60 lines & ≤6KB · Claude Code hooks = 2 · skills ≤8 · commands ≤12 ·
-custom LOC ≤3000 (cloc over bin/ af_lib/ .githooks/, excl. tests) · features ≤20 at v1.0.
+custom LOC ≤3000 (af's built-in counter over bin/ af_lib/ .githooks/, excl. tests) · features ≤20 at v1.0.
 
 ## Old repo
 `/Users/tomas/code/agentic-framework` (multitool predecessor) is PAUSED, not archived — its

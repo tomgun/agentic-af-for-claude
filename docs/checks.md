@@ -1,0 +1,60 @@
+---
+summary: "af check — the deterministic wall: checks, modes, budgets, exit semantics"
+---
+
+# af check
+
+`./bin/af check` runs the deterministic checks from the repo root. One severity:
+every finding blocks (exit 1). No advisory tier, no warnings.
+
+## Checks and status scoping
+
+| Check | What it verifies | Scoping |
+|---|---|---|
+| `schema` | every `product/features/**/*.md` parses (parse errors are findings) and validates against [spec-format](spec-format.md); errors name path + field. Zero feature files / missing `product/features` is itself a finding — the gate never passes vacuously | all files; the vacuous-gate check is repo-global |
+| `duplicate_id` | feature IDs unique repo-wide | repo-global |
+| `refs` | every `owns` glob matches ≥1 existing file (trailing `/` = the directory subtree); `owns.code+tests+docs` all empty is a finding | `in-progress` + `shipped` only; `backlog`/`retired` fully exempt (dead refs stay green — planning precedes code) |
+| `tests` | each requirement's `test:` command exits 0 (shell, repo root, 300s timeout; timeout = failure) | `--all` mode only; `shipped` + `in-progress` features; never `backlog`/`retired`; `manual: true` requirements skipped |
+| `budgets` | component budgets (table below) | repo-global |
+
+## Modes
+
+| Mode | Runs |
+|---|---|
+| `--fast` (default) | schema, duplicate_id, refs, budgets — no test execution, <2s |
+| `--all` | fast set + requirement tests of `shipped` AND `in-progress` features |
+| `--changed` | modifier on either mode: per-feature work (schema of feature files, refs, test execution) restricted to features whose feature file or `owns` globs intersect the changed set (`git diff --name-only origin/main...HEAD`, fallback `HEAD` diff, ∪ staged ∪ untracked). Repo-global checks always run |
+| `--strict` | modifier reserved for CI; **Phase 1: no additional checks (reverse-ownership lands with F-003)** — `--help` discloses this |
+
+**In-progress tests run on every `--all` run** — hence on every CI run. Main is the
+source of truth and main is always green; an in-progress feature on main must have
+passing tests. Red TDD states live on branches, where only `--fast` applies.
+
+## Budgets (exact semantics — one implementation, `af_lib/checks.py`)
+
+| Budget | Limit | Definition |
+|---|---|---|
+| CLAUDE.md | ≤60 lines AND ≤6144 bytes | bytes on disk; missing CLAUDE.md is a finding |
+| custom LOC | ≤3000 | built-in counter (not cloc — a gate must not depend on an optional external tool). Files under `bin/`, `af_lib/`, `.githooks/` with `.py`/`.sh` extension, or a `#!` first line regardless of extension; a line counts if non-empty after `strip()` and not starting with `#`. Docstrings and trailing-comment lines count as code. `tests/` excluded by construction |
+| Claude hooks | ≤2 | total `"type": "command"` entries across all events in `hooks/hooks.json`; 0 if the file is absent; unparseable JSON is a finding |
+| skills | ≤8 | count of `skills/*/SKILL.md` |
+| commands | ≤12 | count of `commands/*.md` |
+| features | ≤20 | count of `F-*.md` under `product/features/` (recursive) |
+
+## Exit semantics
+
+| Outcome | Output | Exit |
+|---|---|---|
+| clean | `af check: ok (M features, mode)` | 0 |
+| findings | one line per finding `check: path: message`, then `af check: N finding(s)` | 1 |
+| internal error | one line on stderr | 1 — **fail-closed: enforcement code that crashes denies, it never allows** |
+
+## The honest limit
+
+The gate proves linkage (specs parse, owned files exist, requirement tests pass)
+and, from F-003 on, co-change. It does not prove content truth: whether the tests
+genuinely test the `must:` and the docs tell the truth is owned by the verifier at
+`/af:done` and by the human who accepts by merging. Known structural evasions —
+enforcement code parked outside the counted dirs, hooks declared in
+`.claude/settings.json` instead of `hooks/hooks.json` — are likewise review-owned:
+the budget counter measures the pinned scope, reviewers own the intent.

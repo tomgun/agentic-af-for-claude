@@ -1,0 +1,234 @@
+"""F-002 R1-R4: af_lib.checks. Fixtures are tmp_path mini-repos; real-repo
+assertions are library-level only (never subprocess `af check --all` at root)."""
+import sys
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(REPO))
+
+from af_lib import checks, cli, spec  # noqa: E402
+
+GREEN_CLAUDE = "# CLAUDE.md\nrules\n"
+
+
+def write(root, rel, text):
+    p = root / rel
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(text, encoding="utf-8")
+    return p
+
+
+def feature(fid, status, code="[]", tests="[]", docs="[]", reqs=None):
+    reqs = reqs if reqs is not None else [("R1", "does a thing", "true")]
+    lines = ["---", f"id: {fid}", f"title: feature {fid}", f"status: {status}",
+             "owns:", f"  code: {code}", f"  tests: {tests}", f"  docs: {docs}",
+             "requirements:"]
+    for rid, must, test in reqs:
+        lines += [f"  - id: {rid}", f'    must: "{must}"']
+        lines += ["    manual: true"] if test == "MANUAL" else [f'    test: "{test}"']
+    lines += ["---", "## Why", "body"]
+    return "\n".join(lines) + "\n"
+
+
+def mini_repo(tmp_path, files):
+    write(tmp_path, "CLAUDE.md", GREEN_CLAUDE)
+    (tmp_path / "product" / "features").mkdir(parents=True, exist_ok=True)
+    for rel, text in files.items():
+        write(tmp_path, rel, text)
+    return tmp_path
+
+
+def test_schema_validation_all_files(tmp_path):
+    # real repo, library-level: every feature file parses and validates clean
+    feats, errs = spec.load_features(REPO)
+    assert feats and not errs
+    assert checks.check_schema(feats, errs) == []
+    assert checks.check_nonempty(REPO, feats, errs) == []
+
+    # schema violation -> finding naming path + field
+    bad = mini_repo(tmp_path / "bad", {
+        "product/features/F-100-x.md": feature("F-100", "bogus-status")})
+    feats, errs = spec.load_features(bad)
+    fnds = checks.check_schema(feats, errs)
+    assert any("F-100-x.md" in f.path and "status" in f.message for f in fnds)
+
+    # a ParseError (broken frontmatter) is a finding too
+    corrupt = mini_repo(tmp_path / "corrupt", {
+        "product/features/F-101-y.md": "---\nid: [unclosed\n---\nbody\n"})
+    feats, errs = spec.load_features(corrupt)
+    fnds = checks.check_schema(feats, errs)
+    assert errs and any(f.check == "schema" and "F-101-y.md" in f.path for f in fnds)
+
+    # zero feature files must never pass vacuously
+    empty = mini_repo(tmp_path / "empty", {})
+    feats, errs = spec.load_features(empty)
+    fnds = checks.check_nonempty(empty, feats, errs)
+    assert len(fnds) == 1 and "no features found" in fnds[0].message
+
+    # wiring: the composed run_checks pipeline surfaces both finding families
+    fnds, _ = checks.run_checks(bad, mode="fast")
+    assert any(f.check == "schema" and "status" in f.message for f in fnds)
+    fnds, _ = checks.run_checks(empty, mode="fast")
+    assert any("no features found" in f.message for f in fnds)
+
+
+def test_status_scoped_refs(tmp_path):
+    # backlog: dead owns refs and a failing test command stay fully green
+    r1 = mini_repo(tmp_path / "backlog", {
+        "product/features/F-100-b.md": feature(
+            "F-100", "backlog", code="[nope/missing.py]", tests="[tests/none.py]",
+            reqs=[("R1", "later", "false")])})
+    feats, _ = spec.load_features(r1)
+    assert checks.check_refs(r1, feats) == []
+    assert checks.check_tests(r1, feats) == []
+
+    # retired with dead refs: also green
+    r2 = mini_repo(tmp_path / "retired", {
+        "product/features/F-101-r.md": feature(
+            "F-101", "retired", code="[gone/old.py]", reqs=[("R1", "was", "false")])})
+    feats, _ = spec.load_features(r2)
+    assert checks.check_refs(r2, feats) == []
+    assert checks.check_tests(r2, feats) == []
+
+    # shipped: tests execute; pass green / fail -> finding with req id + command;
+    # manual: true skipped
+    r3 = mini_repo(tmp_path / "shipped", {
+        "src/x.py": "x = 1\n", "tests/test_x.py": "def test_x(): pass\n",
+        "docs/x.md": "x\n",
+        "product/features/F-102-s.md": feature(
+            "F-102", "shipped", code="[src/x.py]", tests="[tests/test_x.py]",
+            docs="[docs/x.md]",
+            reqs=[("R1", "ok", "true"), ("R2", "bad", "false"),
+                  ("R3", "human", "MANUAL")])})
+    feats, _ = spec.load_features(r3)
+    assert checks.check_refs(r3, feats) == []
+    fnds = checks.check_tests(r3, feats)
+    assert len(fnds) == 1 and "R2" in fnds[0].message and "false" in fnds[0].message
+
+    # in-progress: refs enforced (dead glob + empty owns), tests run in --all scope
+    r4 = mini_repo(tmp_path / "inprog", {
+        "src/y.py": "y = 1\n",
+        "product/features/F-103-i.md": feature(
+            "F-103", "in-progress", code="[src/y.py]", tests="[tests/missing.py]",
+            reqs=[("R1", "wip", "false")]),
+        "product/features/F-104-e.md": feature("F-104", "in-progress")})
+    feats, _ = spec.load_features(r4)
+    ref_fnds = checks.check_refs(r4, feats)
+    assert any("F-103" in f.message and "tests/missing.py" in f.message for f in ref_fnds)
+    assert any("F-104" in f.message and "all empty" in f.message for f in ref_fnds)
+    fast, _ = checks.run_checks(r4, mode="fast")
+    assert not any(f.check == "tests" for f in fast)  # --fast never executes tests
+    assert any(f.check == "refs" for f in fast)       # wiring: refs reach the pipeline
+    allf, _ = checks.run_checks(r4, mode="all")
+    assert any(f.check == "tests" and "F-103" in f.message for f in allf)
+
+    # trailing "/" = subtree match; a bare directory does not satisfy a file glob
+    r6 = mini_repo(tmp_path / "subtree", {
+        "pkg/a/b.py": "b = 1\n",
+        "product/features/F-106-d.md": feature(
+            "F-106", "in-progress", code="[pkg/]", tests="[emptydir]",
+            reqs=[("R1", "x", "true")])})
+    (r6 / "emptydir").mkdir()
+    feats, _ = spec.load_features(r6)
+    fnds = checks.check_refs(r6, feats)
+    assert not any("pkg/" in f.message for f in fnds)
+    assert any("emptydir" in f.message for f in fnds)
+
+    # timeout = failure, finding mentions the timeout
+    r5 = mini_repo(tmp_path / "slow", {
+        "src/z.py": "z = 1\n",
+        "product/features/F-105-t.md": feature(
+            "F-105", "shipped", code="[src/z.py]", reqs=[("R1", "slow", "sleep 3")])})
+    feats, _ = spec.load_features(r5)
+    fnds = checks.check_tests(r5, feats, timeout=1)
+    assert len(fnds) == 1 and "timeout" in fnds[0].message and "F-105" in fnds[0].message
+
+
+def test_duplicate_id_and_fail_closed(tmp_path, monkeypatch, capsys):
+    # duplicate id anywhere under product/features/ is a blocking finding
+    root = mini_repo(tmp_path, {
+        "product/features/F-100-a.md": feature("F-100", "backlog"),
+        "product/features/sub/F-100-b.md": feature("F-100", "backlog")})
+    feats, _ = spec.load_features(root)
+    fnds = checks.check_duplicate_id(feats)
+    assert len(fnds) == 1 and "F-100" in fnds[0].message
+    allf, _ = checks.run_checks(root, mode="fast")
+    assert any(f.check == "duplicate_id" for f in allf)
+
+    # fail-closed: an internal exception exits 1 — never 0, never a crash
+    def boom(*args, **kwargs):
+        raise RuntimeError("boom")
+    monkeypatch.setattr(checks, "run_checks", boom)
+    rc = cli.main(["check"])
+    assert rc == 1
+    assert "boom" in capsys.readouterr().err
+
+
+def test_budget_checks(tmp_path):
+    # 61-line CLAUDE.md blocks; wiring: the finding reaches run_checks
+    r1 = mini_repo(tmp_path / "lines", {})
+    write(r1, "CLAUDE.md", "x\n" * 61)
+    assert any("lines" in f.message for f in checks.check_budgets(r1))
+    fnds, _ = checks.run_checks(r1, mode="fast")
+    assert any(f.check == "budgets" for f in fnds)
+
+    # byte cap is exact: 6144 bytes at cap is clean, 6145 blocks
+    r2 = mini_repo(tmp_path / "bytes", {})
+    write(r2, "CLAUDE.md", "x" * 6143 + "\n")
+    assert not any("bytes" in f.message for f in checks.check_budgets(r2))
+    write(r2, "CLAUDE.md", "x" * 6144 + "\n")
+    assert any("bytes" in f.message for f in checks.check_budgets(r2))
+
+    # missing CLAUDE.md blocks
+    r3 = tmp_path / "noclaude"
+    (r3 / "product" / "features").mkdir(parents=True)
+    assert any("missing" in f.message for f in checks.check_budgets(r3))
+
+    # LOC counter: blank + comment lines excluded; shebang extensionless file
+    # included; extensionless file without shebang excluded
+    r4 = mini_repo(tmp_path / "loc", {})
+    write(r4, "bin/tool", "#!/usr/bin/env python3\n\n# comment\nx = 1\ny = 2\n")
+    write(r4, "bin/README", "not code\nstill not\n")
+    write(r4, "af_lib/mod.py", '"""doc"""\n\n# c\na = 1\n')
+    write(r4, "bin/helper.bash", "#!/bin/bash\necho hi\n")  # shebang counts, any ext
+    files = [p.name for p in checks.loc_files(r4)]
+    assert "tool" in files and "mod.py" in files and "helper.bash" in files
+    assert "README" not in files
+    assert checks.count_loc(write(r4, "scratch.txt", "").read_text()) == 0
+    assert checks.total_loc(r4) == 5  # tool: 2, mod.py: 2 (docstring counts), helper: 1
+
+    # LOC cap is exact: 3000 at cap is clean, 3001 blocks
+    write(r4, "af_lib/big.py", "x = 1\n" * 2995)
+    assert not any("custom LOC" in f.message for f in checks.check_budgets(r4))
+    write(r4, "af_lib/big.py", "x = 1\n" * 2996)
+    assert any("custom LOC" in f.message for f in checks.check_budgets(r4))
+
+    # hooks budget: 3 command entries in hooks/hooks.json blocks; bad JSON blocks
+    r5 = mini_repo(tmp_path / "hooks", {})
+    write(r5, "hooks/hooks.json",
+          '{"hooks": {"PreToolUse": [{"hooks": [{"type": "command", "command": "a"},'
+          ' {"type": "command", "command": "b"}]}],'
+          ' "PostToolUse": [{"hooks": [{"type": "command", "command": "c"}]}]}}')
+    assert any("hook command entries" in f.message for f in checks.check_budgets(r5))
+    write(r5, "hooks/hooks.json", "{not json")
+    assert any("unparseable" in f.message for f in checks.check_budgets(r5))
+
+    # skills and commands caps block past 8 / 12
+    r8 = mini_repo(tmp_path / "counts", {})
+    for n in range(9):
+        write(r8, f"skills/s{n}/SKILL.md", "s\n")
+    assert any("skills" in f.message for f in checks.check_budgets(r8))
+    r9 = mini_repo(tmp_path / "cmds", {})
+    for n in range(13):
+        write(r9, f"commands/c{n}.md", "c\n")
+    assert any("commands" in f.message for f in checks.check_budgets(r9))
+
+    # features budget: 21 F-*.md files blocks
+    r6 = mini_repo(tmp_path / "many", {
+        f"product/features/F-{n:03d}-f.md": feature(f"F-{n:03d}", "backlog")
+        for n in range(100, 121)})
+    assert any("features" in f.message for f in checks.check_budgets(r6))
+    # green mini-repo passes budgets clean
+    r7 = mini_repo(tmp_path / "green", {
+        "product/features/F-100-g.md": feature("F-100", "backlog")})
+    assert checks.check_budgets(r7) == []

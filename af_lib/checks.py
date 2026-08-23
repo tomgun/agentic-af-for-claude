@@ -1,0 +1,248 @@
+"""Deterministic checks behind `af check` (F-002). Pure functions returning
+Findings; single severity — every finding blocks (no advisory tier). Consumes
+af_lib.spec: run_checks parses once and shares the result across checks."""
+from __future__ import annotations
+
+import json
+import subprocess
+from dataclasses import dataclass
+from fnmatch import fnmatch
+from pathlib import Path
+
+from af_lib import spec
+
+ACTIVE = ("in-progress", "shipped")
+LOC_DIRS = ("bin", "af_lib", ".githooks")
+LOC_EXTS = (".py", ".sh")
+MAX_CLAUDE_LINES = 60
+MAX_CLAUDE_BYTES = 6144
+MAX_LOC = 3000
+MAX_HOOKS = 2
+MAX_SKILLS = 8
+MAX_COMMANDS = 12
+MAX_FEATURES = 20
+
+
+@dataclass
+class Finding:
+    check: str
+    path: str
+    message: str
+
+
+def _rel(path, root) -> str:
+    try:
+        return Path(path).resolve().relative_to(Path(root).resolve()).as_posix()
+    except ValueError:
+        return str(path)
+
+
+def _owns_globs(f) -> list:
+    out = []
+    if isinstance(f.owns, dict):
+        for key in ("code", "tests", "docs"):
+            val = f.owns.get(key)
+            if isinstance(val, list):
+                out += [(key, g) for g in val if isinstance(g, str) and g.strip()]
+    return out
+
+
+def check_nonempty(root, features, errors) -> list:
+    """A gate must never pass vacuously: zero feature files (or a missing
+    product/features dir) is itself a finding. Always runs at full scope."""
+    if features or errors:
+        return []
+    base = Path(root) / "product" / "features"
+    return [Finding("schema", str(base), "no features found — wrong root?")]
+
+
+def check_schema(features, errors) -> list:
+    """Every feature file parses (ParseErrors are findings) and validates;
+    each validation error names its field, the finding carries the path."""
+    out = [Finding("schema", e.path, e.message) for e in errors]
+    for f in features:
+        out += [Finding("schema", f.path, msg) for msg in spec.validate(f)]
+    return out
+
+
+def check_duplicate_id(features) -> list:
+    return [Finding("duplicate_id", "product/features", msg)
+            for msg in spec.find_duplicate_ids(features)]
+
+
+def _glob_exists(root: Path, pattern: str) -> bool:
+    if pattern.endswith("/"):  # trailing slash = the directory subtree
+        d = root / pattern.rstrip("/")
+        return d.is_dir() and any(p.is_file() for p in d.rglob("*"))
+    try:
+        return any(p.is_file() for p in root.glob(pattern))  # a bare dir is not a match
+    except (ValueError, NotImplementedError):
+        return False
+
+
+def check_refs(root, features) -> list:
+    """Status-scoped: each in-progress/shipped owns glob must match >=1 existing
+    file, and owns.code+tests+docs all empty is a finding. backlog/retired are
+    fully exempt — planning precedes code, dead refs stay green there."""
+    root = Path(root)
+    out = []
+    for f in features:
+        if f.status not in ACTIVE:
+            continue
+        globs = _owns_globs(f)
+        if not globs:
+            out.append(Finding("refs", f.path,
+                               f"{f.id}: owns.code+tests+docs all empty on a {f.status} feature"))
+            continue
+        for key, g in globs:
+            if not _glob_exists(root, g):
+                out.append(Finding("refs", f.path,
+                                   f"{f.id}: owns.{key} glob {g!r} matches no existing file"))
+    return out
+
+
+def check_tests(root, features, timeout=300) -> list:
+    """--all only: execute requirement test commands of shipped and in-progress
+    features (never backlog/retired); manual: true requirements are skipped.
+    Nonzero exit or timeout = finding naming the requirement id + command."""
+    out = []
+    for f in features:
+        if f.status not in ACTIVE or not isinstance(f.requirements, list):
+            continue
+        for r in f.requirements:
+            if not isinstance(r, dict) or r.get("manual") is True:
+                continue
+            cmd = r.get("test")
+            if not isinstance(cmd, str) or not cmd.strip():
+                continue
+            rid = r.get("id")
+            try:
+                proc = subprocess.run(cmd, shell=True, cwd=str(root),
+                                      capture_output=True, timeout=timeout)
+            except subprocess.TimeoutExpired:
+                out.append(Finding("tests", f.path,
+                                   f"{f.id} {rid}: timeout after {timeout}s: {cmd}"))
+                continue
+            if proc.returncode != 0:
+                out.append(Finding("tests", f.path,
+                                   f"{f.id} {rid}: exit {proc.returncode}: {cmd}"))
+    return out
+
+
+def count_loc(text: str) -> int:
+    """Countable line: non-empty after strip() and not starting with '#'.
+    Docstrings and trailing-comment lines count as code (gaming-resistant)."""
+    return sum(1 for ln in text.splitlines()
+               if ln.strip() and not ln.strip().startswith("#"))
+
+
+def loc_files(root) -> list:
+    """Files under bin/, af_lib/, .githooks/ with a .py/.sh extension, or a
+    '#!' first line regardless of extension. tests/ excluded by construction."""
+    root = Path(root)
+    out = []
+    for d in LOC_DIRS:
+        base = root / d
+        if not base.is_dir():
+            continue
+        for p in sorted(base.rglob("*")):
+            if not p.is_file():
+                continue
+            if p.suffix in LOC_EXTS:
+                out.append(p)
+            else:
+                try:
+                    with p.open("r", encoding="utf-8", errors="replace") as fh:
+                        if fh.readline().startswith("#!"):
+                            out.append(p)
+                except OSError:
+                    continue
+    return out
+
+
+def total_loc(root) -> int:
+    return sum(count_loc(p.read_text(encoding="utf-8", errors="replace"))
+               for p in loc_files(root))
+
+
+def _hook_entries(node) -> int:
+    if isinstance(node, dict):
+        own = 1 if node.get("type") == "command" else 0
+        return own + sum(_hook_entries(v) for v in node.values())
+    if isinstance(node, list):
+        return sum(_hook_entries(v) for v in node)
+    return 0
+
+
+def check_budgets(root) -> list:
+    root = Path(root)
+    out = []
+    claude = root / "CLAUDE.md"
+    if not claude.is_file():
+        out.append(Finding("budgets", str(claude), "CLAUDE.md missing"))
+    else:
+        raw = claude.read_bytes()
+        n_lines = len(raw.decode("utf-8", errors="replace").splitlines())
+        if n_lines > MAX_CLAUDE_LINES:
+            out.append(Finding("budgets", str(claude),
+                               f"{n_lines} lines > {MAX_CLAUDE_LINES}"))
+        if len(raw) > MAX_CLAUDE_BYTES:
+            out.append(Finding("budgets", str(claude),
+                               f"{len(raw)} bytes > {MAX_CLAUDE_BYTES}"))
+    loc = total_loc(root)
+    if loc > MAX_LOC:
+        out.append(Finding("budgets", "/".join(LOC_DIRS),
+                           f"custom LOC {loc} > {MAX_LOC}"))
+    hooks_json = root / "hooks" / "hooks.json"
+    if hooks_json.is_file():  # absent file counts as 0 hooks
+        try:
+            n_hooks = _hook_entries(json.loads(hooks_json.read_text(encoding="utf-8")))
+        except (json.JSONDecodeError, OSError) as e:
+            out.append(Finding("budgets", str(hooks_json), f"unparseable hooks.json: {e}"))
+        else:
+            if n_hooks > MAX_HOOKS:
+                out.append(Finding("budgets", str(hooks_json),
+                                   f"{n_hooks} hook command entries > {MAX_HOOKS}"))
+    for label, pattern, cap in (("skills", "skills/*/SKILL.md", MAX_SKILLS),
+                                ("commands", "commands/*.md", MAX_COMMANDS)):
+        n = len(list(root.glob(pattern)))
+        if n > cap:
+            out.append(Finding("budgets", pattern, f"{n} {label} > {cap}"))
+    fdir = root / "product" / "features"
+    n_feat = len(list(fdir.rglob("F-*.md"))) if fdir.is_dir() else 0
+    if n_feat > MAX_FEATURES:
+        out.append(Finding("budgets", str(fdir), f"{n_feat} features > {MAX_FEATURES}"))
+    return out
+
+
+def _glob_hits(pattern: str, path: str) -> bool:
+    if pattern.endswith("/"):
+        return path.startswith(pattern)
+    return path == pattern or fnmatch(path, pattern)
+
+
+def _touched(root, f, changed) -> bool:
+    if _rel(f.path, root) in changed:
+        return True
+    return any(_glob_hits(g, c) for _, g in _owns_globs(f) for c in changed)
+
+
+def run_checks(root, mode="fast", changed=None, timeout=300):
+    """One parse per run. Returns (findings, total feature count).
+    changed: set of repo-relative paths scoping per-feature work (schema of
+    feature files, refs, test execution), or None = unscoped. Repo-global
+    checks (nonempty, duplicate_id, budgets) always run at full scope."""
+    root = Path(root)
+    features, errors = spec.load_features(root)
+    scoped_f, scoped_e = features, errors
+    if changed is not None:
+        scoped_f = [f for f in features if _touched(root, f, changed)]
+        scoped_e = [e for e in errors if _rel(e.path, root) in changed]
+    findings = check_nonempty(root, features, errors)
+    findings += check_schema(scoped_f, scoped_e)
+    findings += check_duplicate_id(features)
+    findings += check_refs(root, scoped_f)
+    if mode == "all":
+        findings += check_tests(root, scoped_f, timeout=timeout)
+    findings += check_budgets(root)
+    return findings, len(features)
