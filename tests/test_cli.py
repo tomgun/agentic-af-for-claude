@@ -118,3 +118,12 @@ def test_modes_and_ci_workflow(tmp_path):
                        capture_output=True, text=True, timeout=60)
     assert p.returncode == 0
     assert "also blocks unowned tests and docs" in p.stdout
+
+
+def test_status_subcommand_smoke(tmp_path):
+    # F-004: the status subcommand renders through bin/af on a green fixture
+    root = green_repo(tmp_path)
+    p = run_af(root, "status")
+    assert p.returncode == 0, (p.stdout, p.stderr)
+    assert p.stdout.startswith("af status")
+    assert "status: degraded" not in p.stdout

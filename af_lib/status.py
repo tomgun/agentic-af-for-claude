@@ -1,0 +1,195 @@
+"""`af status` (F-004): the derived, zero-state dashboard. Everything is
+computed live from frontmatter + plan files + git + (optionally) gh PRs;
+nothing is ever written. Fail-soft lives in the CLI status handler, not here
+(dashboard reports, gates block). Output contract: docs/status.md."""
+from __future__ import annotations
+
+import json
+import re
+import subprocess
+from pathlib import Path
+
+from af_lib import checks, spec
+
+GH_TIMEOUT = 3
+_QUEUE_RE = re.compile(r"^\d+\.\s+((?:F|NFR)-\d{3})\s+—\s+(.*\S)\s*$")
+_REVIEW_RE = re.compile(r"^##\s+Review\s*$(.*?)(?=^##\s|\Z)", re.M | re.S)
+
+
+def _git(root, *args) -> str:
+    proc = subprocess.run(["git", *args], cwd=str(root),
+                          capture_output=True, text=True, timeout=10)
+    if proc.returncode != 0:
+        raise RuntimeError(proc.stderr.strip() or f"git {args[0]} failed")
+    return proc.stdout.strip()
+
+
+def _head_line(root) -> str:
+    try:
+        return (f"af status @ {_git(root, 'rev-parse', '--abbrev-ref', 'HEAD')} "
+                f"{_git(root, 'rev-parse', '--short', 'HEAD')}")
+    except Exception:
+        return "af status @ (no git)"
+
+
+def _gh_prs(root):
+    """The ONLY gh touchpoint. Open PRs as gh's --json dicts; None = unavailable
+    (missing gh, nonzero exit, timeout, bad JSON). gh caps files at 100/PR."""
+    try:
+        proc = subprocess.run(
+            ["gh", "pr", "list", "--json", "number,headRefName,files",
+             "--limit", "20"],
+            cwd=str(root), capture_output=True, text=True, timeout=GH_TIMEOUT)
+        if proc.returncode != 0:
+            return None
+        prs = json.loads(proc.stdout)
+        return prs if isinstance(prs, list) else None
+    except Exception:
+        return None
+
+
+def _plan_position(root, fid):
+    """planned / plan-approved / None. Approval = a verdict: token inside the
+    plan's ## Review section — a '(panel pending)' placeholder is NOT approval."""
+    if not isinstance(fid, str):
+        return None
+    p = Path(root) / "product" / "plans" / f"{fid}-plan.md"
+    if not p.is_file():
+        return None
+    try:
+        text = p.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return "planned"
+    m = _REVIEW_RE.search(text)
+    if m and "verdict:" in m.group(1).lower():
+        return "plan-approved"
+    return "planned"
+
+
+def _pr_number(root, f, prs):
+    rel = checks._rel(f.path, root)
+    globs = [g for _, g in checks._owns_globs(f)]
+    for pr in prs:
+        files = pr.get("files") if isinstance(pr, dict) else None
+        for entry in files or []:
+            p = entry.get("path") if isinstance(entry, dict) else None
+            if isinstance(p, str) and (
+                    p == rel or any(checks.glob_hits(g, p) for g in globs)):
+                return pr.get("number")
+    return None
+
+
+def _position(root, f, prs):
+    """Pinned total precedence: awaiting-human > awaiting-merge > building >
+    plan-approved > planned > counts-only. PR rule scoped to non-shipped/retired."""
+    if f.blocked is not None:
+        return "awaiting-human", None
+    if f.status in ("shipped", "retired"):
+        return None, None
+    if prs:
+        n = _pr_number(root, f, prs)
+        if n is not None:
+            return "awaiting-merge", n
+    if f.status == "in-progress":
+        return "building", None
+    if f.status == "backlog":
+        return _plan_position(root, f.id), None
+    return None, None
+
+
+def _queue_line(root, features):
+    """First ## Queue entry (grammar: 'N. F-NNN — title') whose feature is
+    still backlog on disk; empty vs missing-section are distinct — drift is
+    visible, never silent."""
+    missing = "queue: no ## Queue section in BACKLOG.md"
+    p = Path(root) / "product" / "BACKLOG.md"
+    if not p.is_file():
+        return missing
+    by_id = {f.id: f.status for f in features if isinstance(f.id, str)}
+    in_q = seen = False
+    for ln in p.read_text(encoding="utf-8", errors="replace").splitlines():
+        if ln.startswith("## "):
+            in_q = ln.strip() == "## Queue"
+            seen = seen or in_q
+            continue
+        if in_q:
+            m = _QUEUE_RE.match(ln.strip())
+            if m and by_id.get(m.group(1)) == "backlog":
+                return f"queue top: {m.group(1)} — {m.group(2)}"
+    return "queue: empty (all stale, malformed, or none)" if seen else missing
+
+
+def _hooks_line(root, features):
+    """Existence-level probe, reports only: hooksPath + hooks.json + Claude
+    registration. Pending-suffix derived from F-006's loaded status (C6)."""
+    try:
+        hookspath = _git(root, "config", "core.hooksPath")
+    except Exception:
+        hookspath = ""
+    wired = hookspath == ".githooks" and (Path(root) / "hooks" / "hooks.json").is_file()
+    if wired:
+        try:
+            settings = (Path(root) / ".claude" / "settings.json").read_text(
+                encoding="utf-8", errors="replace")
+        except OSError:
+            settings = ""
+        wired = "hooks/hooks.json" in settings
+    if wired:
+        return "hooks: wired"
+    f6 = next((f.status for f in features if f.id == "F-006"), "shipped")
+    return "hooks: not wired" + ("" if f6 == "shipped" else " (F-006 pending)")
+
+
+def build_status(root, verbose=False) -> str:
+    root = Path(root)
+    features, errors = spec.load_features(root)
+    prs = _gh_prs(root)
+    derived = [(f,) + _position(root, f, prs) for f in features]
+
+    def ids(pos):
+        return [f.id for f, p, _ in derived if p == pos]
+
+    out = [_head_line(root)]
+    blocked = [f for f, p, _ in derived if p == "awaiting-human"]
+    if blocked:
+        out.append(f"blocked ({len(blocked)}):")
+        out += [f"  {f.id}: {f.blocked}" for f in blocked]
+    building = ids("building")
+    if building:
+        out.append(f"building ({len(building)}): " + ", ".join(building))
+    merging = [(f.id, n) for f, p, n in derived if p == "awaiting-merge"]
+    if merging:
+        out.append(f"awaiting-merge ({len(merging)}): "
+                   + ", ".join(f"{fid} (#{n})" for fid, n in merging))
+    plan_parts = [f"{pos}: " + ", ".join(ids(pos))
+                  for pos in ("planned", "plan-approved") if ids(pos)]
+    if plan_parts:
+        out.append(" · ".join(plan_parts))
+    out.append(" · ".join(
+        f"{s} {sum(1 for f in features if f.status == s)}" for s in spec.STATUSES))
+    out.append(_queue_line(root, features))
+    findings, _ = checks.run_checks(root, mode="fast")
+    if findings:
+        out.append(f"checks: {len(findings)} finding(s)")
+        out += [f"  {f.check}: {checks._rel(f.path, root)}: {f.message}"
+                for f in (findings if verbose else findings[:3])]
+    else:
+        out.append("checks: ok")
+    out.append(_hooks_line(root, features))
+    if prs is None:
+        out.append("prs: unavailable")
+    if errors:
+        out.append(f"unparseable ({len(errors)}):")
+        out += [f"  {checks._rel(e.path, root)}: {e.message}" for e in errors]
+    if verbose:
+        out.append(f"features ({len(features)}):")
+        for f, p, _ in derived:
+            o = f.owns if isinstance(f.owns, dict) else {}
+            counts = "/".join(
+                str(len(o[k])) if isinstance(o.get(k), list) else "0"
+                for k in ("code", "tests", "docs"))
+            out.append(f"  {f.id} {f.status} {p or '-'} owns {counts}")
+        if prs:
+            out.append(f"prs ({len(prs)}):")
+            out += [f"  #{pr.get('number')} {pr.get('headRefName')}" for pr in prs]
+    return "\n".join(out)

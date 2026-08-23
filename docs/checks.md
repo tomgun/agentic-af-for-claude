@@ -6,6 +6,7 @@ summary: "af check — the deterministic wall: checks, modes, budgets, exit sema
 
 `./bin/af check` runs the deterministic checks from the repo root. One severity:
 every finding blocks (exit 1). No advisory tier, no warnings.
+Its fail-soft counterpart, the derived `af status` dashboard, is specified in [status](status.md).
 
 ## Checks and status scoping
 

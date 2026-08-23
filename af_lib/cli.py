@@ -52,6 +52,12 @@ def build_parser() -> argparse.ArgumentParser:
                      help="also run the diff gate checks (F-003) on the given "
                           "committed range — see docs/gates.md")
     chk.set_defaults(func=cmd_check)
+    st = sub.add_parser("status", help="derived dashboard — fail-soft, always exit 0 "
+                                       "(see docs/status.md)")
+    st.add_argument("--verbose", action="store_true",
+                    help="add per-feature lines, the full finding list, and "
+                         "the full PR list")
+    st.set_defaults(func=cmd_status)
     return parser
 
 
@@ -71,6 +77,17 @@ def cmd_check(args) -> int:
     label = (mode + ("+changed" if args.changed else "")
              + ("+gate" if args.gate else "") + ("+strict" if args.strict else ""))
     print(f"af check: ok ({n_features} features, {label})")
+    return 0
+
+
+def cmd_status(args) -> int:
+    # dashboard != gate: the catch-all lives HERE, not in main() — `check`
+    # keeps its fail-closed exit 1; status renders one degraded line, exit 0
+    try:
+        from af_lib import status
+        print(status.build_status(Path.cwd(), verbose=args.verbose))
+    except Exception as e:
+        print("status: degraded — " + " ".join(str(e).split()))
     return 0
 
 
