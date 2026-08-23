@@ -1,7 +1,7 @@
 ---
 id: NFR-001
 title: Constitution & meta-docs ownership
-status: backlog
+status: shipped
 parent: null
 blocked: null
 personas: [maintainer]
@@ -30,4 +30,14 @@ feature.
 
 ## Acceptance review
 
-(pending — written by the verifier at /af:done)
+- verdict: match
+- reviewed-sha: f3195c2
+- date: 2026-08-23
+- R1: manual — all five owns.docs files exist; skim found nothing contradicting the
+  repo's current state; content accuracy remains human-verified at merge and each
+  phase boundary.
+- docs: no concrete inaccuracies found (SESSION_HYGIENE.md mentions `af status` and a
+  `--verbose` flag in present tense — forward-looking Phase 1/2 mechanisms in a design
+  doc, not contradictions of what exists).
+- notes: `./bin/af check --fast` ok (15 features); NFR frontmatter spot-checked against
+  docs/spec-format.md — identical schema to F-NNN files.
