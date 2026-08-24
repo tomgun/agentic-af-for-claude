@@ -40,6 +40,8 @@ plan itself in round 2).
 - 2026-08-24 [Discovered] spec evolved at /af:spec against repo reality: seeded R1-R5 pointed pytest at LLM behavior (parallel spawning, synthesis quality, round caps) — dishonest tests; reworded per the F-008 split: pytest pins content tripwires and structure, the activation checkpoint proves firing, verifier + human own content truth
 - 2026-08-24 [Discovered] zero-backend decision: /af:plan ships as markdown surfaces only (thin router + agents/critic.md + agents/advocate.md + skills/planning/) — no af plan subcommand; save-before-review is inherently LLM-ordered behavior a scaffold cannot enforce, and LOC headroom (1932/3000 before F-009) is preserved for F-011/F-012 backends
 - 2026-08-24 [Discovered] budget deltas after F-009: commands 3/12, skills 2/8; agents/ carries no CI cap (F-007 C7 precedent: census in tests, never an invented budget)
+- 2026-08-24 [Discovered] self-hosting ratchet extension (panel C10 — spec-visible, not plan-only): from F-009-shipped onward framework plans are made via /af:plan, F-010's plan is the first mandatory in-repo use; NFR-NNN routing widened with plan filename product/plans/NFR-NNN-plan.md (C4, scheme verified real via NFR-001)
+- 2026-08-24 [Discovered] --panel runtime half is best-effort until first real use (panel C2): the activation checkpoint proves the default panel fires, not the persona extension — first real --panel use is its activation proof, to be recorded here when it happens
 
 ## Acceptance review
 
