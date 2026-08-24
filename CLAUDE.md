@@ -5,8 +5,7 @@ Claude Code plugin + one small deterministic checker (`af`). Read `product/VISIO
 planning. `docs/ANTIPATTERNS.md` is law for plan reviews.
 
 ## Session start
-Run `af status` first (once Phase 1 lands; until then: read `product/BACKLOG.md` + `git log -5`).
-State is DERIVED — there is no STATUS.md and no session log. Never create one.
+Run `af status` first (bin/af status); state is DERIVED — no STATUS.md, no session log. Never create one.
 
 ## The loop
 `/af:spec` → `/af:plan` (critic + advocate panel, max 2 rounds) → `/af:build` → `/af:done`

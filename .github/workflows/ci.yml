@@ -13,6 +13,12 @@ jobs:
           fetch-depth: 0
       - run: python3 -m pip install pytest
       - run: python3 -m pytest tests/ -q
+      # F-004 C5: the dashboard is fail-soft locally (always exit 0); CI is the
+      # machine consumer of the degraded marker — a permanent regression can't hide
+      - run: |
+          OUT="$(./bin/af status)"
+          printf '%s\n' "$OUT"
+          case "$OUT" in "status: degraded"*) exit 1 ;; esac
       # explicit PR head sha, not the synthetic merge ref (C7)
       - if: github.event_name == 'pull_request'
         run: ./bin/af check --all --strict --gate "origin/${{ github.base_ref }}...${{ github.event.pull_request.head.sha }}"

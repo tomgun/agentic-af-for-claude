@@ -1,0 +1,90 @@
+---
+summary: "af status — the derived fail-soft dashboard: output contract, position precedence, queue grammar, wiring probe, gh degrade, degraded marker"
+---
+
+# af status
+
+`./bin/af status` renders the derived dashboard from the repo root. Zero state:
+everything is computed live from feature frontmatter, plan files, git, and
+(optionally) open PRs — nothing is written, ever, and there is no STATUS.md or
+session log to go stale. Unlike `af check` it is fail-soft: it always exits 0
+(degraded marker below). The dashboard reports; it never blocks.
+
+## Output contract (quiet default — structured lines, no prose, no logs)
+
+| Line | Format | When |
+|---|---|---|
+| header | `af status @ <branch> <short-sha>` (`af status @ (no git)` if git fails) | always |
+| blocked | `blocked (N):` then one `  F-NNN: <question verbatim>` per feature | any `blocked:` set — always first |
+| building | `building (N): F-NNN, ...` | any |
+| awaiting-merge | `awaiting-merge (N): F-NNN (#PR), ...` | any |
+| plans | `planned: F-NNN, ... · plan-approved: F-NNN, ...` (an empty half is omitted) | any |
+| counts | `backlog N · in-progress N · shipped N · retired N` | always |
+| queue | see queue grammar below | always |
+| checks | `checks: ok`, or `checks: N finding(s)` + first 3 findings indented | always |
+| hooks | `hooks: wired` or `hooks: not wired`, + ` (F-006 pending)` while an F-006 feature file exists and isn't shipped (absent F-006 — e.g. adopter repos — no suffix) | always |
+| prs | `prs: unavailable` | only when gh degrades |
+| unparseable | `unparseable (N):` then one `  <path>: <error>` per file | any parse errors |
+
+## Derived position precedence (pinned total order, nothing stored)
+
+**awaiting-human > awaiting-merge > building > plan-approved > planned > counts-only**
+
+- `blocked:` set → **awaiting-human** (surfaced first, question verbatim, any status)
+- `shipped` / `retired` → by-status counts only (never awaiting-merge)
+- open PR whose changed files include the feature's file or hit its `owns` globs
+  → **awaiting-merge** (with the PR number)
+- `in-progress` → **building**
+- `backlog` with `product/plans/<id>-plan.md` → **plan-approved** only when the
+  plan's `## Review` section contains a `verdict:` token — the token's VALUE is
+  ignored (a dispositioned `revise` panel record counts as approval; the convention
+  is that revise findings are dispositioned into the same Review) — a "(panel pending)"
+  placeholder is NOT approval; otherwise **planned**
+- `backlog` without a plan file → counts only
+
+## Queue grammar
+
+The queue top is the first entry under `## Queue` in `product/BACKLOG.md`
+matching `N. F-NNN — title` (em dash) whose feature is still `backlog` on disk
+(stale entries skipped). Three distinct outputs — drift is visible, never silent:
+
+- `queue top: F-NNN — title` — a live entry found
+- `queue: empty (all stale, malformed, or none)` — section exists, no live
+  well-formed entry (an entry not matching the grammar counts as malformed)
+- `queue: no ## Queue section in BACKLOG.md` — section (or file) missing
+
+## Checks
+
+`checks:` runs the fast deterministic set in-process (see [checks](checks.md)) —
+never requirement tests (that is `af check --all`'s job; the dashboard stays <2s).
+
+## Wiring probe (existence-level; reports, never blocks)
+
+Wired = `git config core.hooksPath` is `.githooks` AND `hooks/hooks.json` exists
+AND `.claude/settings.json` mentions `hooks/hooks.json` (string match, no schema
+parsing of F-006's artifacts). While F-006 (Claude hooks) is not shipped, an
+unwired repo shows `hooks: not wired (F-006 pending)`; afterwards the bare
+`hooks: not wired`.
+
+## PRs (gh, optional-degrade)
+
+`gh pr list --json number,headRefName,files --limit 20` with a 3-second
+subprocess timeout is the ONLY gh touchpoint (`_gh_prs`). Missing gh, nonzero
+exit, or timeout → `prs: unavailable`, and the dashboard is complete minus the
+PR-derived positions. Caveat: gh caps `files` at 100 per PR, so a mega-PR's
+changes beyond the first 100 files can miss awaiting-merge attribution.
+
+## Degraded marker (fail-soft is dashboard-only; gates stay fail-closed)
+
+Any internal error renders exactly one line — `status: degraded — <error>` —
+and still exits 0: the dashboard must never brick a session. `af status` exits 0
+even with findings or unparseable files in the output. CI is the machine
+consumer of the marker: the `wall` job runs `./bin/af status` and fails if the
+marker appears, so a permanent regression can't hide behind exit 0. `af check`
+keeps its fail-closed exit-1 behavior — fail-soft never leaks into gates.
+
+## --verbose (the only escalation)
+
+Adds: one `  F-NNN <status> <position> owns C/T/D` line per feature (`-` =
+counts-only, C/T/D = owns glob counts), the full finding list, and the full PR
+list (`  #N <headRefName>`). Nothing else ever prints more.
