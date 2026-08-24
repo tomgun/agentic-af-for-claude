@@ -60,8 +60,10 @@ never requirement tests (that is `af check --all`'s job; the dashboard stays <2s
 
 ## Wiring probe (existence-level; reports, never blocks)
 
-Wired = `git config core.hooksPath` is `.githooks` AND `hooks/hooks.json` exists
-AND `.claude/settings.json` mentions `hooks/hooks.json` (string match, no schema
+Wired = `git config core.hooksPath` is `.githooks` AND `hooks/hooks.json`
+exists and parses as JSON AND `.claude/settings.json` mentions BOTH
+`hooks/session_start.sh` and `hooks/pretool_guard.sh` (string match — real
+settings register the script commands, never hooks.json itself; no schema
 parsing of F-006's artifacts). While F-006 (Claude hooks) is not shipped, an
 unwired repo shows `hooks: not wired (F-006 pending)`; afterwards the bare
 `hooks: not wired`.

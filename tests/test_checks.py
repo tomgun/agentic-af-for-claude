@@ -191,16 +191,18 @@ def test_budget_checks(tmp_path):
     write(r4, "bin/README", "not code\nstill not\n")
     write(r4, "af_lib/mod.py", '"""doc"""\n\n# c\na = 1\n')
     write(r4, "bin/helper.bash", "#!/bin/bash\necho hi\n")  # shebang counts, any ext
+    write(r4, "hooks/guard.sh", "#!/bin/bash\nexit 2\n")  # hooks/ in scope (F-006)
     files = [p.name for p in checks.loc_files(r4)]
     assert "tool" in files and "mod.py" in files and "helper.bash" in files
+    assert "guard.sh" in files
     assert "README" not in files
     assert checks.count_loc(write(r4, "scratch.txt", "").read_text()) == 0
-    assert checks.total_loc(r4) == 5  # tool: 2, mod.py: 2 (docstring counts), helper: 1
+    assert checks.total_loc(r4) == 6  # tool: 2, mod.py: 2 (docstring), helper: 1, guard: 1
 
     # LOC cap is exact: 3000 at cap is clean, 3001 blocks
-    write(r4, "af_lib/big.py", "x = 1\n" * 2995)
+    write(r4, "af_lib/big.py", "x = 1\n" * 2994)
     assert not any("custom LOC" in f.message for f in checks.check_budgets(r4))
-    write(r4, "af_lib/big.py", "x = 1\n" * 2996)
+    write(r4, "af_lib/big.py", "x = 1\n" * 2995)
     assert any("custom LOC" in f.message for f in checks.check_budgets(r4))
 
     # hooks budget: 3 command entries in hooks/hooks.json blocks; bad JSON blocks

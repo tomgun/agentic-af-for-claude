@@ -1,7 +1,7 @@
 ---
 id: F-006
 title: Claude Code hooks
-status: backlog
+status: in-progress
 parent: null
 blocked: null
 personas: [maintainer]
@@ -36,6 +36,17 @@ gap; PreToolUse raises the cost of casual bypass (CI catches whatever slips). No
 
 - 2026-08-23 seeded from founding plan (Phase 2) / old-repo capability F-023 (Hook-Based
   Enforcement, cut from an 8-layer stack to 2 hooks + CI-as-wall).
+- 2026-08-24 [decision] Plan review C1–C12/A1–A7 (record in product/plans/F-006-plan.md):
+  probe rewritten to script-path matching, guard fail-closed via wrapper rc-mapping,
+  deny grammar git-scoped + C6 additions, hooks.json↔settings.json set-equality asserted,
+  LOC scope widened to hooks/. Fallback = CLAUDE.md's existing status-first line, quoted
+  in docs/hooks.md.
+- 2026-08-24 [decision] Diff-critic round (F1–F5): fixed two in-scope guard bugs on an
+  unprotected main — `--force-with-lease=<ref>`/`--force=` forms now count as force (F1),
+  and fully-qualified `refs/heads/main` refspecs are caught (F2); `-n` false-deny inside
+  quoted commit messages fixed via shlex tokenization (F3). Documented limits: sh -c /
+  obfuscation out of scope (F4), whole-command-exact hooksPath allowlist (F5). Regression
+  tests added.
 
 ## Acceptance review
 

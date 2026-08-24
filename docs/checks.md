@@ -43,7 +43,7 @@ on adopting repos. The framework repo has no baseline and keeps full strictness
 | Budget | Limit | Definition |
 |---|---|---|
 | CLAUDE.md | ≤60 lines AND ≤6144 bytes | bytes on disk; missing CLAUDE.md is a finding |
-| custom LOC | ≤3000 | built-in counter (not cloc — a gate must not depend on an optional external tool). Files under `bin/`, `af_lib/`, `.githooks/` with `.py`/`.sh` extension, or a `#!` first line regardless of extension; a line counts if non-empty after `strip()` and not starting with `#`. Docstrings and trailing-comment lines count as code. `tests/` excluded by construction |
+| custom LOC | ≤3000 | built-in counter (not cloc — a gate must not depend on an optional external tool). Files under `bin/`, `af_lib/`, `.githooks/`, `hooks/` with `.py`/`.sh` extension, or a `#!` first line regardless of extension; a line counts if non-empty after `strip()` and not starting with `#`. Docstrings and trailing-comment lines count as code. `tests/` excluded by construction |
 | Claude hooks | ≤2 | total `"type": "command"` entries across all events in `hooks/hooks.json`; 0 if the file is absent; unparseable JSON is a finding |
 | skills | ≤8 | count of `skills/*/SKILL.md` |
 | commands | ≤12 | count of `commands/*.md` |

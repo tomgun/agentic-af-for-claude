@@ -148,10 +148,12 @@ def test_queue_checks_and_wiring_probe(tmp_path, monkeypatch):
     out = status.build_status(root)
     assert "checks: 1 finding(s)" in out and "refs:" in out and "gone.py" in out
 
-    # wired = hooksPath .githooks + hooks/hooks.json + settings registration
+    # wired = hooksPath .githooks + parseable hooks/hooks.json + settings
+    # registering BOTH hook scripts (string match on the script paths)
     root = repo(tmp_path / "wired", dict(base, **{
         "hooks/hooks.json": "{}\n",
-        ".claude/settings.json": '{"hooks": "hooks/hooks.json"}\n'}))
+        ".claude/settings.json":
+            '{"hooks": ["hooks/session_start.sh", "hooks/pretool_guard.sh"]}\n'}))
     git(root, "config", "core.hooksPath", ".githooks")
     assert "hooks: wired" in status.build_status(root)
 
