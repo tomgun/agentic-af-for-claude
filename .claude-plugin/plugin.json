@@ -1,0 +1,7 @@
+{
+  "name": "af",
+  "version": "0.1.0",
+  "description": "Product-management-for-agents: the spec-driven /af: loop plus the deterministic af checker, vendored into adopting repos by /af:init.",
+  "author": { "name": "Tomas Günther" },
+  "hooks": "./hooks/hooks.json"
+}

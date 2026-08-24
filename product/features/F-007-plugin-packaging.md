@@ -1,12 +1,12 @@
 ---
 id: F-007
 title: Plugin packaging
-status: backlog
+status: in-progress
 parent: null
 blocked: null
 personas: [adopter, maintainer]
 owns:
-  code: [.claude-plugin/, commands/, skills/]
+  code: [.claude-plugin/, commands/]
   tests: [tests/test_plugin.py]
   docs: [docs/plugin.md]
 requirements:
@@ -64,6 +64,9 @@ a fresh session must carry near-zero framework overhead.
   needs one install confirmation where a settings hooks block fired on bare trust) — the
   honest limit is stated in docs/status.md, and actual firing in THIS repo is proven by the
   R6 fresh-session checkpoint BEFORE the acceptance review, never after merge (C5, C2).
+- 2026-08-24 owns.code drops `skills/` (gate: in-progress features may not hold dead globs,
+  and a placeholder would be a sentinel): skills ship with F-008..F-012, each owning its own
+  skills/<name>/ dir; the container needs no owner until it has content.
 
 ## Acceptance review
 

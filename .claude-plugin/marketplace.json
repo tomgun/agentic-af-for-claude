@@ -1,0 +1,11 @@
+{
+  "name": "agentic-af",
+  "owner": { "name": "Tomas Günther" },
+  "plugins": [
+    {
+      "name": "af",
+      "source": "./",
+      "description": "Product-management-for-agents framework and the af checker (self-referencing marketplace: this repo is the single plugin)"
+    }
+  ]
+}

@@ -143,9 +143,11 @@ def test_exactly_two_hooks():
         json.loads((REPO / "hooks" / "hooks.json").read_text(encoding="utf-8"))) == 2
     assert {c.rsplit("/", 1)[-1] for c in declared} == {"session_start.sh",
                                                         "pretool_guard.sh"}
-    # mirror-pair discipline: settings registration is EXACTLY the declared set
-    registered = hook_commands(REPO / ".claude" / "settings.json")
-    assert set(registered) == set(declared) and len(registered) == 2
+    # single-registration discipline (F-007 R6): hooks.json is the plugin's
+    # declaration and the ONLY one — the settings side is asserted from the
+    # other direction in test_plugin.py::test_dogfood_single_hook_registration
+    # (the old settings mirror-pair test is REPLACED, not weakened: a settings
+    # hooks block would now double-fire, so its absence is the invariant).
     # the invariant is the same counter CI runs: real-repo budgets stay green
     assert checks.check_budgets(REPO) == []
 
