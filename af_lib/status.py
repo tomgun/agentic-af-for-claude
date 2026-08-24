@@ -120,28 +120,36 @@ def _queue_line(root, features):
 
 
 def _hooks_line(root, features):
-    """Existence-level probe, reports only: hooksPath + hooks.json parses +
-    Claude registration of BOTH hook scripts (string match — real settings
-    register the script commands, never hooks.json itself; F-006 plan C1).
+    """Existence-level probe, reports only. Legs (F-007 R6): (1) hooksPath;
+    (2) hooks/hooks.json parses IF PRESENT — the framework repo carries it,
+    adopting repos get their Claude hooks inside the installed plugin, so
+    absence is their correct state, while a present-but-corrupt file still
+    trips; (3) .claude/settings.json ENABLES the plugin (the specific
+    enabledPlugins["af@agentic-af"] entry). Leg 3 is registration intent, a
+    knowingly weaker claim than the pre-F-007 settings hooks block (one
+    install confirmation stands between intent and firing — docs/status.md).
     Pending-suffix derived from F-006's loaded status (C6)."""
     try:
         hookspath = _git(root, "config", "core.hooksPath")
     except Exception:
         hookspath = ""
     wired = hookspath == ".githooks"
-    if wired:
+    hooks_json = Path(root) / "hooks" / "hooks.json"
+    if wired and hooks_json.exists():
         try:
-            json.loads((Path(root) / "hooks" / "hooks.json").read_text(encoding="utf-8"))
+            json.loads(hooks_json.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             wired = False
     if wired:
         try:
-            settings = (Path(root) / ".claude" / "settings.json").read_text(
-                encoding="utf-8", errors="replace")
-        except OSError:
-            settings = ""
-        wired = ("hooks/session_start.sh" in settings
-                 and "hooks/pretool_guard.sh" in settings)
+            settings = json.loads((Path(root) / ".claude" / "settings.json")
+                                  .read_text(encoding="utf-8"))
+            enabled = settings.get("enabledPlugins") \
+                if isinstance(settings, dict) else None
+            wired = isinstance(enabled, dict) \
+                and enabled.get("af@agentic-af") is True
+        except (OSError, ValueError):
+            wired = False
     if wired:
         return "hooks: wired"
     f6 = next((f.status for f in features if f.id == "F-006"), "shipped")

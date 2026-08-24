@@ -16,8 +16,7 @@ sys.path.insert(0, str(REPO))
 from af_lib import checks, status  # noqa: E402
 from tests.test_status import feat, git, no_gh, repo  # noqa: E402
 
-SETTINGS_BOTH = ('{"hooks": ["\\"$CLAUDE_PROJECT_DIR\\"/hooks/session_start.sh", '
-                 '"\\"$CLAUDE_PROJECT_DIR\\"/hooks/pretool_guard.sh"]}\n')
+SETTINGS_ENABLED = '{"enabledPlugins": {"af@agentic-af": true}}\n'
 
 
 def run_hook(script, stdin="", env=None):
@@ -156,20 +155,31 @@ def test_wiring_probe_in_status(tmp_path, monkeypatch):
     no_gh(monkeypatch)
     base = {"product/features/F-006-h.md": feat("F-006", "backlog")}
     wired_files = {"hooks/hooks.json": '{"hooks": {}}\n',
-                   ".claude/settings.json": SETTINGS_BOTH}
+                   ".claude/settings.json": SETTINGS_ENABLED}
 
     root = repo(tmp_path / "wired", dict(base, **wired_files))
     git(root, "config", "core.hooksPath", ".githooks")
     assert "hooks: wired" in status.build_status(root)
 
-    # partial variants: each missing leg reads not wired (+ pending suffix)
+    # F-007 R6/C4: absent hooks.json is the correct ADOPTER state (their hooks
+    # ship inside the installed plugin) — leg 2 is conditional on presence
+    root = repo(tmp_path / "adopterok", dict(base, **{
+        ".claude/settings.json": SETTINGS_ENABLED}))
+    git(root, "config", "core.hooksPath", ".githooks")
+    assert "hooks: wired" in status.build_status(root)
+
+    # partial variants: each failing leg reads not wired (+ pending suffix)
     partials = {
         "nopath": (wired_files, False),  # hooksPath never set
-        "nojson": ({".claude/settings.json": SETTINGS_BOTH}, True),
         "badjson": (dict(wired_files, **{"hooks/hooks.json": "{nope"}), True),
         "nosettings": ({"hooks/hooks.json": "{}\n"}, True),
-        "onescript": (dict(wired_files, **{
-            ".claude/settings.json": '{"hooks": ["hooks/session_start.sh"]}\n'}), True),
+        "disabled": (dict(wired_files, **{".claude/settings.json":
+            '{"enabledPlugins": {"af@agentic-af": false}}\n'}), True),
+        "wrongplugin": (dict(wired_files, **{".claude/settings.json":
+            '{"enabledPlugins": {"foo@bar": true}}\n'}), True),
+        "hooksblockonly": (dict(wired_files, **{".claude/settings.json":
+            '{"hooks": ["hooks/session_start.sh", "hooks/pretool_guard.sh"]}\n'}),
+            True),  # pre-F-007 settings shape no longer counts as wired
     }
     for name, (files, set_path) in partials.items():
         root = repo(tmp_path / name, dict(base, **files))

@@ -148,12 +148,18 @@ def test_queue_checks_and_wiring_probe(tmp_path, monkeypatch):
     out = status.build_status(root)
     assert "checks: 1 finding(s)" in out and "refs:" in out and "gone.py" in out
 
-    # wired = hooksPath .githooks + parseable hooks/hooks.json + settings
-    # registering BOTH hook scripts (string match on the script paths)
+    # wired (F-007 R6) = hooksPath .githooks + hooks.json parses IF present +
+    # settings ENABLING the plugin (the specific enabledPlugins entry)
     root = repo(tmp_path / "wired", dict(base, **{
         "hooks/hooks.json": "{}\n",
-        ".claude/settings.json":
-            '{"hooks": ["hooks/session_start.sh", "hooks/pretool_guard.sh"]}\n'}))
+        ".claude/settings.json": '{"enabledPlugins": {"af@agentic-af": true}}\n'}))
+    git(root, "config", "core.hooksPath", ".githooks")
+    assert "hooks: wired" in status.build_status(root)
+
+    # adopter shape: NO hooks/hooks.json (hooks live inside the installed
+    # plugin) — absence is the correct state, still wired
+    root = repo(tmp_path / "adopter", dict(base, **{
+        ".claude/settings.json": '{"enabledPlugins": {"af@agentic-af": true}}\n'}))
     git(root, "config", "core.hooksPath", ".githooks")
     assert "hooks: wired" in status.build_status(root)
 

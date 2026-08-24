@@ -12,6 +12,7 @@ from pathlib import Path
 
 from af_lib import spec
 from af_lib.checks import ACTIVE, Finding, glob_hits
+from af_lib.init import MODES
 
 DEFAULT_WIP = 2
 FEATURES_DIR = "product/features/"
@@ -227,12 +228,22 @@ def _wip_limit(root, head, touched, decisions, findings) -> int:
             findings.append(Finding("wip_limit", AF_JSON, f"unparseable: {e}"))
             data = None
         if data is not None:
+            # F-007 widened af.json to the two optional keys; a typo'd mode is
+            # caught the day it's written, not the day F-013 first reads it
             wl = data.get("wip_limit") if isinstance(data, dict) else None
-            if not isinstance(data, dict) or set(data) != {"wip_limit"} \
-                    or isinstance(wl, bool) or not isinstance(wl, int) or wl < 1:
+            mode = data.get("mode") if isinstance(data, dict) else None
+            ok = (isinstance(data, dict) and data
+                  and set(data) <= {"wip_limit", "mode"})
+            if wl is not None and (isinstance(wl, bool)
+                                   or not isinstance(wl, int) or wl < 1):
+                ok = False
+            if mode is not None and mode not in MODES:
+                ok = False
+            if not ok:
                 findings.append(Finding("wip_limit", AF_JSON,
-                                        'schema is exactly {"wip_limit": <int>}'))
-            else:
+                                        'schema: optional "wip_limit" (int >= 1) '
+                                        'and/or "mode" (' + "|".join(MODES) + ")"))
+            elif isinstance(wl, int) and not isinstance(wl, bool):
                 limit = wl
     if AF_JSON in touched and not decisions:
         findings.append(Finding("wip_limit", AF_JSON,
