@@ -24,17 +24,19 @@ adopter exists — `product/BACKLOG.md` Ideas).
 
 ## What the plugin bundles
 
-| Surface | Now (F-007) | Full complement (Phase-3 exit) |
+| Surface | Now (F-008) | Full complement (Phase-3 exit) |
 |---|---|---|
-| Commands | `/af:init` | 8: init, spec, plan, build, done, groom, auto, retro (F-008..F-014) |
+| Commands | `/af:init`, `/af:spec` | 8: init, spec, plan, build, done, groom, auto, retro (F-009..F-014 add the rest) |
 | Agents | none | critic, advocate, verifier (F-009, F-011) |
-| Skills | none | ≤8, thin routers (F-008..F-012) |
+| Skills | `spec-writing` | ≤8, thin routers (F-009..F-012 add the rest) |
 | Hooks | the 2 (SessionStart, PreToolUse) | same — budget is exactly 2 |
 
 Only commands whose backend exists ship (dead references are forbidden):
 `/af:init` wraps the F-005 `af init`, run from the installed plugin as
 `"${CLAUDE_PLUGIN_ROOT}"/bin/af init` — the plugin ships `bin/af` + `af_lib/`,
-and init vendors them into the adopting repo. Budgets are CI-enforced by
+and init vendors them into the adopting repo. `/af:spec` wraps the F-008
+`af spec` backend via the adopting repo's vendored `bin/af`
+(see docs/workflow.md — the loop commands' user-facing doc). Budgets are CI-enforced by
 `af check` (commands ≤12, skills ≤8, hook entries ≤2); agents are
 census-reported only — no agents cap exists in CI until agent files land.
 

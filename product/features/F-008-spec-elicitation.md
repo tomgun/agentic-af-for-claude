@@ -8,7 +8,7 @@ personas: [product-owner, maintainer]
 owns:
   code: [af_lib/specgen.py, commands/spec.md, skills/spec-writing/]
   tests: [tests/test_spec_command.py]
-  docs: []
+  docs: [docs/workflow.md]
 requirements:
   - id: R1
     must: "/af:spec runs an interview flow (idea → goal → users/personas → acceptance-shaped requirements → owns skeleton → open questions captured into blocked:) whose file-writing half is deterministic: an af backend renders structured interview output into a schema-valid feature file that passes af's own parser and fast checks; the interview's content quality stays owned by plan review and the verifier, never asserted by pytest"
