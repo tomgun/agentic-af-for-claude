@@ -452,3 +452,44 @@ def test_shipped_flip_and_retire(tmp_path):
         gate.run_gate(root, "nonsense...alsobad")
     with pytest.raises(Exception):
         gate.run_gate(root, "no-dots-here")
+
+
+def test_adopter_footprint_exemption(tmp_path):
+    # F-005 amendment 3a + diff-critic D1: the footprint exemption applies only
+    # on a genuine adoption range (ZERO feature files at base) or when the
+    # baseline predates the range — adopter mode is not self-grantable
+    root = grepo(tmp_path, {"legacy.py": "x = 1\n"})  # pre-af: no features at base
+    base_sha = out(root, "rev-parse", "HEAD")
+    branch(root, "adopt")
+    write(root, "product/baseline.json", json.dumps({"commit": base_sha}))
+    write(root, "product/decisions/LOG.md", "# Decision log\n- adopted af\n")
+    write(root, "product/features/F-001-adopt-af.md", feature("F-001", "backlog"))
+    write(root, "bin/af", "#!/usr/bin/env python3\n")
+    write(root, "af_lib/checks.py", "x = 1\n")
+    write(root, ".githooks/pre-commit", "#!/bin/sh\n")
+    write(root, ".github/workflows/ci.yml", "name: ci\n")
+    write(root, "CLAUDE.md", "# CLAUDE.md\nrules\naf block\n")
+    snap(root, "adopt")
+    assert gated(root, "adopt", strict=True) == []
+
+    # D1 attack regression: an af-managed repo (features at base) cannot be
+    # downgraded by minting a baseline + decisions line in the same diff
+    attack = grepo(tmp_path / "attack", {FEAT: feature("F-100", "backlog"),
+                                         "legacy.py": "x = 1\n"})
+    asha = out(attack, "rev-parse", "HEAD")
+    branch(attack, "downgrade")
+    write(attack, "product/baseline.json", json.dumps({"commit": asha}))
+    write(attack, "product/decisions/LOG.md", "# log\n- totally legit\n")
+    write(attack, "af_lib/evil.py", "e = 1\n")
+    snap(attack, "mint baseline")
+    fnds = gated(attack, "downgrade", strict=True)
+    assert any("not self-grantable" in f.message for f in fnds)
+    assert any(f.path == "af_lib/evil.py" and f.check == "reverse_ownership"
+               for f in fnds)
+    # without a baseline (the framework repo itself) the same paths stay gated
+    branch(attack, "nobase")
+    write(attack, "bin/af", "#!/usr/bin/env python3\n")
+    snap(attack, "no baseline")
+    fnds = gated(attack, "nobase", strict=True)
+    assert {f.path for f in fnds} == {"bin/af"}
+    assert all(f.check == "reverse_ownership" for f in fnds)

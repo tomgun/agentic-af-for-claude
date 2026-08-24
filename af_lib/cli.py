@@ -22,11 +22,15 @@ def _git_lines(root, *args) -> list:
 
 
 def changed_set(root) -> set:
-    """origin/main...HEAD (fallback: diff vs HEAD) ∪ staged ∪ untracked."""
+    """origin/main...HEAD (fallbacks: diff vs HEAD; unborn HEAD — a fresh
+    `git init` — degrades to staged ∪ untracked, never a crash) ∪ staged ∪ untracked."""
     try:
         files = set(_git_lines(root, "diff", "--name-only", "origin/main...HEAD"))
     except RuntimeError:
-        files = set(_git_lines(root, "diff", "--name-only", "HEAD"))
+        try:
+            files = set(_git_lines(root, "diff", "--name-only", "HEAD"))
+        except RuntimeError:
+            files = set()
     files |= set(_git_lines(root, "diff", "--cached", "--name-only"))
     files |= set(_git_lines(root, "ls-files", "--others", "--exclude-standard"))
     return files
@@ -52,6 +56,13 @@ def build_parser() -> argparse.ArgumentParser:
                      help="also run the diff gate checks (F-003) on the given "
                           "committed range — see docs/gates.md")
     chk.set_defaults(func=cmd_check)
+    ini = sub.add_parser("init", help="adopt af into this repo: scaffold, git hooks, "
+                                      "CI, baseline, vendored checker, self-verified "
+                                      "activation (idempotent — see docs/adoption.md)")
+    ini.add_argument("--upgrade", action="store_true",
+                     help="stage updated ci.yml, hooks, and vendored checker as "
+                          "<path>.new with diff instructions; originals are never touched")
+    ini.set_defaults(func=cmd_init)
     st = sub.add_parser("status", help="derived dashboard — fail-soft, always exit 0 "
                                        "(see docs/status.md)")
     st.add_argument("--verbose", action="store_true",
@@ -78,6 +89,13 @@ def cmd_check(args) -> int:
              + ("+gate" if args.gate else "") + ("+strict" if args.strict else ""))
     print(f"af check: ok ({n_features} features, {label})")
     return 0
+
+
+def cmd_init(args) -> int:
+    # fail-CLOSED via main's handler: init is not a dashboard — any internal
+    # error exits 1 (a half-wired repo must never look adopted)
+    from af_lib import init
+    return init.run_init(Path.cwd(), upgrade=args.upgrade)
 
 
 def cmd_status(args) -> int:

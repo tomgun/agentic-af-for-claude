@@ -176,7 +176,21 @@ def _hook_entries(node) -> int:
 
 
 def check_budgets(root) -> list:
+    """Adopter mode returns no findings: the budgets are this framework's own
+    anti-accretion immune system, not limits imposed on adopters (F-005
+    amendment 3b). Adopter mode needs a schema-VALID baseline.json — a garbage
+    file never disables budgets (fail-closed), and the gate blocks introducing
+    a baseline into an af-managed repo in the first place (diff-critic D1)."""
     root = Path(root)
+    bl = root / "product" / "baseline.json"
+    if bl.is_file():
+        try:
+            data = json.loads(bl.read_text(encoding="utf-8"))
+        except (ValueError, OSError):
+            data = None
+        if isinstance(data, dict) and set(data) == {"commit"} \
+                and isinstance(data.get("commit"), str):
+            return []
     out = []
     claude = root / "CLAUDE.md"
     if not claude.is_file():

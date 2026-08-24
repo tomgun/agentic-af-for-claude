@@ -34,6 +34,12 @@ passing tests. Red TDD states live on branches, where only `--fast` applies.
 
 ## Budgets (exact semantics — one implementation, `af_lib/checks.py`)
 
+**Adopter mode:** when `product/baseline.json` is schema-valid (exactly `{"commit": "<sha>"}` — a garbage file never disables anything, fail-closed), `budgets` returns no findings —
+the budgets are this framework's own anti-accretion immune system, not limits imposed
+on adopting repos. The framework repo has no baseline and keeps full strictness
+(F-005 amendment 3b). Adoption wiring — hooks, CI, vendored `af` — is installed by
+`af init`; see [adoption](adoption.md).
+
 | Budget | Limit | Definition |
 |---|---|---|
 | CLAUDE.md | ≤60 lines AND ≤6144 bytes | bytes on disk; missing CLAUDE.md is a finding |
