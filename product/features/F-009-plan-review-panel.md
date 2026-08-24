@@ -1,7 +1,7 @@
 ---
 id: F-009
 title: Plan review panel (/af:plan)
-status: backlog
+status: in-progress
 parent: null
 blocked: null
 personas: [maintainer, product-owner]
