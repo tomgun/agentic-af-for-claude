@@ -3,7 +3,7 @@ id: F-008
 title: Spec elicitation (/af:spec)
 status: in-progress
 parent: null
-blocked: null
+blocked: "activation checkpoint (plan ordering gate): a FRESH session must (a) run /af:spec interview mode against a scratch repo producing the file via af spec new — not hand-written — and (b) run evolve mode appending a [Discovered] entry via the backend to a scratch copy; verifier + acceptance come only after both pass"
 personas: [product-owner, maintainer]
 owns:
   code: [af_lib/specgen.py, commands/spec.md, skills/spec-writing/]
