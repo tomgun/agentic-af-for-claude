@@ -66,3 +66,9 @@
   `{"source": {"source": "directory", "path": "./"}}` per the plugin-marketplaces docs;
   docs/plugin.md dogfood wording updated. Adopter path (init.py GH_SOURCE) was already the
   valid github object form — unchanged.
+- 2026-08-24 [decision] CLAUDE.md gains a transcript-fallback line (on unrecognized references
+  to earlier conversations, search local session transcripts before asking the developer to
+  repeat themselves). Deliberately NOT machine-local memory — it's committed instruction; the
+  transcripts it reads are a recovery channel, with feature files/`blocked:`/LOG remaining the
+  canonical handoff. NOT added to the adopter template (5-line footprint is core-loop only);
+  /af:retro (F-014) decides promotion if it proves its worth in dogfood.

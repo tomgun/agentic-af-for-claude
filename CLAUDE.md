@@ -6,6 +6,8 @@ planning. `docs/ANTIPATTERNS.md` is law for plan reviews.
 
 ## Session start
 Run `af status` first (bin/af status). <!-- af --> State is DERIVED — no STATUS.md, no session log. Never create one.
+If the developer refers to an earlier conversation you have no context for, search the Claude Code
+session transcripts (JSONL under `~/.claude*/projects/<this-repo>/`, newest first) before asking.
 
 ## The loop
 `/af:spec` → `/af:plan` (critic + advocate panel, max 2 rounds) → `/af:build` → `/af:done`
