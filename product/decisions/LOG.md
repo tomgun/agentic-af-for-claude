@@ -59,3 +59,10 @@
   (runs/32646028856) — closed unmerged. Existence ≠ activation: verified for F-003.
 - 2026-08-24 [decision] LOC budget scope widened to include hooks/ (enforcement shell must be
   budget-counted); CLAUDE.md budget line edited. (F-006 plan review C12/A3.)
+- 2026-08-24 [decision] F-007 plan correction: the dogfood marketplace entry's plan-specified
+  shape `{"source": "./"}` is invalid — Claude Code's settings schema requires a source
+  OBJECT and silently ignores the entry ("Invalid marketplace entry was ignored" at session
+  start), which would void the R6 checkpoint. Corrected to
+  `{"source": {"source": "directory", "path": "./"}}` per the plugin-marketplaces docs;
+  docs/plugin.md dogfood wording updated. Adopter path (init.py GH_SOURCE) was already the
+  valid github object form — unchanged.

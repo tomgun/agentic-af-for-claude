@@ -60,7 +60,10 @@ confirmation*, not "automatic". Claiming more would be wiring theater.
 ## Dogfooding (this repo)
 
 This repo enables its own working copy as the plugin: `.claude/settings.json`
-uses the local-path marketplace `"source": "./"` and enables `af@agentic-af`.
+uses the local-directory marketplace source
+(`{"source": {"source": "directory", "path": "./"}}` — the source value must be
+an object; a bare path string is rejected by the settings schema and the
+marketplace silently skipped) and enables `af@agentic-af`.
 Plugin-file edits are picked up with `/reload-plugins`. The 2 hooks are
 registered ONLY through the plugin (`hooks/hooks.json`,
 `"${CLAUDE_PLUGIN_ROOT}"/hooks/<script>`) — see docs/hooks.md for the

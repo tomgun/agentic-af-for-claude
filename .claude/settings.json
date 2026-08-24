@@ -1,6 +1,6 @@
 {
   "extraKnownMarketplaces": {
-    "agentic-af": { "source": "./" }
+    "agentic-af": { "source": { "source": "directory", "path": "./" } }
   },
   "enabledPlugins": {
     "af@agentic-af": true
