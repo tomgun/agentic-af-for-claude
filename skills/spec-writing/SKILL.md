@@ -1,0 +1,87 @@
+---
+name: spec-writing
+description: Interview a human from a rough idea to an acceptance-shaped feature spec and hand the structured result to the deterministic `af spec` backend — the elicitation knowledge behind /af:spec's interview and evolve modes
+---
+
+# Spec writing — the elicitation contract
+
+You own the conversation; `./bin/af spec` owns everything git-visible (ID
+minting, rendering, validation). Never hand-write the feature file — emit the
+JSON handoff and let the backend refuse anything schema-invalid.
+
+## Interview sequence — a quality criterion per step, not just a question
+
+1. **Idea** — restate it in one sentence the human confirms. Criterion: they say
+   "yes, that" without adding a correction.
+2. **Goal / why** — capture the problem, not the solution. Criterion: the `why`
+   stays true even if the implementation changes completely.
+3. **Users / personas** — who feels the problem. Criterion: named roles, never
+   "users"; omit the field honestly if the human doesn't know yet.
+4. **Requirements** — acceptance-shaped; craft rules below. Criterion: a stranger
+   could verify each one without asking anyone anything.
+5. **Owns skeleton** — where code, tests, docs will live (globs from repo root;
+   trailing `/` = dir/**). Criterion: plausible paths in THIS repo's layout;
+   empty lists are legal while status is backlog.
+6. **Open questions** — anything unanswered. Criterion: each lands verbatim in
+   `blocked:` — an open question in `blocked:` is a feature; the same question
+   resolved by your guess is a defect.
+
+Rough start is OK: 2–3 requirement bullets are a valid spec. Depth follows the
+human's certainty, not your thoroughness — don't interrogate a sketch.
+
+## Requirements craft
+
+- One testable sentence each. "Handles errors gracefully" is not testable;
+  "exits 1 naming the file on stderr when X is malformed" is.
+- Each carries a real `test` shell command (run from repo root, exit 0 = holds)
+  or an honest `"manual": true`. Never point pytest at LLM behavior — pytest can
+  only assert what deterministic code does.
+- Sanity-check the named command CAN exist: name a test file/node only if this
+  feature's plan will create it. A fabricated pytest node ID is a lie the gates
+  catch only later.
+
+**Bad**: `must: "the interview asks good questions"` with
+`test: "pytest tests/test_interview.py::test_quality"` — untestable adjective,
+pytest pointed at LLM behavior, fabricated node ID.
+**Good**: `must: "af spec new refuses an existing ID with exit 1, file
+untouched"` with `test: "python3 -m pytest
+tests/test_spec_command.py::test_interview_flow_output -q"` — one behavior,
+deterministic subject, a test this feature's own plan creates.
+
+## JSON handoff → `./bin/af spec new --json -`
+
+```json
+{
+  "id": "F-NNN — optional; omit to mint max+1 (never gap-filling)",
+  "title": "short noun phrase",
+  "personas": ["optional"],
+  "platforms": ["optional"],
+  "area": "optional relative subfolder",
+  "parent": "optional F-NNN",
+  "blocked": "optional — the open questions, verbatim",
+  "why": "prose; no line may start with '#' (refused: injection guard)",
+  "requirements": [
+    {"must": "…", "test": "shell command"},
+    {"must": "…", "manual": true}
+  ],
+  "owns": {"code": [], "tests": [], "docs": []}
+}
+```
+
+NO per-requirement `id` — the backend assigns `R1..Rn` positionally and refuses
+an `id` key. `owns` must hold exactly code/tests/docs. The backend pins
+`status: backlog`, seeds Notes and Acceptance review, and self-validates by
+re-parsing its own render; a nonzero exit means fix the INPUT — never write the
+file by hand.
+
+## Evolve etiquette (`/af:spec F-NNN`)
+
+- `[Discovered]` = a finding, not a decision — what reality taught, dated. One
+  line per entry via `./bin/af spec evolve F-NNN --discovered "<text>"`
+  (newlines refused; an exact duplicate is a clean no-op).
+- Requirement rewording is YOUR edit to the same file, validated by
+  `./bin/af check --fast --changed` — the backend only appends markers.
+- Changing a shipped feature's requirements needs a dated `## Notes / decisions`
+  entry in the same diff (gate rule).
+- Never a second file for the same ID; on unknown-ID refusal, stop and ask —
+  don't work around the backend.

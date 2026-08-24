@@ -6,7 +6,7 @@ parent: null
 blocked: null
 personas: [product-owner, maintainer]
 owns:
-  code: [af_lib/specgen.py]
+  code: [af_lib/specgen.py, commands/spec.md, skills/spec-writing/]
   tests: [tests/test_spec_command.py]
   docs: []
 requirements:
@@ -51,7 +51,6 @@ the spec so it stays the source of truth.
   blocker); evolve/new gained fail-closed injection guards for gate-trusted body sections
   (C2). Version-skew degrade for pre-F-008 vendored checkers: stop + `af init --upgrade`,
   never hand-write (C5).
-
 - 2026-08-24 [decision] owns staged under the dead-glob rule (in-progress features may
   not hold globs matching no file): commit 1 carries af_lib/specgen.py + tests only;
   commands/spec.md + skills/spec-writing/ join owns.code in commit 2, docs/workflow.md

@@ -246,8 +246,19 @@ def test_no_backlog_edit_and_budgets(tmp_path):
     assert p.returncode == 0, (p.stdout, p.stderr)
     assert (root / "product" / "BACKLOG.md").read_bytes() == backlog
 
+    # commit-2 TRIPWIRES (C6, labeled honestly): these assert the router
+    # CARRIES the R4/C5 instructions, not that a session obeys them — the
+    # LLM-behavior half is verifier-checked at /af:done, and the activation
+    # checkpoint (not this test) proves the surface actually fires.
+    router = (REPO / "commands" / "spec.md").read_text(encoding="utf-8")
+    assert "NEVER edit BACKLOG.md" in router  # R4 no-BACKLOG hard line
+    assert "af init --upgrade" in router      # C5 version-skew degrade
+    skill = REPO / "skills" / "spec-writing" / "SKILL.md"
+    assert skill.is_file() and skill.read_text(encoding="utf-8").strip()
+
     # budget DELTAS on the real repo (C11, per the F-007 C10 precedent):
     # no budgets finding names commands/skills/LOC — never a global == []
+    # (post-commit-2 counts: 2/12 commands, 1/8 skills)
     fnds = checks.check_budgets(REPO)
     assert not [f for f in fnds if "commands" in f.message
                 or "skills" in f.message or "LOC" in f.message], fnds
