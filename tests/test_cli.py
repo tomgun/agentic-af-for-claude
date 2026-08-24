@@ -141,6 +141,20 @@ def test_init_subcommand_smoke(tmp_path):
     assert run_af(tmp_path, "init", "--mode", "yolo").returncode == 2
 
 
+def test_spec_subcommand_registration(tmp_path):
+    # F-008 co-change: the spec subparser group registers with its three verbs
+    p = subprocess.run([str(AF), "spec", "--help"], cwd=tmp_path,
+                       capture_output=True, text=True, timeout=60)
+    assert p.returncode == 0
+    for verb in ("next-id", "new", "evolve"):
+        assert verb in p.stdout
+    # a missing verb is an argparse error (exit 2), never a silent 0
+    assert run_af(tmp_path, "spec").returncode == 2
+    # backend refusals map to exit 1 through the CLI (fail-closed convention)
+    p = run_af(tmp_path, "spec", "evolve", "F-001", "--discovered", "x")
+    assert p.returncode == 1 and p.stderr.startswith("af spec:")
+
+
 def test_status_subcommand_smoke(tmp_path):
     # F-004: the status subcommand renders through bin/af on a green fixture
     root = green_repo(tmp_path)

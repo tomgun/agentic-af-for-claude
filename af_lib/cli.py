@@ -73,6 +73,27 @@ def build_parser() -> argparse.ArgumentParser:
                     help="add per-feature lines, the full finding list, and "
                          "the full PR list")
     st.set_defaults(func=cmd_status)
+    sp = sub.add_parser("spec", help="deterministic backend for spec elicitation "
+                                     "(F-008): mint IDs, render feature files, "
+                                     "append [Discovered] entries")
+    ssub = sp.add_subparsers(dest="spec_command", required=True)
+    nid = ssub.add_parser("next-id", help="print the next feature ID — max existing "
+                                          "+ 1, local checkout + open PRs via gh "
+                                          "when available (never gap-filling)")
+    nid.add_argument("--nfr", action="store_true",
+                     help="mint in the NFR- space instead of F-")
+    new = ssub.add_parser("new", help="render an interview JSON handoff into a "
+                                      "schema-valid feature file (status: backlog; "
+                                      "refuses existing IDs and paths)")
+    new.add_argument("--json", required=True, metavar="PATH|-",
+                     help="JSON document ('-' = stdin)")
+    evo = ssub.add_parser("evolve", help="append a dated [Discovered] entry to "
+                                         "## Notes / decisions — byte-identical "
+                                         "elsewhere, unknown ID refused")
+    evo.add_argument("id", metavar="F-NNN", help="existing feature id")
+    evo.add_argument("--discovered", required=True, metavar="TEXT",
+                     help="one-line finding (newlines refused)")
+    sp.set_defaults(func=cmd_spec)
     return parser
 
 
@@ -100,6 +121,11 @@ def cmd_init(args) -> int:
     # error exits 1 (a half-wired repo must never look adopted)
     from af_lib import init
     return init.run_init(Path.cwd(), upgrade=args.upgrade, mode=args.mode)
+
+
+def cmd_spec(args) -> int:
+    from af_lib import specgen
+    return specgen.run(args)
 
 
 def cmd_status(args) -> int:

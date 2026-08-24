@@ -1,14 +1,14 @@
 ---
 id: F-008
 title: Spec elicitation (/af:spec)
-status: backlog
+status: in-progress
 parent: null
 blocked: null
 personas: [product-owner, maintainer]
 owns:
-  code: [commands/spec.md, skills/spec-writing/]
+  code: [af_lib/specgen.py]
   tests: [tests/test_spec_command.py]
-  docs: [docs/workflow.md]
+  docs: []
 requirements:
   - id: R1
     must: "/af:spec runs an interview flow (idea → goal → users/personas → acceptance-shaped requirements → owns skeleton → open questions captured into blocked:) whose file-writing half is deterministic: an af backend renders structured interview output into a schema-valid feature file that passes af's own parser and fast checks; the interview's content quality stays owned by plan review and the verifier, never asserted by pytest"
@@ -51,6 +51,11 @@ the spec so it stays the source of truth.
   blocker); evolve/new gained fail-closed injection guards for gate-trusted body sections
   (C2). Version-skew degrade for pre-F-008 vendored checkers: stop + `af init --upgrade`,
   never hand-write (C5).
+
+- 2026-08-24 [decision] owns staged under the dead-glob rule (in-progress features may
+  not hold globs matching no file): commit 1 carries af_lib/specgen.py + tests only;
+  commands/spec.md + skills/spec-writing/ join owns.code in commit 2, docs/workflow.md
+  joins owns.docs in commit 3 — each glob lands in the commit that creates its file.
 
 ## Acceptance review
 
