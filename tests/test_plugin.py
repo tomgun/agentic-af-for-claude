@@ -3,13 +3,16 @@
 write) — activation truths (the plugin loader actually firing hooks, /context
 overhead, clone+trust onboarding) are R3/R4/R6 manual checks at /af:done."""
 import json
+import subprocess
 import sys
 from pathlib import Path
+
+import pytest
 
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO))
 
-from af_lib import checks  # noqa: E402
+from af_lib import checks, cli, init  # noqa: E402
 
 PLUGIN = REPO / ".claude-plugin" / "plugin.json"
 MARKET = REPO / ".claude-plugin" / "marketplace.json"
@@ -55,6 +58,76 @@ def test_bundle_budgets():
     census = sorted(p.name for p in agents_dir.glob("*.md")) if agents_dir.is_dir() else []
     for name in census:  # structural only: nonempty files, no count invented
         assert (agents_dir / name).read_text(encoding="utf-8").strip(), name
+
+
+def _repo(tmp_path):
+    tmp_path.mkdir(parents=True, exist_ok=True)
+    subprocess.run(["git", "init", "-q"], cwd=tmp_path, check=True)
+    return tmp_path
+
+
+def test_init_plugin_reference_and_mode(tmp_path, capsys):
+    # R5, behavioral home (test_init.py carries only the self_verify probe).
+    root = _repo(tmp_path / "fresh")
+    init._plugin_ref(root)
+    settings = json.loads((root / ".claude" / "settings.json").read_text(encoding="utf-8"))
+    assert settings["enabledPlugins"] == {init.PLUGIN_KEY: True}
+    assert settings["extraKnownMarketplaces"] == {init.MARKETPLACE: init.GH_SOURCE}
+    init._plugin_ref(root)  # idempotent: rerun is a skip, not a rewrite
+    assert "skip: plugin reference" in capsys.readouterr().out
+
+    # entry-level merge: sibling entries of BOTH maps survive
+    root = _repo(tmp_path / "merge")
+    (root / ".claude").mkdir()
+    (root / ".claude" / "settings.json").write_text(json.dumps({
+        "permissions": {"allow": ["Bash(ls:*)"]},
+        "extraKnownMarketplaces": {"other": {"source": "./x"}},
+        "enabledPlugins": {"foo@other": True}}), encoding="utf-8")
+    init._plugin_ref(root)
+    merged = json.loads((root / ".claude" / "settings.json").read_text(encoding="utf-8"))
+    assert merged["permissions"] == {"allow": ["Bash(ls:*)"]}
+    assert merged["extraKnownMarketplaces"]["other"] == {"source": "./x"}
+    assert merged["enabledPlugins"] == {"foo@other": True, init.PLUGIN_KEY: True}
+
+    # explicit user disable is respected, never flipped back
+    root = _repo(tmp_path / "disabled")
+    (root / ".claude").mkdir()
+    (root / ".claude" / "settings.json").write_text(
+        json.dumps({"enabledPlugins": {init.PLUGIN_KEY: False}}), encoding="utf-8")
+    init._plugin_ref(root)
+    assert "not re-enabling" in capsys.readouterr().out
+    after = json.loads((root / ".claude" / "settings.json").read_text(encoding="utf-8"))
+    assert after["enabledPlugins"][init.PLUGIN_KEY] is False
+    assert init.MARKETPLACE in after["extraKnownMarketplaces"]
+
+    # unparseable or non-object settings: reported, byte-for-byte untouched
+    for name, blob in (("garbage", "{nope"), ("array", "[1, 2]")):
+        root = _repo(tmp_path / name)
+        (root / ".claude").mkdir()
+        (root / ".claude" / "settings.json").write_text(blob, encoding="utf-8")
+        init._plugin_ref(root)
+        assert "fix by hand" in capsys.readouterr().out
+        assert (root / ".claude" / "settings.json").read_text(encoding="utf-8") == blob
+
+    # --mode records the preset in product/af.json; rerun same mode is a skip;
+    # an existing wip_limit survives the merge
+    root = _repo(tmp_path / "mode")
+    init._mode(root, "visionary")
+    assert json.loads((root / "product" / "af.json").read_text(encoding="utf-8")) \
+        == {"mode": "visionary"}
+    init._mode(root, "visionary")
+    assert "skip: mode (already visionary)" in capsys.readouterr().out
+    (root / "product" / "af.json").write_text(
+        '{"wip_limit": 3, "mode": "visionary"}', encoding="utf-8")
+    init._mode(root, "autonomous")
+    assert json.loads((root / "product" / "af.json").read_text(encoding="utf-8")) \
+        == {"wip_limit": 3, "mode": "autonomous"}
+    init._mode(root, None)  # no flag -> no write, absent mode IS tech-lead
+    assert not (tmp_path / "nomode" / "product" / "af.json").exists()
+
+    # an invalid preset never reaches the filesystem: argparse rejects it
+    with pytest.raises(SystemExit):
+        cli.build_parser().parse_args(["init", "--mode", "yolo"])
 
 
 def test_dogfood_single_hook_registration():

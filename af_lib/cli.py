@@ -8,6 +8,7 @@ import sys
 from pathlib import Path
 
 from af_lib import checks
+from af_lib.init import MODES
 
 STRICT_HELP = ("with --gate: also blocks unowned tests and docs; "
                "without a range it adds no checks")
@@ -62,6 +63,9 @@ def build_parser() -> argparse.ArgumentParser:
     ini.add_argument("--upgrade", action="store_true",
                      help="stage updated ci.yml, hooks, and vendored checker as "
                           "<path>.new with diff instructions; originals are never touched")
+    ini.add_argument("--mode", choices=MODES,
+                     help="record the involvement-mode preset in product/af.json "
+                          "(absent = tech-lead; consumed by /af:auto, F-013)")
     ini.set_defaults(func=cmd_init)
     st = sub.add_parser("status", help="derived dashboard — fail-soft, always exit 0 "
                                        "(see docs/status.md)")
@@ -95,7 +99,7 @@ def cmd_init(args) -> int:
     # fail-CLOSED via main's handler: init is not a dashboard — any internal
     # error exits 1 (a half-wired repo must never look adopted)
     from af_lib import init
-    return init.run_init(Path.cwd(), upgrade=args.upgrade)
+    return init.run_init(Path.cwd(), upgrade=args.upgrade, mode=args.mode)
 
 
 def cmd_status(args) -> int:

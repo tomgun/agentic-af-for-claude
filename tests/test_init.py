@@ -175,6 +175,14 @@ def test_self_verified_activation(tmp_path, capsys):
     assert ".github/workflows/ci.yml missing" in capsys.readouterr().out
     write(root, ".github/workflows/ci.yml", init.CI_YML)
 
+    # F-007 R5 pull-check: the missing plugin entry is a partial install too
+    # (behavioral R5 cases live in test_plugin.py — this is the probe only)
+    (root / ".claude" / "settings.json").unlink()
+    assert init.self_verify(root) == 1
+    assert "settings.json" in capsys.readouterr().out
+    init._plugin_ref(root)
+    capsys.readouterr()
+
     (root / "bin" / "af").chmod(0o644)
     assert init.self_verify(root) == 1
     assert "bin/af not executable" in capsys.readouterr().out
