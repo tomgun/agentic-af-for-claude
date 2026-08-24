@@ -319,8 +319,19 @@ def test_status_flip_and_wip_limit(tmp_path):
     # bad af.json (unknown key): schema finding, default limit still enforced
     fnds = three_wip("w6", {"product/af.json": '{"wip_limit": 3, "x": 1}',
                             "product/decisions/LOG.md": "- 2026-08-23 raised wip\n"})
-    assert any('{"wip_limit": <int>}' in f.message for f in fnds)
+    assert any('optional "wip_limit"' in f.message for f in fnds)
     assert any("3 in-progress" in f.message for f in fnds)
+    # F-007 widening: mode rides beside wip_limit; a typo'd mode is a finding
+    # the day it's written (F-013 consumes the value later)
+    fnds = three_wip("w6m", {"product/af.json":
+                             '{"wip_limit": 3, "mode": "visionary"}',
+                             "product/decisions/LOG.md":
+                             "- 2026-08-24 raised wip, set mode\n"})
+    assert fnds == []
+    fnds = three_wip("w6b", {"product/af.json": '{"wip_limit": 3, "mode": "yolo"}',
+                             "product/decisions/LOG.md":
+                             "- 2026-08-24 raised wip\n"})
+    assert any('and/or "mode"' in f.message for f in fnds)
     # whitespace-only LOG.md touch is NOT a decisions line (D4)
     fnds = three_wip("w7", {"product/af.json": '{"wip_limit": 3}',
                             "product/decisions/LOG.md": "\n\n\n"})
@@ -328,10 +339,10 @@ def test_status_flip_and_wip_limit(tmp_path):
     # wip_limit: 0 and true violate the one-key int>=1 schema
     fnds = three_wip("w8", {"product/af.json": '{"wip_limit": 0}',
                             "product/decisions/LOG.md": "- 2026-08-23 note\n"})
-    assert any('{"wip_limit": <int>}' in f.message for f in fnds)
+    assert any('optional "wip_limit"' in f.message for f in fnds)
     fnds = three_wip("w9", {"product/af.json": '{"wip_limit": true}',
                             "product/decisions/LOG.md": "- 2026-08-23 note2\n"})
-    assert any('{"wip_limit": <int>}' in f.message for f in fnds)
+    assert any('optional "wip_limit"' in f.message for f in fnds)
 
     # exempt-zone paths listed in owns are not flip tickets (D5)
     branch(root, "w10")

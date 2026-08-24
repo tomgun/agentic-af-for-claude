@@ -5,10 +5,15 @@ summary: "The two Claude Code hooks (F-006): SessionStart dashboard injection + 
 # Claude Code hooks
 
 Exactly two in-session hooks, by budget (the in-session tier is the weakest —
-ANTIPATTERNS rule 4; CI is the wall). Declared in `hooks/hooks.json` (the F-007
-plugin artifact) and wired for this repo in `.claude/settings.json` via
-`"$CLAUDE_PROJECT_DIR"/hooks/<script>` commands. No Stop hook in v1
-(user-decided; see the 2026-08-23 entry in `product/decisions/LOG.md` — the
+ANTIPATTERNS rule 4; CI is the wall). Declared in **one place**: `hooks/hooks.json`,
+consumed by the `af` plugin (F-007) via `"${CLAUDE_PLUGIN_ROOT}"/hooks/<script>`
+commands. This repo gets them by dogfooding its own plugin
+(`.claude/settings.json` enables `af@agentic-af` from the local-path marketplace
+`./` — see docs/plugin.md); `.claude/settings.json` carries NO hooks block, since
+a settings copy would fire ALONGSIDE the plugin copy (double-fire). The scripts
+themselves stay project-oriented: they resolve the *adopting* repo via
+`$CLAUDE_PROJECT_DIR`/git-toplevel and run its vendored `./bin/af`. No Stop hook
+in v1 (user-decided; see the 2026-08-23 entry in `product/decisions/LOG.md` — the
 promotion rule is the re-entry path).
 
 ## SessionStart — `hooks/session_start.sh`
@@ -78,8 +83,11 @@ corruption). Everything else → allow.
 ## Exactly-two enforcement (three layers)
 
 1. `tests/test_hooks.py::test_exactly_two_hooks` asserts **==2** command
-   entries in `hooks/hooks.json` AND set-equality with the
-   `.claude/settings.json` hook commands (a third hook hiding in settings
-   alone fails CI structurally).
+   entries in `hooks/hooks.json`;
+   `tests/test_plugin.py::test_dogfood_single_hook_registration` asserts the
+   settings side from the other direction — NO hooks block in
+   `.claude/settings.json` (F-007 R6 replaced the old settings mirror-pair test:
+   after the plugin move, a settings copy means double-firing, so its absence is
+   the invariant a hidden third hook now trips).
 2. `af check`'s budget counter enforces **≤2** entries in `hooks/hooks.json`.
 3. `check_refs` blocks deleting `hooks/hooks.json` while F-006 is active.

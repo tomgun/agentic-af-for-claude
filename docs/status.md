@@ -60,13 +60,21 @@ never requirement tests (that is `af check --all`'s job; the dashboard stays <2s
 
 ## Wiring probe (existence-level; reports, never blocks)
 
-Wired = `git config core.hooksPath` is `.githooks` AND `hooks/hooks.json`
-exists and parses as JSON AND `.claude/settings.json` mentions BOTH
-`hooks/session_start.sh` and `hooks/pretool_guard.sh` (string match — real
-settings register the script commands, never hooks.json itself; no schema
-parsing of F-006's artifacts). While F-006 (Claude hooks) is not shipped, an
-unwired repo shows `hooks: not wired (F-006 pending)`; afterwards the bare
-`hooks: not wired`.
+Wired (F-007) = `git config core.hooksPath` is `.githooks` AND `hooks/hooks.json`
+parses as JSON **if present** (the framework repo carries it; adopting repos get
+their Claude hooks inside the installed plugin, so absence is their correct
+state — a present-but-corrupt file still trips) AND `.claude/settings.json`
+**enables the plugin**: the specific `enabledPlugins["af@agentic-af"]` entry is
+`true` (an explicit `false`, a different plugin, or a pre-F-007 `hooks` block do
+not count). While F-006 (Claude hooks) is not shipped, an unwired repo shows
+`hooks: not wired (F-006 pending)`; afterwards the bare `hooks: not wired`.
+
+Honest limits (stated, not hidden): the probe proves **registration intent**,
+never that the plugin loader actually ran — and since the F-007 move this is a
+knowingly weaker claim than the old settings `hooks` block (which armed on bare
+folder trust): one `/plugin install` confirmation stands between intent and
+firing on a fresh clone. Actual firing is proven only by a session start that
+injects the dashboard (that check gated F-007's own acceptance).
 
 ## PRs (gh, optional-degrade)
 

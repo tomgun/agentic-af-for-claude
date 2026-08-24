@@ -17,6 +17,11 @@ SRC_BIN = SRC_LIB.parent / "bin" / "af"
 STARTER = "F-001-adopt-af.md"
 MARKER = "<!-- af -->"
 CI_PATH = ".github/workflows/ci.yml"
+SETTINGS = ".claude/settings.json"
+MARKETPLACE = "agentic-af"                          # F-007: the plugin reference
+PLUGIN_KEY = "af@agentic-af"
+GH_SOURCE = {"source": {"source": "github", "repo": "tomgun/agentic-af-for-claude"}}
+MODES = ("tech-lead", "visionary", "autonomous")    # ADR-002 spectrum; F-013 consumes
 _SUMMARY_RE = re.compile(r"^af check: \d+ finding\(s\)$")
 
 LOG_HEADER = "# Decision log (append-only; entries committed with the work they belong to)\n"
@@ -209,6 +214,74 @@ def _baseline(root: Path) -> None:
     _say(f"did: product/baseline.json ({sha[:12]} — the adoption commit's parent)")
 
 
+def _read_json_object(p: Path, label: str):
+    """None = proceed with empty; False = unusable (reported, never overwritten)."""
+    if not p.exists():
+        return None
+    try:
+        data = json.loads(p.read_text(encoding="utf-8"))
+    except ValueError:
+        _say(f"skip: {label} (unparseable — fix by hand, nothing written)")
+        return False
+    if not isinstance(data, dict):
+        _say(f"skip: {label} (not a JSON object — fix by hand, nothing written)")
+        return False
+    return data
+
+
+def _plugin_ref(root: Path) -> None:
+    """F-007 R5: entry-level merge — ensure the two plugin entries, preserve
+    every sibling entry, respect an explicit user disable, and never touch a
+    file that doesn't parse (a green init over clobbered settings is worse
+    than a loud skip)."""
+    p = root / SETTINGS
+    data = _read_json_object(p, SETTINGS)
+    if data is False:
+        return
+    data = data or {}
+    markets = data.setdefault("extraKnownMarketplaces", {})
+    plugins = data.setdefault("enabledPlugins", {})
+    if not isinstance(markets, dict) or not isinstance(plugins, dict):
+        _say(f"skip: {SETTINGS} (plugin keys are not objects — fix by hand)")
+        return
+    changed = False
+    if MARKETPLACE not in markets:
+        markets[MARKETPLACE] = dict(GH_SOURCE)
+        changed = True
+    if PLUGIN_KEY not in plugins:
+        plugins[PLUGIN_KEY] = True
+        changed = True
+    elif plugins[PLUGIN_KEY] is not True:
+        _say(f"skip: enabledPlugins[{PLUGIN_KEY}] (explicitly disabled — not re-enabling)")
+    if not changed:
+        _say(f"skip: plugin reference ({SETTINGS} entries present)")
+        return
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+    _say(f"did: plugin reference in {SETTINGS}")
+
+
+def _mode(root: Path, mode) -> None:
+    """F-007 R5: record the involvement preset in product/af.json (the one af
+    config file; the gate validates the key, F-013 consumes it). No flag → no
+    write: absent mode IS the tech-lead default, and init creates no files it
+    wasn't asked for."""
+    if not mode:
+        return
+    p = root / "product" / "af.json"
+    data = _read_json_object(p, "product/af.json")
+    if data is False:
+        return
+    data = data or {}
+    if data.get("mode") == mode:
+        _say(f"skip: mode (already {mode})")
+        return
+    data["mode"] = mode
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(json.dumps(data) + "\n", encoding="utf-8")
+    _say(f"did: product/af.json mode = {mode} (commit rides with a decisions line — gate rule)")
+
+
 def _vendor_pairs(root: Path) -> list:
     pairs = [(SRC_BIN, root / "bin" / "af")]
     pairs += [(p, root / "af_lib" / p.name) for p in sorted(SRC_LIB.glob("*.py"))]
@@ -279,6 +352,20 @@ def self_verify(root) -> int:
             fails.append(f".githooks/{name} not executable")
     if not (root / CI_PATH).is_file():
         fails.append(f"{CI_PATH} missing")
+    # F-007 R5 pull-check: the SPECIFIC entry, not mere key presence — a green
+    # self-verify over a merely-present enabledPlugins map would be silent
+    # non-install. Explicit false is user intent (init never writes false):
+    # noted, not failed.
+    try:
+        sdata = json.loads((root / SETTINGS).read_text(encoding="utf-8"))
+        val = sdata.get("enabledPlugins", {}).get(PLUGIN_KEY) \
+            if isinstance(sdata, dict) else None
+        if val is False:
+            _say(f"note: enabledPlugins[{PLUGIN_KEY}] explicitly disabled (user intent)")
+        elif val is not True:
+            fails.append(f'enabledPlugins["{PLUGIN_KEY}"] entry missing in {SETTINGS}')
+    except (OSError, ValueError, AttributeError):
+        fails.append(f"{SETTINGS} missing or unparseable")
     af = root / "bin" / "af"
     if not af.is_file():
         fails.append("bin/af missing")
@@ -306,8 +393,8 @@ def self_verify(root) -> int:
     return 1
 
 
-def run_init(root, upgrade=False) -> int:
-    """The 8 idempotent steps (docs/adoption.md); exit = self-verify's verdict."""
+def run_init(root, upgrade=False, mode=None) -> int:
+    """The 10 idempotent steps (docs/adoption.md); exit = self-verify's verdict."""
     root = Path(root)
     probe = subprocess.run(["git", "rev-parse", "--git-dir"], cwd=str(root),
                            capture_output=True)
@@ -318,6 +405,8 @@ def run_init(root, upgrade=False) -> int:
     _githooks(root)
     _write(root / CI_PATH, CI_YML, CI_PATH)
     _claude(root)
+    _plugin_ref(root)
+    _mode(root, mode)
     _baseline(root)
     _vendor(root)
     if upgrade:

@@ -1,5 +1,6 @@
 """F-002 R5: modes + CI workflow. bin/af runs via subprocess ONLY against
 tmp_path fixture repos; real-repo assertions read files, never shell out."""
+import json
 import subprocess
 import sys
 from pathlib import Path
@@ -132,6 +133,12 @@ def test_init_subcommand_smoke(tmp_path):
     assert "did: self-verify" in p.stdout
     p = run_af(tmp_path, "init")  # rerun: all steps skip, still exit 0
     assert p.returncode == 0, (p.stdout, p.stderr)
+    # F-007 R5 CLI passthrough: --mode reaches run_init; bad preset exits 2
+    p = run_af(tmp_path, "init", "--mode", "visionary")
+    assert p.returncode == 0, (p.stdout, p.stderr)
+    assert json.loads((tmp_path / "product" / "af.json")
+                      .read_text(encoding="utf-8")) == {"mode": "visionary"}
+    assert run_af(tmp_path, "init", "--mode", "yolo").returncode == 2
 
 
 def test_status_subcommand_smoke(tmp_path):

@@ -16,8 +16,7 @@ sys.path.insert(0, str(REPO))
 from af_lib import checks, status  # noqa: E402
 from tests.test_status import feat, git, no_gh, repo  # noqa: E402
 
-SETTINGS_BOTH = ('{"hooks": ["\\"$CLAUDE_PROJECT_DIR\\"/hooks/session_start.sh", '
-                 '"\\"$CLAUDE_PROJECT_DIR\\"/hooks/pretool_guard.sh"]}\n')
+SETTINGS_ENABLED = '{"enabledPlugins": {"af@agentic-af": true}}\n'
 
 
 def run_hook(script, stdin="", env=None):
@@ -143,9 +142,11 @@ def test_exactly_two_hooks():
         json.loads((REPO / "hooks" / "hooks.json").read_text(encoding="utf-8"))) == 2
     assert {c.rsplit("/", 1)[-1] for c in declared} == {"session_start.sh",
                                                         "pretool_guard.sh"}
-    # mirror-pair discipline: settings registration is EXACTLY the declared set
-    registered = hook_commands(REPO / ".claude" / "settings.json")
-    assert set(registered) == set(declared) and len(registered) == 2
+    # single-registration discipline (F-007 R6): hooks.json is the plugin's
+    # declaration and the ONLY one — the settings side is asserted from the
+    # other direction in test_plugin.py::test_dogfood_single_hook_registration
+    # (the old settings mirror-pair test is REPLACED, not weakened: a settings
+    # hooks block would now double-fire, so its absence is the invariant).
     # the invariant is the same counter CI runs: real-repo budgets stay green
     assert checks.check_budgets(REPO) == []
 
@@ -154,20 +155,31 @@ def test_wiring_probe_in_status(tmp_path, monkeypatch):
     no_gh(monkeypatch)
     base = {"product/features/F-006-h.md": feat("F-006", "backlog")}
     wired_files = {"hooks/hooks.json": '{"hooks": {}}\n',
-                   ".claude/settings.json": SETTINGS_BOTH}
+                   ".claude/settings.json": SETTINGS_ENABLED}
 
     root = repo(tmp_path / "wired", dict(base, **wired_files))
     git(root, "config", "core.hooksPath", ".githooks")
     assert "hooks: wired" in status.build_status(root)
 
-    # partial variants: each missing leg reads not wired (+ pending suffix)
+    # F-007 R6/C4: absent hooks.json is the correct ADOPTER state (their hooks
+    # ship inside the installed plugin) — leg 2 is conditional on presence
+    root = repo(tmp_path / "adopterok", dict(base, **{
+        ".claude/settings.json": SETTINGS_ENABLED}))
+    git(root, "config", "core.hooksPath", ".githooks")
+    assert "hooks: wired" in status.build_status(root)
+
+    # partial variants: each failing leg reads not wired (+ pending suffix)
     partials = {
         "nopath": (wired_files, False),  # hooksPath never set
-        "nojson": ({".claude/settings.json": SETTINGS_BOTH}, True),
         "badjson": (dict(wired_files, **{"hooks/hooks.json": "{nope"}), True),
         "nosettings": ({"hooks/hooks.json": "{}\n"}, True),
-        "onescript": (dict(wired_files, **{
-            ".claude/settings.json": '{"hooks": ["hooks/session_start.sh"]}\n'}), True),
+        "disabled": (dict(wired_files, **{".claude/settings.json":
+            '{"enabledPlugins": {"af@agentic-af": false}}\n'}), True),
+        "wrongplugin": (dict(wired_files, **{".claude/settings.json":
+            '{"enabledPlugins": {"foo@bar": true}}\n'}), True),
+        "hooksblockonly": (dict(wired_files, **{".claude/settings.json":
+            '{"hooks": ["hooks/session_start.sh", "hooks/pretool_guard.sh"]}\n'}),
+            True),  # pre-F-007 settings shape no longer counts as wired
     }
     for name, (files, set_path) in partials.items():
         root = repo(tmp_path / name, dict(base, **files))

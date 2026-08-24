@@ -1,5 +1,5 @@
 ---
-summary: "af init — one-command adoption: the 8 idempotent steps, adopter mode, baseline semantics, vendoring/upgrade contract, self-verified activation"
+summary: "af init — one-command adoption: the 10 idempotent steps, adopter mode, baseline semantics, plugin reference, vendoring/upgrade contract, self-verified activation"
 ---
 
 # Adopting af (`af init`)
@@ -29,7 +29,7 @@ In this flow the baseline is the adoption commit itself (nothing predates it).
 
 ```
 cd existing-repo                    # HEAD = X, no product/ yet
-<path-to-framework>/bin/af init     # all 8 steps; baseline.json -> {"commit": X}
+<path-to-framework>/bin/af init     # all 10 steps; baseline.json -> {"commit": X}
 git add -A && git commit -m "adopt af"   # the adoption commit A
 ```
 
@@ -39,7 +39,7 @@ the baseline need an owner. The gate additionally requires the baseline commit t
 an ancestor of any gated range's base, so a baseline can never be minted inside the
 range it excuses (see [gates](gates.md)).
 
-## The 8 steps
+## The 10 steps
 
 | # | Step | Writes | Idempotence / skip rule |
 |---|---|---|---|
@@ -47,10 +47,12 @@ range it excuses (see [gates](gates.md)).
 | 2 | git hooks | `.githooks/pre-commit`, `.githooks/pre-push` (+x), then exactly `git config core.hooksPath .githooks` | files skip-on-exists (exec bit re-ensured); config skipped when already `.githooks` |
 | 3 | CI | `.github/workflows/ci.yml` (adopter template) | skip-on-exists — never overwritten; `--upgrade` stages `.new` |
 | 4 | CLAUDE.md | appends exactly 5 lines, the `<!-- af -->` marker inline in appended line 1; absent file → created with the 5 lines | marker anywhere in the file → skip |
-| 5 | baseline | `product/baseline.json` = `{"commit": "<HEAD sha>"}` | written iff baseline absent AND no feature files beyond the scaffolded starter AND HEAD exists; no HEAD → `skip: no HEAD yet (commit first, rerun af init)` |
-| 6 | vendoring | `bin/af` (+x) + `af_lib/*.py`, byte-copied from the running checker's own source | target == source (self-hosting) → skip; existing identical → skip; existing **differing** → skip with an `--upgrade` hint |
-| 7 | `--upgrade` only | `<path>.new` for each differing managed file + one `diff <path> <path>.new` line each | identical/absent targets skipped; originals never touched; a later `--upgrade` may overwrite a stale `.new` |
-| 8 | self-verify | nothing — probes, then **executes** the pre-commit hook | always runs; the exit code |
+| 5 | plugin reference (F-007) | entry-level merge into `.claude/settings.json`: `extraKnownMarketplaces["agentic-af"]` (github source) + `enabledPlugins["af@agentic-af"] = true` — sibling entries preserved | per-entry skip-on-exists; an explicit `false` is user intent, never re-enabled; an unparseable/non-object file is reported and **never overwritten**. Teammate onboarding truth: on clone + trust the marketplace registers and Claude Code surfaces a **one-step install** — never a silent auto-install (see [plugin](plugin.md)) |
+| 6 | `--mode` only (F-007) | merges `{"mode": <tech-lead\|visionary\|autonomous>}` into `product/af.json` (ADR-002 preset; consumed by F-013) | no flag → no write (absent mode IS tech-lead); same mode → skip; the af.json **commit** needs a decisions line (gate rule) |
+| 7 | baseline | `product/baseline.json` = `{"commit": "<HEAD sha>"}` | written iff baseline absent AND no feature files beyond the scaffolded starter AND HEAD exists; no HEAD → `skip: no HEAD yet (commit first, rerun af init)` |
+| 8 | vendoring | `bin/af` (+x) + `af_lib/*.py`, byte-copied from the running checker's own source | target == source (self-hosting) → skip; existing identical → skip; existing **differing** → skip with an `--upgrade` hint |
+| 9 | `--upgrade` only | `<path>.new` for each differing managed file + one `diff <path> <path>.new` line each | identical/absent targets skipped; originals never touched; a later `--upgrade` may overwrite a stale `.new` |
+| 10 | self-verify | nothing — probes (incl. the specific `enabledPlugins["af@agentic-af"]` entry — mere key presence would pass a silent non-install), then **executes** the pre-commit hook | always runs; the exit code |
 
 ## Adopter mode
 
