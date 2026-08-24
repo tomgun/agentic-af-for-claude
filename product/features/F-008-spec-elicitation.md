@@ -3,7 +3,7 @@ id: F-008
 title: Spec elicitation (/af:spec)
 status: in-progress
 parent: null
-blocked: "activation checkpoint (plan ordering gate): a FRESH session must (a) run /af:spec interview mode against a scratch repo producing the file via af spec new — not hand-written — and (b) run evolve mode appending a [Discovered] entry via the backend to a scratch copy; verifier + acceptance come only after both pass"
+blocked: null
 personas: [product-owner, maintainer]
 owns:
   code: [af_lib/specgen.py, commands/spec.md, skills/spec-writing/]
@@ -55,6 +55,7 @@ the spec so it stays the source of truth.
   not hold globs matching no file): commit 1 carries af_lib/specgen.py + tests only;
   commands/spec.md + skills/spec-writing/ join owns.code in commit 2, docs/workflow.md
   joins owns.docs in commit 3 — each glob lands in the commit that creates its file.
+- 2026-08-24 [Discovered] activation checkpoint passed in a fresh session (2026-08-24): router + spec-writing skill loaded from the plugin; (a) interview mode against a scratch repo minted F-001 and rendered a schema-valid file via af spec new (only check finding: scratch repo's own missing CLAUDE.md); (b) evolve appended one dated entry to a scratch F-004 copy, byte-identical elsewhere, unknown ID F-999 refused exit 1
 
 ## Acceptance review
 
