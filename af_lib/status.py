@@ -120,20 +120,28 @@ def _queue_line(root, features):
 
 
 def _hooks_line(root, features):
-    """Existence-level probe, reports only: hooksPath + hooks.json + Claude
-    registration. Pending-suffix derived from F-006's loaded status (C6)."""
+    """Existence-level probe, reports only: hooksPath + hooks.json parses +
+    Claude registration of BOTH hook scripts (string match — real settings
+    register the script commands, never hooks.json itself; F-006 plan C1).
+    Pending-suffix derived from F-006's loaded status (C6)."""
     try:
         hookspath = _git(root, "config", "core.hooksPath")
     except Exception:
         hookspath = ""
-    wired = hookspath == ".githooks" and (Path(root) / "hooks" / "hooks.json").is_file()
+    wired = hookspath == ".githooks"
+    if wired:
+        try:
+            json.loads((Path(root) / "hooks" / "hooks.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            wired = False
     if wired:
         try:
             settings = (Path(root) / ".claude" / "settings.json").read_text(
                 encoding="utf-8", errors="replace")
         except OSError:
             settings = ""
-        wired = "hooks/hooks.json" in settings
+        wired = ("hooks/session_start.sh" in settings
+                 and "hooks/pretool_guard.sh" in settings)
     if wired:
         return "hooks: wired"
     f6 = next((f.status for f in features if f.id == "F-006"), "shipped")

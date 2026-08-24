@@ -1,0 +1,85 @@
+---
+summary: "The two Claude Code hooks (F-006): SessionStart dashboard injection + PreToolUse(Bash) bypass guard — contracts, deny/allow grammar, fail directions, honest limits"
+---
+
+# Claude Code hooks
+
+Exactly two in-session hooks, by budget (the in-session tier is the weakest —
+ANTIPATTERNS rule 4; CI is the wall). Declared in `hooks/hooks.json` (the F-007
+plugin artifact) and wired for this repo in `.claude/settings.json` via
+`"$CLAUDE_PROJECT_DIR"/hooks/<script>` commands. No Stop hook in v1
+(user-decided; see the 2026-08-23 entry in `product/decisions/LOG.md` — the
+promotion rule is the re-entry path).
+
+## SessionStart — `hooks/session_start.sh`
+
+Runs `./bin/af status` from the repo root (`$CLAUDE_PROJECT_DIR`, falling back
+to `git rev-parse --show-toplevel`) and emits it as
+`{"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": "<dashboard>"}}`
+(JSON-escaped via python3). If anything fails — no root, no `bin/af`, nonzero
+exit, even python3 missing — it still emits valid JSON with a one-line
+`af status unavailable: <hint>` context and exits 0.
+
+**Fallback** if injection is unavailable (contract drift, hook not approved):
+CLAUDE.md's session-start rule already covers it — "Run `af status` first" —
+so a session without the injected dashboard follows that line manually.
+
+## PreToolUse(Bash) — `hooks/pretool_guard.sh`
+
+A bash wrapper around embedded python3 decision logic reading the hook JSON
+from stdin. The wrapper is the fail direction: rc 0 → allow, rc 2 → deny
+(reason on stderr), ANY other rc (crash, python3 missing/127) → exit 2 deny.
+
+### Deny/allow grammar
+
+Categories a–d are **git-scoped**: they fire only when the command has a `git`
+word token — prose, `echo`, `grep` mentioning the strings pass. Category e
+fires on `rm`/`mv`/`chmod` directly (they are the tampering vector; no git
+involved). Category e is also the named **first-deletion candidate** if it
+proves noisy in dogfooding (A1: the grammar is right-sized, not grown).
+
+| # | Denied | Examples |
+|---|---|---|
+| a | `--no-verify` word in a git command | `git commit --no-verify`, `git push --no-verify` |
+| b | standalone `-n` token on `git commit` (short form; `git push -n` = dry-run, allowed) | `git commit -n -m x` |
+| c | force-push to main: force flag + ref naming `main`/`HEAD:main`; a `+main`/`+HEAD:main` plus-refspec; or a force flag with NO refspec at all ("name the branch explicitly") | `git push -f origin HEAD:main`, `git push origin +main`, `git push --force` |
+| d | `core.hookspath` case-insensitive substring in a git command — config keys are case-insensitive | `git config --unset core.hooksPath`, `git -c core.hookspath=/dev/null commit` |
+| e | `rm`/`mv`/`chmod` touching a token containing `.githooks` | `rm -rf .githooks`, `chmod -x .githooks/pre-commit` |
+
+**Allowlist (R3)**: the exact command `git config core.hooksPath .githooks`
+(whitespace-normalized) is always allowed — installing the hooks is never
+self-blocked. One-character variations are not exempt.
+
+Input edge cases: unparseable stdin → deny (`guard: unreadable hook input`);
+valid JSON without `tool_input.command` → allow (odd/non-Bash event, not
+corruption). Everything else → allow.
+
+## Fail directions (asymmetry is the design — never harmonize)
+
+| Hook | On its own error | Why |
+|---|---|---|
+| SessionStart | valid JSON + exit 0 (never blocks) | it injects context; a broken dashboard must not brick a session |
+| PreToolUse guard | exit 2 (denies) | enforcement fails closed — ANTIPATTERNS rule 2 |
+
+## Honest limits
+
+- Write/Edit tools can touch `.githooks`/settings unguarded — the guard covers
+  Bash only. **CI is the wall**; the guard just raises the cost of casual bypass.
+- Determined shell obfuscation (variables, base64, `sh -c` strings) is out of
+  scope by design — chasing it grows the grammar without bound.
+- Self-referential demo caveat: a git-invoking command that merely quotes the
+  deny patterns (e.g. piping test JSON inline through the guard) gets denied —
+  write demo payloads to a file first.
+- The `core.hooksPath` allowlist is whole-command-exact: the install command
+  chained with anything else (`git config core.hooksPath .githooks # note`, or
+  `… && rm -rf .githooks`) is denied, not allowed — extra tokens never ride the
+  allowlist. Only whitespace between the four tokens is normalized.
+
+## Exactly-two enforcement (three layers)
+
+1. `tests/test_hooks.py::test_exactly_two_hooks` asserts **==2** command
+   entries in `hooks/hooks.json` AND set-equality with the
+   `.claude/settings.json` hook commands (a third hook hiding in settings
+   alone fails CI structurally).
+2. `af check`'s budget counter enforces **≤2** entries in `hooks/hooks.json`.
+3. `check_refs` blocks deleting `hooks/hooks.json` while F-006 is active.

@@ -13,7 +13,7 @@ from pathlib import Path
 from af_lib import spec
 
 ACTIVE = ("in-progress", "shipped")
-LOC_DIRS = ("bin", "af_lib", ".githooks")
+LOC_DIRS = ("bin", "af_lib", ".githooks", "hooks")
 LOC_EXTS = (".py", ".sh")
 MAX_CLAUDE_LINES = 60
 MAX_CLAUDE_BYTES = 6144
@@ -138,8 +138,8 @@ def count_loc(text: str) -> int:
 
 
 def loc_files(root) -> list:
-    """Files under bin/, af_lib/, .githooks/ with a .py/.sh extension, or a
-    '#!' first line regardless of extension. tests/ excluded by construction."""
+    """Files under bin/, af_lib/, .githooks/, hooks/ with a .py/.sh extension,
+    or a '#!' first line regardless of extension. tests/ excluded by construction."""
     root = Path(root)
     out = []
     for d in LOC_DIRS:

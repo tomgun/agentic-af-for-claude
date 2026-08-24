@@ -1,7 +1,7 @@
 ---
 id: F-006
 title: Claude Code hooks
-status: backlog
+status: shipped
 parent: null
 blocked: null
 personas: [maintainer]
@@ -36,7 +36,42 @@ gap; PreToolUse raises the cost of casual bypass (CI catches whatever slips). No
 
 - 2026-08-23 seeded from founding plan (Phase 2) / old-repo capability F-023 (Hook-Based
   Enforcement, cut from an 8-layer stack to 2 hooks + CI-as-wall).
+- 2026-08-24 [decision] Plan review C1–C12/A1–A7 (record in product/plans/F-006-plan.md):
+  probe rewritten to script-path matching, guard fail-closed via wrapper rc-mapping,
+  deny grammar git-scoped + C6 additions, hooks.json↔settings.json set-equality asserted,
+  LOC scope widened to hooks/. Fallback = CLAUDE.md's existing status-first line, quoted
+  in docs/hooks.md.
+- 2026-08-24 [decision] Diff-critic round (F1–F5): fixed two in-scope guard bugs on an
+  unprotected main — `--force-with-lease=<ref>`/`--force=` forms now count as force (F1),
+  and fully-qualified `refs/heads/main` refspecs are caught (F2); `-n` false-deny inside
+  quoted commit messages fixed via shlex tokenization (F3). Documented limits: sh -c /
+  obfuscation out of scope (F4), whole-command-exact hooksPath allowlist (F5). Regression
+  tests added.
 
 ## Acceptance review
 
-(pending — written by the verifier at /af:done)
+- verdict: match
+- reviewed-sha: 1bf04e8
+- date: 2026-08-24
+- R1: PASS — SessionStart emits hookSpecificOutput/additionalContext with the
+  dashboard; degraded (no bin/af) path independently confirmed valid JSON + exit 0;
+  fallback line "Run `af status` first" present in both CLAUDE.md and docs/hooks.md.
+- R2: PASS — guard denies --no-verify, commit -n, force-push-to-main (incl. F1
+  `--force-with-lease=main` and F2 `refs/heads/main`), core.hooksPath and
+  rm/mv/chmod .githooks tampering; benign/error paths correct; python3-absent maps
+  to fail-closed deny.
+- R3: PASS — exact `git config core.hooksPath .githooks` allows (whitespace-
+  normalized), near-miss `.githooks2` and chained/comment variants deny.
+- R4: PASS — hooks.json declares exactly 2 command entries and equals the
+  .claude/settings.json set (both = session_start.sh + pretool_guard.sh);
+  check_budgets green.
+- R5: PASS — the _hooks_line probe (hooksPath + parseable hooks.json + both
+  scripts registered) covered by fixtures; real repo `af status` reads
+  `hooks: wired`.
+- docs: PASS — 7 grammar/limit claims spot-checked live (rm .githooks deny, push
+  -n dry-run allow, case-insensitive -c core.hookspath deny, whole-command-exact
+  allowlist with comment/chain denied, non-main named force allow, git-scoped
+  prose allow) — all true.
+- notes: dogfood live-wired — real repo reads `hooks: wired`, settings.json ↔
+  hooks.json mirror-pair exact. F1/F2/F3 independently reproduced by the verifier.
+  LOC_DIRS includes hooks/, CLAUDE.md budget line + LOG entry match.

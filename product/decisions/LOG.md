@@ -57,3 +57,5 @@
   went red with two co_change findings naming F-001 (code touched, no tests/docs,
   runs/32645646433); (3) a Sync-Waived: F-001 all: trailer turned the same PR green
   (runs/32646028856) — closed unmerged. Existence ≠ activation: verified for F-003.
+- 2026-08-24 [decision] LOC budget scope widened to include hooks/ (enforcement shell must be
+  budget-counted); CLAUDE.md budget line edited. (F-006 plan review C12/A3.)
