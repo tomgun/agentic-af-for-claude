@@ -3,7 +3,7 @@ id: F-009
 title: Plan review panel (/af:plan)
 status: in-progress
 parent: null
-blocked: null
+blocked: "activation checkpoint (plan ordering gate): a FRESH session must run /af:plan from the dogfooded plugin against the scratch repo's own feature — draft saved to the scratch repo's product/plans/ BEFORE the panel, critic + advocate actually spawned in parallel with the four inputs, synthesis + ## Review disposition table written, round cap respected; --panel deliberately excluded (best-effort until first real use); verifier + acceptance come only after it passes"
 personas: [maintainer, product-owner]
 owns:
   code: [commands/plan.md, agents/critic.md, agents/advocate.md, skills/planning/]
