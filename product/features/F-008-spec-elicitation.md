@@ -43,6 +43,14 @@ the spec so it stays the source of truth.
   added: /af:spec must not edit BACKLOG.md (founding anti-conflict rule: queue changes only
   in groom commits) and the router-plus-skill layout rides within CI budgets. LOC headroom
   checked: 1676/3000 before this feature.
+- 2026-08-24 [decision] panel round 1 (C1-C12/A1-A10, dispositions in the plan's ## Review):
+  R4's enforcement split stated honestly (C6) — pytest covers the backend tripwire and budget
+  deltas; the LLM-behavior half (a session editing BACKLOG.md) is prose-enforced in the router
+  and verifier-checked, with the named escalation being a gate check via the promotion rule if
+  it recurs. Emitter hardened against our own parser's comment-stripping/coercion (C1,
+  blocker); evolve/new gained fail-closed injection guards for gate-trusted body sections
+  (C2). Version-skew degrade for pre-F-008 vendored checkers: stop + `af init --upgrade`,
+  never hand-write (C5).
 
 ## Acceptance review
 
