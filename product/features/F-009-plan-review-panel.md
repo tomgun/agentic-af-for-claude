@@ -3,7 +3,7 @@ id: F-009
 title: Plan review panel (/af:plan)
 status: in-progress
 parent: null
-blocked: "activation checkpoint (plan ordering gate): a FRESH session must run /af:plan from the dogfooded plugin against the scratch repo's own feature — draft saved to the scratch repo's product/plans/ BEFORE the panel, critic + advocate actually spawned in parallel with the four inputs, synthesis + ## Review disposition table written, round cap respected; --panel deliberately excluded (best-effort until first real use); verifier + acceptance come only after it passes"
+blocked: null
 personas: [maintainer, product-owner]
 owns:
   code: [commands/plan.md, agents/critic.md, agents/advocate.md, skills/planning/]
@@ -42,6 +42,7 @@ plan itself in round 2).
 - 2026-08-24 [Discovered] budget deltas after F-009: commands 3/12, skills 2/8; agents/ carries no CI cap (F-007 C7 precedent: census in tests, never an invented budget)
 - 2026-08-24 [Discovered] self-hosting ratchet extension (panel C10 — spec-visible, not plan-only): from F-009-shipped onward framework plans are made via /af:plan, F-010's plan is the first mandatory in-repo use; NFR-NNN routing widened with plan filename product/plans/NFR-NNN-plan.md (C4, scheme verified real via NFR-001)
 - 2026-08-24 [Discovered] --panel runtime half is best-effort until first real use (panel C2): the activation checkpoint proves the default panel fires, not the persona extension — first real --panel use is its activation proof, to be recorded here when it happens
+- 2026-08-25 [Discovered] activation checkpoint passed in a fresh session (2026-08-25): /af:plan loaded from the plugin (router -> planning skill) against a scratch repo's own F-001 (af init-seeded); draft saved to the scratch repo's product/plans/ before any spawn, af check relayed verbatim after every write; plugin agents/ resolved as real subagent types (af:critic, af:advocate — general-purpose fallback not needed), spawned in parallel with exactly the four inputs; round 2 legitimately triggered by a contested finding (C5 status flip vs advocate protect set), reviewers re-spawned fresh, round-1 dispositions audited honest, contest resolved (advocate endorsed the override), full disposition table C1-C13/A1-A13, no round 3; verdicts shippable-once-fixed + qualified yes, fixes applied in final synthesis; --panel excluded per contract; one adoption gap observed: af init scaffolds neither product/VISION.md nor docs/ANTIPATTERNS.md, both required panel inputs — seeded manually in the scratch repo
 
 ## Acceptance review
 
