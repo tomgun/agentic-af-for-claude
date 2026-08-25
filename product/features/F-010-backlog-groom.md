@@ -11,19 +11,19 @@ owns:
   docs: [docs/backlog.md]
 requirements:
   - id: R1
-    must: "The BACKLOG.md Queue lists backlog-status features only; a queue entry whose feature is no longer backlog is stale, not an error"
+    must: "af_lib/backlog.py parses BACKLOG.md deterministically (## Queue ordered entries + ## Ideas intake): a Queue entry whose feature is no longer backlog-status is classified stale — reported, never an error; a Queue entry naming a feature ID that does not exist is an error (dead reference); Queue order is preserved exactly as written — pytest asserts parse + classification on fixture repos"
     test: "python3 -m pytest tests/test_backlog.py::test_queue_backlog_only -q"
   - id: R2
-    must: "Feature PRs never edit BACKLOG.md: the gate ignores stale queue entries, and /af:groom sweeps them in its own commits — queue order changes only in groom commits"
+    must: "the deterministic sweep is backend-owned: af backlog sweep rewrites ## Queue dropping only stale entries (byte-identical elsewhere, no-op exit 0 when nothing is stale) and is the only sanctioned BACKLOG.md writer; feature-PR discipline (never edit BACKLOG.md — queue changes ride only groom commits) stays prose-enforced by the existing NEVER lines in the command routers — pytest asserts sweep mechanics and the router-tripwire strings, never that sessions obey them (verifier + human own that)"
     test: "python3 -m pytest tests/test_backlog.py::test_stale_entries_and_groom_sweep -q"
   - id: R3
-    must: "The Ideas section accepts intake entries with [bug] and [feedback] tags (successor to ISSUES.md and FEEDBACK_LOG.md)"
+    must: "## Ideas intake entries carry [bug]/[feedback]/[idea] tags (successor to ISSUES.md and FEEDBACK_LOG.md): af backlog idea --tag <bug|feedback|idea> appends one tagged entry byte-identical elsewhere (unknown tag refused exit 1), and the parser reports untagged Ideas lines — pytest asserts append, refusal, and lint on fixtures"
     test: "python3 -m pytest tests/test_backlog.py::test_ideas_intake_tags -q"
   - id: R4
-    must: "/af:build with no argument takes the top non-stale Queue entry"
+    must: "af backlog next prints the top non-stale Queue entry's feature ID (exit 0); an empty or fully-stale queue exits 1 with an actionable message — this is the deterministic half /af:build (F-012) consumes with no argument; the /af:build integration is F-012's requirement, deliberately not claimed here"
     test: "python3 -m pytest tests/test_backlog.py::test_build_takes_queue_top -q"
   - id: R5
-    must: "af status and /af:groom group and filter features by area: for a monorepo portfolio view"
+    must: "grouping/filtering by the optional area: frontmatter field is backend-owned and shared: af status renders an area-grouped portfolio view when any feature carries area: (flat view unchanged when none do), and af backlog supports --area filtering; /af:groom consumes the same backend — pytest asserts grouping/filter/render on fixtures; groom-session usage is checkpoint- and verifier-owned"
     test: "python3 -m pytest tests/test_backlog.py::test_area_grouping -q"
 ---
 ## Why
@@ -37,6 +37,8 @@ bugs and feedback.
 
 - 2026-08-23 seeded from founding plan (Phase 3) / old-repo capability F-006 + cap 6
   (Ordered Backlog; BACKLOG.json → human-readable markdown, ISSUES/FEEDBACK folded into Ideas).
+- 2026-08-25 [Discovered] spec evolved against repo reality (F-008/F-009 precedent): seeded R2/R4/R5 pointed pytest at LLM behavior and R4 at F-012's /af:build (dead reference at F-010 time) — reworded per the honest split: deterministic BACKLOG mechanics (parse, stale classification, sweep, tagged-idea intake, next, area grouping) land in af_lib/backlog.py behind an af backlog subcommand and are pytest-owned; ordering judgment, epic breakdown, and session discipline stay LLM/human-owned (router tripwires + checkpoint + verifier); /af:build consumption is F-012's requirement
+- 2026-08-25 [Discovered] commands/groom.md is a session-loaded surface: activation checkpoint required between the docs commit and the shipped flip (F-007..F-009 precedent); per the F-009 ratchet, F-010's plan is the first mandatory in-repo /af:plan use
 
 ## Acceptance review
 
