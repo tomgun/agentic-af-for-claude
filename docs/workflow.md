@@ -1,13 +1,13 @@
 ---
-summary: "The loop's user-facing doc — /af:spec (F-008): interview + evolve modes, the JSON handoff, the honest enforcement split, ID-minting semantics and accepted limits, the self-hosting ratchet"
+summary: "The loop's user-facing doc — /af:spec (F-008): interview + evolve modes, the JSON handoff, honest enforcement splits; /af:plan (F-009): the dialectical review panel, synthesis rule, round cap; the self-hosting ratchet"
 ---
 
 # The workflow loop
 
 The loop is `/af:spec` → `/af:plan` → `/af:build` → `/af:done` (CLAUDE.md). This
-file documents each loop command as it ships — F-009–F-012 extend this same file
+file documents each loop command as it ships — F-010–F-012 extend this same file
 feature by feature (shared docs ownership is deliberate; the gate checks
-intersection, not exclusivity). Today it covers the one command that exists:
+intersection, not exclusivity). Today it covers the two commands that exist:
 
 ## `/af:spec` — spec elicitation (F-008)
 
@@ -80,9 +80,47 @@ hand-writes the file as a workaround. (Honest label: this stop is
 prose-enforced in the command router and verifier-checked, not a structural
 gate.)
 
+## `/af:plan` — plan review panel (F-009)
+
+The empirically-kept mechanism: fresh-context critic + advocate over a
+git-tracked plan, synthesized under a rule that guards against review-fix
+accretion — the pattern that killed the predecessor framework.
+
+| You type | What happens |
+|---|---|
+| `/af:plan F-NNN` | The `planning` skill drafts the plan and SAVES it to `product/plans/F-NNN-plan.md` before any review (plans are git artifacts, never conversation state), then spawns the `critic` and `advocate` subagents in parallel — fresh context, exactly four inputs each: the plan, the feature file, VISION.md, ANTIPATTERNS.md |
+| `/af:plan F-NNN --panel <personas>` | Each named persona joins as an additional reviewer (same four inputs plus a one-line lens, P-numbered findings, same disposition table) alongside critic + advocate, never replacing them |
+
+Synthesis follows the pinned rule — accept findings, judge fixes, preserve
+intent; every accepted fix states what it replaces or defers — and lands as a
+`## Review` section: per-reviewer verdicts inline plus a findings-disposition
+table covering every finding. Round 2 runs only on a blocker or contested
+finding, with reviewers re-spawned fresh and asked to verify the round-1
+dispositions. **Max 2 rounds**; a standing reject/no verdict after round 2
+sets `blocked:` — no planner override, never a round 3.
+
+### What pytest proves here — and what it doesn't
+
+/af:plan ships zero backend code. pytest pins the instructions as content
+tripwires (save-before-review ordering in the router text, the four-input
+contract in the agent definitions, the synthesis rule verbatim, the Review
+contract and round cap). It never claims a session obeys them: firing is
+proven by the activation checkpoint, and whether a real synthesis actually
+followed the rule is owned by the verifier at /af:done and the human merge.
+`## Review` remains self-attested — accepted residual trust (verifier
+cross-check + human merge review), with the promotion rule escalating to a
+CI-run panel only on observed abuse.
+
+Honest label for `--panel`: the checkpoint proves the default panel fires,
+not the persona extension — that path is best-effort until its first real
+use, which is its activation proof and gets recorded as a [Discovered] entry
+when it happens.
+
 ## The self-hosting ratchet
 
 From F-008-shipped onward, this repo's own feature files are created and
 evolved via /af:spec — hand-editing frontmatter the backend can write is a
 skipped-rule candidate under the promotion rule (three skips → structural
-check). F-009's spec touch is the first mandatory use.
+check). F-009's spec touch was the first mandatory use. From F-009-shipped
+onward the ratchet extends: framework plans are made via /af:plan — F-010's
+plan is the first mandatory in-repo use.
