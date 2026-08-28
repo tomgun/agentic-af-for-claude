@@ -38,6 +38,9 @@ shipped, humans accept by merging.
 - 2026-08-23 seeded from founding plan (Phase 3) / old-repo capability cap 2 + cap 8
   (Spec-Driven Development "done = requirements verified"; Spec Contracts & Migration
   verdict + SHA consumption).
+- 2026-08-28 [Discovered] 2026-08-28 plan panel round 1 (C1-C8/A1-A10, no round 2): zero backend LOC — gate verdict+freshness consumption shipped in F-003; two compatibility round-trips through the real gate parser added to tests (pinned verifier format parses; in-progress mismatch review is gate-inert)
+- 2026-08-28 [Discovered] 2026-08-28 activation checkpoint contract: scratch repo via af init (vendors ./bin/af — verified); scenarios red (stop before verifier), green+manual (match review + one-commit flip), stale (post-review edit refuses flip); human-started, zero artifacts here
+- 2026-08-28 [Discovered] 2026-08-28 ratchet extension: from F-011-shipped, shipped flips ride /af:done; F-011's own flip is the first mandatory in-repo use
 
 ## Acceptance review
 
