@@ -9,10 +9,9 @@ import re
 import subprocess
 from pathlib import Path
 
-from af_lib import checks, spec
+from af_lib import backlog, checks, spec
 
 GH_TIMEOUT = 3
-_QUEUE_RE = re.compile(r"^\d+\.\s+((?:F|NFR)-\d{3})\s+—\s+(.*\S)\s*$")
 _REVIEW_RE = re.compile(r"^##\s+Review\s*$(.*?)(?=^##\s|\Z)", re.M | re.S)
 
 
@@ -97,26 +96,28 @@ def _position(root, f, prs):
     return None, None
 
 
-def _queue_line(root, features):
-    """First ## Queue entry (grammar: 'N. F-NNN — title') whose feature is
-    still backlog on disk; empty vs missing-section are distinct — drift is
-    visible, never silent."""
-    missing = "queue: no ## Queue section in BACKLOG.md"
-    p = Path(root) / "product" / "BACKLOG.md"
-    if not p.is_file():
-        return missing
-    by_id = {f.id: f.status for f in features if isinstance(f.id, str)}
-    in_q = seen = False
-    for ln in p.read_text(encoding="utf-8", errors="replace").splitlines():
-        if ln.startswith("## "):
-            in_q = ln.strip() == "## Queue"
-            seen = seen or in_q
-            continue
-        if in_q:
-            m = _QUEUE_RE.match(ln.strip())
-            if m and by_id.get(m.group(1)) == "backlog":
-                return f"queue top: {m.group(1)} — {m.group(2)}"
-    return "queue: empty (all stale, malformed, or none)" if seen else missing
+def _queue_line(doc, kinds):
+    """First live ## Queue entry — parsing and grammar live in af_lib.backlog
+    (F-010: ONE parser, status only renders); empty vs missing-section are
+    distinct — drift is visible, never silent."""
+    if not doc.has_queue:
+        return "queue: no ## Queue section in BACKLOG.md"
+    for e, k in zip(doc.queue, kinds):
+        if k == "live":
+            return f"queue top: {e.id} — {e.title}"
+    return "queue: empty (all stale, malformed, or none)"
+
+
+def _health_line(doc, kinds):
+    """One fail-soft BACKLOG-health line (F-010 C4): dead references and
+    malformed ## Queue lines need a groom — the blocking exit codes live in
+    `af backlog`, the dashboard only reports. Stale is designed-normal
+    (sweep exists for it) and never triggers; healthy -> no line at all."""
+    dead = [e.id for e, k in zip(doc.queue, kinds) if k == "dead"]
+    parts = [f"{len(dead)} dead ({', '.join(dead)})"] if dead else []
+    if doc.malformed:
+        parts.append(f"{len(doc.malformed)} malformed")
+    return f"backlog: {', '.join(parts)} — groom needed" if parts else None
 
 
 def _hooks_line(root, features):
@@ -156,6 +157,13 @@ def _hooks_line(root, features):
     return "hooks: not wired" + ("" if f6 == "shipped" else " (F-006 pending)")
 
 
+def _feature_line(f, p) -> str:
+    o = f.owns if isinstance(f.owns, dict) else {}
+    counts = "/".join(str(len(o[k])) if isinstance(o.get(k), list) else "0"
+                      for k in ("code", "tests", "docs"))
+    return f"{f.id} {f.status} {p or '-'} owns {counts}"
+
+
 def build_status(root, verbose=False) -> str:
     root = Path(root)
     features, errors = spec.load_features(root)
@@ -183,7 +191,12 @@ def build_status(root, verbose=False) -> str:
         out.append(" · ".join(plan_parts))
     out.append(" · ".join(
         f"{s} {sum(1 for f in features if f.status == s)}" for s in spec.STATUSES))
-    out.append(_queue_line(root, features))
+    doc = backlog.parse(root)
+    kinds = backlog.classify(doc, features)
+    out.append(_queue_line(doc, kinds))
+    health = _health_line(doc, kinds)
+    if health:
+        out.append(health)
     findings, _ = checks.run_checks(root, mode="fast")
     if findings:
         out.append(f"checks: {len(findings)} finding(s)")
@@ -199,12 +212,15 @@ def build_status(root, verbose=False) -> str:
         out += [f"  {checks._rel(e.path, root)}: {e.message}" for e in errors]
     if verbose:
         out.append(f"features ({len(features)}):")
-        for f, p, _ in derived:
-            o = f.owns if isinstance(f.owns, dict) else {}
-            counts = "/".join(
-                str(len(o[k])) if isinstance(o.get(k), list) else "0"
-                for k in ("code", "tests", "docs"))
-            out.append(f"  {f.id} {f.status} {p or '-'} owns {counts}")
+        pos = {id(f): p for f, p, _ in derived}
+        groups = backlog.group_by_area(features)
+        if any(a != backlog.NO_AREA for a in groups):
+            # >=1 feature carries area: -> grouped portfolio view (F-010 R5)
+            for area, fs in groups.items():
+                out.append(f"  {area} ({len(fs)}):")
+                out += [f"    {_feature_line(f, pos[id(f)])}" for f in fs]
+        else:  # zero areas: flat view, byte-identical to pre-F-010
+            out += [f"  {_feature_line(f, p)}" for f, p, _ in derived]
         if prs:
             out.append(f"prs ({len(prs)}):")
             out += [f"  #{pr.get('number')} {pr.get('headRefName')}" for pr in prs]

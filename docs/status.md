@@ -1,5 +1,5 @@
 ---
-summary: "af status — the derived fail-soft dashboard: output contract, position precedence, queue grammar, wiring probe, gh degrade, degraded marker"
+summary: "af status — the derived fail-soft dashboard: output contract, position precedence, queue grammar + backlog health, area grouping, wiring probe, gh degrade, degraded marker"
 ---
 
 # af status
@@ -21,6 +21,7 @@ session log to go stale. Unlike `af check` it is fail-soft: it always exits 0
 | plans | `planned: F-NNN, ... · plan-approved: F-NNN, ...` (an empty half is omitted) | any |
 | counts | `backlog N · in-progress N · shipped N · retired N` | always |
 | queue | see queue grammar below | always |
+| backlog health | `backlog: N dead (F-XXX, ...), M malformed — groom needed` (a zero count is omitted) | only when `## Queue` holds a dead reference or a malformed line — stale never triggers it |
 | checks | `checks: ok`, or `checks: N finding(s)` + first 3 findings indented | always |
 | hooks | `hooks: wired` or `hooks: not wired`, + ` (F-006 pending)` while an F-006 feature file exists and isn't shipped (absent F-006 — e.g. adopter repos — no suffix) | always |
 | prs | `prs: unavailable` | only when gh degrades |
@@ -42,16 +43,27 @@ session log to go stale. Unlike `af check` it is fail-soft: it always exits 0
   placeholder is NOT approval; otherwise **planned**
 - `backlog` without a plan file → counts only
 
-## Queue grammar
+## Queue grammar and BACKLOG health
 
-The queue top is the first entry under `## Queue` in `product/BACKLOG.md`
-matching `N. F-NNN — title` (em dash) whose feature is still `backlog` on disk
-(stale entries skipped). Three distinct outputs — drift is visible, never silent:
+Queue parsing is owned by `af_lib/backlog.py` (F-010) — the ONE parser shared
+with `af backlog`; status only renders, it carries no grammar of its own. The
+queue top is the first entry under `## Queue` in `product/BACKLOG.md` matching
+`N. F-NNN — title` (em dash) whose feature is still `backlog` on disk (stale
+and dead entries skipped). Three distinct outputs — drift is visible, never silent:
 
 - `queue top: F-NNN — title` — a live entry found
 - `queue: empty (all stale, malformed, or none)` — section exists, no live
   well-formed entry (an entry not matching the grammar counts as malformed)
 - `queue: no ## Queue section in BACKLOG.md` — section (or file) missing
+
+Health line (fail-soft): when the parse finds dead references (a Queue entry
+naming a feature id that does not exist) or malformed lines (a non-blank,
+non-entry line inside `## Queue`), exactly ONE extra line renders after the
+queue line — `backlog: N dead (F-XXX, ...), M malformed — groom needed`, with
+a zero count omitted. Stale entries never trigger it (stale is designed-normal;
+`af backlog sweep` exists for it), and a healthy backlog renders no line —
+output byte-identical to pre-F-010. The dashboard only reports; the blocking
+exit codes live in `af backlog` itself.
 
 ## Checks
 
@@ -98,3 +110,9 @@ keeps its fail-closed exit-1 behavior — fail-soft never leaks into gates.
 Adds: one `  F-NNN <status> <position> owns C/T/D` line per feature (`-` =
 counts-only, C/T/D = owns glob counts), the full finding list, and the full PR
 list (`  #N <headRefName>`). Nothing else ever prints more.
+
+Area grouping (F-010 R5): when at least one feature carries `area:`, the
+`features (N):` section groups via the shared `group_by_area` — one
+`  <area> (N):` header per area (sorted, `(no area)` last) with the
+per-feature lines indented beneath it. With zero areas the flat view stays
+byte-identical to pre-F-010.

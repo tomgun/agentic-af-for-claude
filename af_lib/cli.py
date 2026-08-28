@@ -94,6 +94,26 @@ def build_parser() -> argparse.ArgumentParser:
     evo.add_argument("--discovered", required=True, metavar="TEXT",
                      help="one-line finding (newlines refused)")
     sp.set_defaults(func=cmd_spec)
+    bl = sub.add_parser("backlog", help="deterministic BACKLOG.md backend "
+                                        "(F-010): sweep stale Queue entries, "
+                                        "tagged Ideas intake, next live entry")
+    bsub = bl.add_subparsers(dest="backlog_command", required=True)
+    bsub.add_parser("sweep", help="drop stale ## Queue entries and renumber — "
+                                  "byte-identical outside ## Queue; any dead "
+                                  "or malformed line refused, file untouched")
+    ide = bsub.add_parser("idea", help="append one '- [tag] text' line at the "
+                                       "end of ## Ideas — byte-identical "
+                                       "elsewhere, never restructures")
+    ide.add_argument("--tag", required=True, metavar="bug|feedback|idea",
+                     help="intake tag (unknown tags refused)")
+    ide.add_argument("text", metavar="TEXT|-",
+                     help="one-line idea text ('-' = stdin)")
+    nxt = bsub.add_parser("next", help="print the top live ## Queue entry's "
+                                       "feature id (stale skipped; a dead "
+                                       "entry at/above the answer refused)")
+    nxt.add_argument("--area", metavar="AREA",
+                     help="top live entry whose feature carries this area:")
+    bl.set_defaults(func=cmd_backlog)
     return parser
 
 
@@ -126,6 +146,11 @@ def cmd_init(args) -> int:
 def cmd_spec(args) -> int:
     from af_lib import specgen
     return specgen.run(args)
+
+
+def cmd_backlog(args) -> int:
+    from af_lib import backlog
+    return backlog.run(args)
 
 
 def cmd_status(args) -> int:

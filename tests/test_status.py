@@ -2,6 +2,7 @@
 wiring probe, fail-soft, quiet golden output. Fixtures are tmp git repos;
 bin/af runs via subprocess against fixtures only, never the real repo."""
 import os
+import re
 import subprocess
 import sys
 import time
@@ -248,3 +249,65 @@ def test_quiet_output(tmp_path, monkeypatch):
     assert set(qlines) <= set(vlines) and len(vlines) > len(qlines)
     assert "features (5):" in vlines
     assert "  F-104 shipped - owns 1/1/1" in vlines
+
+
+def test_one_queue_parser_tripwire():
+    # anti-drift (F-010 A5): the queue grammar lives ONLY in af_lib/backlog.py
+    # — status imports backlog and consumes parse/classify, and carries no
+    # queue-grammar regex of its own
+    src = (REPO / "af_lib" / "status.py").read_text(encoding="utf-8")
+    assert "_QUEUE_RE" not in src
+    assert "(?:F|NFR)" not in src and r"\d+\." not in src
+    assert re.search(r"^from af_lib import .*\bbacklog\b", src, re.M)
+
+
+def test_backlog_health_line(tmp_path, monkeypatch):
+    # F-010 C4: dead references / malformed ## Queue lines render exactly ONE
+    # fail-soft line after the queue line; the blocking lives in `af backlog`
+    no_gh(monkeypatch)
+    base = {
+        "src/app.py": "app = 1\n",
+        "product/features/F-200.md": feat("F-200", "shipped",
+                                          code="[src/app.py]"),
+        "product/features/F-201.md": feat("F-201", "backlog")}
+
+    root = repo(tmp_path / "sick", dict(base, **{"product/BACKLOG.md":
+        "## Queue\n\n1. F-999 — typo\n2. F-201 — live\ngarbage line\n"}))
+    lines = status.build_status(root).splitlines()
+    q = lines.index("queue top: F-201 — live")  # dead skipped, live still top
+    assert lines[q + 1] == "backlog: 1 dead (F-999), 1 malformed — groom needed"
+
+    # a zero count is omitted from the line
+    root = repo(tmp_path / "dead", dict(base, **{"product/BACKLOG.md":
+        "## Queue\n\n1. F-999 — typo\n"}))
+    assert "backlog: 1 dead (F-999) — groom needed" in status.build_status(root)
+    root = repo(tmp_path / "mal", dict(base, **{"product/BACKLOG.md":
+        "## Queue\n\ngarbage line\n"}))
+    assert "backlog: 1 malformed — groom needed" in status.build_status(root)
+
+    # healthy and stale-only backlogs stay silent (stale is designed-normal;
+    # sweep exists for it) — output byte-identical to pre-F-010
+    root = repo(tmp_path / "ok", dict(base, **{"product/BACKLOG.md":
+        "## Queue\n\n1. F-201 — live\n"}))
+    assert "groom needed" not in status.build_status(root)
+    root = repo(tmp_path / "stale", dict(base, **{"product/BACKLOG.md":
+        "## Queue\n\n1. F-200 — stale\n"}))
+    assert "groom needed" not in status.build_status(root)
+
+
+def test_area_grouped_features(tmp_path, monkeypatch):
+    # F-010 R5: >=1 feature with area: -> verbose features section grouped
+    # via backlog.group_by_area ('(no area)' bucket last)
+    no_gh(monkeypatch)
+    area_feat = feat("F-101", "backlog").replace(
+        "status: backlog\n", "status: backlog\narea: cli\n", 1)
+    root = repo(tmp_path, {
+        "product/features/F-100.md": feat("F-100", "backlog"),
+        "product/features/F-101.md": area_feat})
+    out = status.build_status(root, verbose=True).splitlines()
+    i = out.index("features (2):")
+    assert out[i + 1:i + 5] == [
+        "  cli (1):",
+        "    F-101 backlog - owns 0/0/0",
+        "  (no area) (1):",
+        "    F-100 backlog - owns 0/0/0"]
