@@ -1,7 +1,7 @@
 ---
 id: F-011
 title: Done workflow (/af:done)
-status: backlog
+status: in-progress
 parent: null
 blocked: null
 personas: [maintainer]
