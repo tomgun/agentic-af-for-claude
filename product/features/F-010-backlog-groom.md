@@ -1,7 +1,7 @@
 ---
 id: F-010
 title: Backlog & groom
-status: backlog
+status: in-progress
 parent: null
 blocked: null
 personas: [product-owner, maintainer]

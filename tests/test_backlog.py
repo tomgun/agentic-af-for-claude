@@ -1,7 +1,7 @@
 """F-010 R1-R5: the `af backlog` backend — parse/classify, sweep, tagged
-Ideas intake, next, area grouping. BACKEND BEHAVIOR ONLY at this commit:
-the /af:groom router tripwire + census assertions ride commit 2 with
-commands/groom.md itself (plan C3). Fixtures are tmp_path mini-repos; bin/af
+Ideas intake, next, area grouping — plus the /af:groom router tripwires
+(labeled: they pin instruction TEXT; sessions obeying it is verifier/human-
+owned, per the plan's honest split). Fixtures are tmp_path mini-repos; bin/af
 runs via subprocess against fixtures only, never the real repo; real-repo
 assertions are budget DELTAS (never a global == [])."""
 import subprocess
@@ -79,9 +79,18 @@ SWEPT_BL = ("# Backlog\n\nintro prose stays put\n\n## Queue\n\n"
 
 
 def test_stale_entries_and_groom_sweep(tmp_path):
-    # NOTE (plan C3): the router-tripwire half of R2 (commands/groom.md hard
-    # lines, groom.md census) lands in commit 2 WITH the router — this node
-    # owns the deterministic sweep mechanics only.
+    # Tripwire half of R2 (labeled honestly: these pin router TEXT — that
+    # sessions obey it is verifier/human-owned, never a pytest claim).
+    groom = " ".join(
+        (REPO / "commands" / "groom.md").read_text(encoding="utf-8").split())
+    assert "ONLY groom commits" in groom
+    assert "NEVER inside a feature PR" in groom
+    # promoted/resolved Ideas removal is sanctioned groom judgment (C6);
+    # intake additions stay backend-only
+    assert "sanctioned" in groom and "intake additions" in groom
+    for other in ("spec.md", "plan.md"):
+        txt = (REPO / "commands" / other).read_text(encoding="utf-8")
+        assert "NEVER edit BACKLOG.md" in txt, other
     files = {
         "product/features/F-101-a.md": feature("F-101", "backlog"),
         "product/features/F-102-b.md": feature("F-102", "backlog"),
@@ -295,6 +304,7 @@ def test_area_grouping(tmp_path, monkeypatch):
     assert not [f for f in fnds if "commands" in f.message
                 or "skills" in f.message or "LOC" in f.message
                 or "CLAUDE.md" in f.path], fnds
-    # census (C3): the backend ships in this commit; commands/groom.md is
-    # commit 2's — deliberately NOT censused here
+    # census: both owned code surfaces present and nonempty
     assert (REPO / "af_lib" / "backlog.py").is_file()
+    for rel in ("commands/groom.md", "docs/backlog.md"):
+        assert (REPO / rel).read_text(encoding="utf-8").strip(), rel
