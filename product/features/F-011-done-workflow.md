@@ -3,7 +3,7 @@ id: F-011
 title: Done workflow (/af:done)
 status: in-progress
 parent: null
-blocked: null
+blocked: "activation checkpoint pending — human-started fresh session runs /af:done in an af-init scratch repo (scenarios: red stop, green+manual one-commit flip, stale refusal) per product/plans/F-011-plan.md commit 3"
 personas: [maintainer]
 owns:
   code: [commands/done.md, agents/verifier.md, skills/completing/]
