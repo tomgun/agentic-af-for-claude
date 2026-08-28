@@ -5,19 +5,10 @@ stale entries. (F-001 is in-progress, so not queued.)
 
 ## Queue
 
-1. F-002 — af check core + CI wall (Phase 1)
-2. F-003 — Done gate (Phase 2)
-3. F-004 — Status dashboard (Phase 2)
-4. F-005 — Init & adoption (Phase 2)
-5. F-006 — Claude Code hooks (Phase 2)
-6. F-007 — Plugin packaging (Phase 3)
-7. F-008 — Spec elicitation (/af:spec) (Phase 3)
-8. F-009 — Plan review panel (/af:plan) (Phase 3)
-9. F-010 — Backlog & groom (Phase 3)
-10. F-011 — Done workflow (/af:done) (Phase 3)
-11. F-012 — Build & verify-fix loop (/af:build) (Phase 3)
-12. F-013 — Autonomy (/af:auto + CI mode) (Phase 4)
-13. F-014 — Retro & promotion rule (/af:retro) (Phase 5)
+1. F-011 — Done workflow (/af:done) (Phase 3)
+2. F-012 — Build & verify-fix loop (/af:build) (Phase 3)
+3. F-013 — Autonomy (/af:auto + CI mode) (Phase 4)
+4. F-014 — Retro & promotion rule (/af:retro) (Phase 5)
 
 ## Ideas
 
@@ -28,3 +19,4 @@ stale entries. (F-001 is in-progress, so not queued.)
 - [idea] PyPI packaging for af (re-entry: second external adopter)
 - [idea] docs/knowledge/ JIT quality-knowledge system (post-v1)
 - [idea] App-store publishing workflow (old F-040)
+- [feedback] af init scaffolds neither product/VISION.md nor docs/ANTIPATTERNS.md, yet both are required inputs of the /af:plan panel — observed at the F-009 checkpoint, re-confirmed live at the F-010 checkpoint (seeded by hand in both scratch repos)
