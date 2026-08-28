@@ -116,6 +116,27 @@ not the persona extension — that path is best-effort until its first real
 use, which is its activation proof and gets recorded as a [Discovered] entry
 when it happens.
 
+## `/af:groom` — backlog grooming (F-010)
+
+The ONLY flow whose commits may change BACKLOG.md (`groom:` prefix, never a
+feature PR). Format and semantics truth lives in docs/backlog.md.
+
+| Step | Owner |
+|---|---|
+| Stale-entry sweep | `af backlog sweep` (deterministic; dead/malformed block exit 1) |
+| Idea intake | `af backlog idea --tag <bug\|feedback\|idea>` (backend-only additions) |
+| Ordering, epic breakdown, promoted/resolved-Ideas removal | groom-session judgment, direct edits, human-approved |
+| Promotion of an idea to a feature | routed to /af:spec |
+
+The honest split, same shape as /af:spec and /af:plan: pytest pins the
+backend mechanics and the router tripwire strings; the activation checkpoint
+proves a fresh session's /af:groom actually fires end-to-end against a
+scratch repo; whether real groom commits follow the discipline is owned by
+the verifier and human merge review, with the promotion rule escalating to a
+structural gate if the record shows BACKLOG.md edits riding feature PRs.
+`--area` in a live groom session is best-effort until first real use (the
+backend area path is pytest-proven); first real use is its activation proof.
+
 ## The self-hosting ratchet
 
 From F-008-shipped onward, this repo's own feature files are created and
