@@ -1,0 +1,156 @@
+"""F-011 R1-R5: the /af:done surfaces. Every node is a labeled content
+TRIPWIRE (the F-009 pattern): it pins that the instructions exist and stay —
+never that a session obeys them. Firing is the activation checkpoint's; the
+merge-time verdict/freshness enforcement is F-003's gate (test_gate.py owns
+it, not re-claimed here); content truth is the verifier + the human merge.
+One deliberate exception: two COMPATIBILITY round-trips through the real
+F-003 parser (plan C1/C7) — "the format the verifier writes is the format
+the gate reads" is a testable claim, not a behavioral one. Real-repo budget
+assertions are DELTAS, never a global == [] (F-007 C10)."""
+import re
+import sys
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(REPO))
+
+from af_lib import checks, gate  # noqa: E402
+from tests.test_checks import feature  # noqa: E402
+from tests.test_gate import OWNED, OWNED_FILES, branch, gated, grepo, snap  # noqa: E402
+from tests.test_checks import write  # noqa: E402
+
+ROUTER = (REPO / "commands" / "done.md").read_text(encoding="utf-8")
+SKILL = (REPO / "skills" / "completing" / "SKILL.md").read_text(encoding="utf-8")
+VERIFIER = (REPO / "agents" / "verifier.md").read_text(encoding="utf-8")
+
+
+def ws(text):
+    """Collapse whitespace so line-wrapped pins match; case preserved."""
+    return re.sub(r"\s+", " ", text)
+
+
+def test_runs_check_and_tests_first():
+    # R1: checks-first ordering asserted on the router TEXT (index compare,
+    # the F-009 save-before-review pattern) — that a session actually runs
+    # them first is checkpoint + verifier territory, not pytest's.
+    r = ws(ROUTER)
+    check_at = r.index("./bin/af check --all --strict")
+    spawn_at = r.index("spawn the `verifier` subagent")
+    assert check_at < spawn_at
+    assert "relay VERBATIM and STOP" in r
+    assert "no fix loop" in r
+    assert "F-012" in r  # the defer names its home, no dead /af:build claim
+    assert "status is `in-progress`" in r  # precondition: state, not position
+    assert "working tree is CLEAN (`git status --porcelain` empty)" in r
+    s = ws(SKILL)
+    assert s.index("af check --all --strict") < s.index("spawn the `verifier`")
+    assert "STOP" in s
+    assert "status is `in-progress`" in s
+
+
+def test_verifier_writes_acceptance_review():
+    # R2: the agent definition exists with the pinned contract; the session
+    # side carries the one-writer rule. Whether a real verifier obeys is
+    # checkpoint + human territory.
+    assert re.search(r"^name: verifier$", VERIFIER, re.M)
+    assert re.search(r"^tools: Read, Grep, Glob, Bash, Edit$", VERIFIER, re.M)
+    v = ws(VERIFIER)
+    assert "Fresh context" in v
+    assert "mismatch by default" in v
+    assert "Self-enforced discipline" in v  # honest label on the wide grant
+    assert "EXACTLY ONE target" in v  # the single-Edit-target license
+    assert "replaced WHOLESALE" in v  # one review per feature, latest wins
+    assert "write NOTHING" in v  # abort stance: dirty tree / SHA mismatch
+    assert "`git status --porcelain` must be empty" in v
+    assert "match|mismatch" in v  # verdict grammar
+    assert "reviewed-sha:" in v
+    # one-writer rule on both session surfaces
+    assert "The session NEVER writes or edits `verdict:` or `reviewed-sha:`" \
+        in ws(ROUTER)
+    assert "ONLY writer of `verdict:` and `reviewed-sha:`" in ws(SKILL)
+
+    # C1 round-trip: the exact example block pinned in the agent file must
+    # parse through the REAL gate parser — format drift on either side goes
+    # red here, not at the shipped flip's CI run.
+    block = re.search(r"```\n(## Acceptance review\n.*?)```", VERIFIER, re.S)
+    assert block, "pinned example block missing from agents/verifier.md"
+    verdict, sha = gate._review(block.group(1))
+    assert verdict == "match"
+    assert sha == "3f2a9c1"
+
+
+def test_refuses_mismatch_or_stale_sha(tmp_path):
+    # R3, session half: mismatch and staleness paths pinned as text. The
+    # structural half (verdict: match required, reviewed-sha ancestry,
+    # two-part freshness) is F-003's gate, enforced at merge and asserted in
+    # test_gate.py — these tripwires are NOT that enforcement.
+    for name, t in (("router", ws(ROUTER)), ("skill", ws(SKILL))):
+        assert "STAYS in-progress" in t, name
+        assert "acceptance review (mismatch)" in t, name
+        # staleness mechanic: two LITERAL commands, not sentiment (plan C2)
+        assert "must still equal the recorded head SHA" in t, name
+        assert ("`git status --porcelain` must list exactly ONE path — "
+                "the feature file") in t, name
+        assert "discard the flip" in t, name
+        assert "post-review fixes force a re-run" in t, name
+    assert "commit the review as evidence" in ws(SKILL)
+    assert "ABORTED → relay its reason verbatim" in ws(ROUTER)  # plan C5
+
+    # C7 round-trip: a committed mismatch review on an in-progress feature is
+    # INERT for the gate on a range that doesn't flip it — verified against
+    # the real gate, not assumed.
+    review = ("\n## Acceptance review\n\n- verdict: mismatch\n"
+              "- reviewed-sha: deadbeef\n- R1: not there yet\n")
+    root = grepo(tmp_path, {
+        "product/features/F-100-x.md":
+            feature("F-100", "in-progress", **OWNED) + review,
+        **OWNED_FILES})
+    branch(root, "s1")
+    write(root, "src/a.py", "a = 2\n")
+    write(root, "tests/test_a.py", "def test_a(): assert True\n")
+    write(root, "docs/a.md", "a2\n")
+    snap(root, "wip")
+    assert gated(root, "s1") == []
+
+
+def test_manual_requirements_recorded():
+    # R4: the manual protocol pinned — asked BEFORE the verifier spawn,
+    # relayed verbatim, unconfirmed → mismatch, never auto-confirmed (the
+    # F-013 headless consequence stated where sessions read it).
+    r = ws(ROUTER)
+    manual_at = r.index("manual: true")
+    spawn_at = r.index("spawn the `verifier` subagent")
+    assert manual_at < spawn_at
+    assert "auto-confirmed" in r
+    assert "unconfirmed" in r
+    s = ws(SKILL)
+    assert "BEFORE the verifier spawn" in s
+    assert "auto-confirmed" in s
+    assert "F-013" in s  # headless consequence named
+    v = ws(VERIFIER)
+    assert "RN (manual): human confirmed — <outcome>" in v
+    assert "unconfirmed → verdict: mismatch" in v
+
+
+def test_flip_rides_in_feature_pr():
+    # R5: one commit, same PR, never a state-flush commit; the post-flip red
+    # consequence; the no-auto-commit line; shipped ≠ accepted.
+    for name, t in (("router", ws(ROUTER)), ("skill", ws(SKILL))):
+        assert "ONE commit" in t, name
+        assert "never a separate state commit, never a separate PR" in t, name
+        assert ("acceptance review (verifier: match @ <sha>) "
+                "+ shipped flip") in t, name
+        assert "the flip is UNSOUND" in t, name  # plan C4: no silent red
+        assert "proposed to the human" in t, name  # plan C8: no auto-commit
+        assert "accepts by merging" in t, name  # shipped ≠ accepted
+
+    # budget DELTAS on the real repo (counts are plan-time facts, never
+    # asserted exactly — plan C6): no budgets finding names commands /
+    # skills / CLAUDE.md / LOC; agents are censused with NO cap (F-007 C7).
+    fnds = checks.check_budgets(REPO)
+    assert not [f for f in fnds if "commands" in f.message
+                or "skills" in f.message or "CLAUDE.md" in f.message
+                or "LOC" in f.message], fnds
+    assert (REPO / "commands" / "done.md").is_file()
+    assert (REPO / "skills" / "completing" / "SKILL.md").is_file()
+    assert (REPO / "agents" / "verifier.md").is_file()

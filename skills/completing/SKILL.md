@@ -1,0 +1,76 @@
+---
+name: completing
+description: Ship a feature through /af:done — deterministic checks first, manual re-verification with the human, a fresh-context verifier as the only writer of verdict + reviewed-sha, then a guarded one-commit shipped flip — the completing knowledge behind /af:done
+---
+
+# Completing — the acceptance contract
+
+Mechanics prove linkage and co-change (F-002/F-003); they cannot prove a
+test genuinely asserts its `must:` or that docs are truthful. The verifier
+pass owns that content-truth boundary; the gate consumes its verdict +
+reviewed-sha at merge; the human owns acceptance. Shipped ≠ accepted — the
+human accepts by merging.
+
+## Sequence
+
+1. **Preconditions**: the feature's status is `in-progress`; the working
+   tree is CLEAN (`git status --porcelain` empty) — a dirty tree makes
+   reviewed-sha a lie.
+2. **Checks first**: `./bin/af check --all --strict` runs the deterministic
+   checks and executes the feature's requirement tests (`manual: true`
+   skipped) before anything else. ANY finding → relay VERBATIM and STOP —
+   no verifier spawn, no flip. Red is a build problem; /af:done is not
+   where building happens (no fix loop — that is the build workflow's,
+   manual per the founding plan until F-012 ships; /af:build thereafter).
+3. **Manual re-verification**: each `manual: true` requirement is re-verified
+   with the human BEFORE the verifier spawn; outcomes are collected verbatim
+   and passed in the spawn prompt. No human answer = unconfirmed → the
+   verifier writes mismatch. Never auto-confirmed — a headless session
+   (F-013 territory) without a human therefore cannot flip a feature with
+   manual requirements, by design.
+4. **Verifier**: record `head=$(git rev-parse HEAD)`, spawn the `verifier`
+   subagent fresh-context. It is the ONLY writer of `verdict:` and
+   `reviewed-sha:` — the session NEVER writes or edits those lines
+   (self-attestation shrunk to one writer; residual trust is the gate's
+   freshness check + human merge review, the F-009 ## Review precedent).
+   The verifier replaces the `## Acceptance review` section wholesale;
+   on a dirty tree or SHA mismatch it writes NOTHING and aborts.
+5. **Route by outcome**: ABORT → relay the reason verbatim, no flip, re-run
+   from step 2 with a fresh head. `mismatch` → relay the per-requirement
+   notes verbatim, commit the review as evidence (`chore(F-NNN): acceptance
+   review (mismatch)` — a skipped or unfavorable verifier must be detectable
+   in git history), the feature STAYS in-progress, stop. `match` → step 6.
+6. **Freshness guard** (state-based, order-independent): `git rev-parse
+   HEAD` must still equal the recorded head SHA, AND `git status
+   --porcelain` must list exactly ONE path — the feature file. Anything
+   else = stale review: discard the flip and re-run from step 2 (post-review
+   fixes force a re-run). Honest label: the exclusion is the WHOLE feature
+   file (porcelain has no section-level precision), mirroring the gate's R5
+   feature-file exclusion.
+7. **Flip**: `status: in-progress → shipped`, committed TOGETHER with the
+   review as ONE commit on the feature's own PR branch (`chore(F-NNN):
+   acceptance review (verifier: match @ <sha>) + shipped flip`) — never a
+   separate state commit, never a separate PR. Then `./bin/af check --fast
+   --changed`; relay findings VERBATIM — any finding after the flip commit
+   means the flip is UNSOUND: amend or revert it and re-run from step 2.
+
+Every commit in this sequence is proposed to the human for approval per the
+constitution; the flip commit is never made without it.
+
+## What is structural, what is prose
+
+- **Structural (F-003 gate, at merge)**: `verdict: match` required for the
+  shipped flip, reviewed-sha ancestry, two-part freshness (requirements/owns
+  parsed-identical + zero owned-file drift, feature file excluded),
+  flip-own-features, wip limit. CI re-runs the requirement tests
+  (`af check --all --strict`).
+- **Prose + checkpoint + evidence (session-side)**: everything above — the
+  ordering, the stop-on-red, the one-writer rule, the manual protocol.
+  pytest pins these as content tripwires; the activation checkpoint proves
+  a fresh session fires them; the committed review is the file evidence
+  that the verifier actually ran (a skipped invocation is detectable).
+- **Named residual**: post-review edits to the feature file ITSELF (e.g.
+  softening a `must:`) escape both the session staleness check and the
+  gate's mirror of it — accepted residual, owned by human merge review.
+  Closing it with enforcement code would be the accretion pattern
+  (ANTIPATTERNS 9); refused.

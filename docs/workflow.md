@@ -1,5 +1,5 @@
 ---
-summary: "The loop's user-facing doc — /af:spec (F-008): interview + evolve modes, the JSON handoff, honest enforcement splits; /af:plan (F-009): the dialectical review panel, synthesis rule, round cap; the self-hosting ratchet"
+summary: "The loop's user-facing doc — /af:spec (F-008): interview + evolve modes, the JSON handoff, honest enforcement splits; /af:plan (F-009): the dialectical review panel, synthesis rule, round cap; /af:done (F-011): checks-first, the verifier as sole verdict writer, the guarded one-commit flip; the self-hosting ratchet"
 ---
 
 # The workflow loop
@@ -7,7 +7,8 @@ summary: "The loop's user-facing doc — /af:spec (F-008): interview + evolve mo
 The loop is `/af:spec` → `/af:plan` → `/af:build` → `/af:done` (CLAUDE.md). This
 file documents each loop command as it ships — F-010–F-012 extend this same file
 feature by feature (shared docs ownership is deliberate; the gate checks
-intersection, not exclusivity). Today it covers the two commands that exist:
+intersection, not exclusivity). Today it covers three loop commands
+(/af:spec, /af:plan, /af:done) plus /af:groom:
 
 ## `/af:spec` — spec elicitation (F-008)
 
@@ -137,6 +138,41 @@ structural gate if the record shows BACKLOG.md edits riding feature PRs.
 `--area` in a live groom session is best-effort until first real use (the
 backend area path is pytest-proven); first real use is its activation proof.
 
+## `/af:done` — acceptance & shipped flip (F-011)
+
+The ship path. Mechanics prove linkage and co-change; they cannot prove a
+test genuinely asserts its `must:` or that docs are truthful — the verifier
+pass owns that content-truth boundary, the F-003 gate consumes its verdict +
+reviewed-sha at merge, and the human owns acceptance (shipped ≠ accepted).
+
+| You type | What happens |
+|---|---|
+| `/af:done F-NNN` | The `completing` skill runs the sequence: preconditions (in-progress status, clean tree) → `af check --all --strict` with stop-on-red (no fix loop — fixing is the build workflow's, /af:build once F-012 ships) → `manual: true` requirements re-verified with the human, outcomes collected verbatim → the `verifier` subagent (fresh context; the ONLY writer of `verdict:` and `reviewed-sha:`) replaces the `## Acceptance review` section wholesale → freshness guard (`git rev-parse HEAD` unchanged AND porcelain lists only the feature file) → `status: shipped` + review committed as ONE commit on the feature's own PR |
+
+The exit paths, stated plainly: a red check stops before the verifier ever
+spawns; a `mismatch` verdict is relayed per-requirement, committed as file
+evidence (a skipped or unfavorable verifier is detectable in git history),
+and the feature stays in-progress; a stale review (any post-review change
+outside the feature file) discards the flip and forces a re-run; an
+unconfirmed manual requirement is a mismatch, never auto-confirmed — which
+is F-013's boundary pinned in advance: a headless session cannot flip a
+feature that carries manual requirements.
+
+### What pytest proves here — and what it doesn't
+
+Same split as /af:spec, /af:plan, and /af:groom. pytest pins the
+instructions as content tripwires plus two compatibility round-trips through
+the real gate parser (the verifier's pinned format yields verdict + SHA; a
+committed mismatch review on an in-progress feature is gate-inert). It never
+claims a session obeys them: firing is the activation checkpoint's
+(red / green-plus-manual / stale scenarios), and the merge-time enforcement
+is structural — the F-003 gate requires `verdict: match`, reviewed-sha
+ancestry, and two-part freshness, and CI re-runs the requirement tests.
+Content truth stays with the verifier and the human merge. Named residual:
+post-review edits to the feature file itself (e.g. softening a `must:`)
+escape both the session staleness check and the gate's mirror of it —
+accepted, owned by human merge review.
+
 ## The self-hosting ratchet
 
 From F-008-shipped onward, this repo's own feature files are created and
@@ -144,4 +180,8 @@ evolved via /af:spec — hand-editing frontmatter the backend can write is a
 skipped-rule candidate under the promotion rule (three skips → structural
 check). F-009's spec touch was the first mandatory use. From F-009-shipped
 onward the ratchet extends: framework plans are made via /af:plan — F-010's
-plan is the first mandatory in-repo use.
+plan is the first mandatory in-repo use. From F-011-shipped onward it
+extends again: shipped flips ride /af:done — hand-running the verifier
+ceremony the way F-003..F-010 did becomes a skipped-rule candidate under the
+promotion rule. F-011's own flip is the first mandatory in-repo use: the
+feature ships through the door it just built.

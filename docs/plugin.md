@@ -24,11 +24,11 @@ adopter exists — `product/BACKLOG.md` Ideas).
 
 ## What the plugin bundles
 
-| Surface | Now (F-009) | Full complement (Phase-3 exit) |
+| Surface | Now (F-011) | Full complement (Phase-3 exit) |
 |---|---|---|
-| Commands | `/af:init`, `/af:spec`, `/af:plan` | 8: init, spec, plan, build, done, groom, auto, retro (F-010..F-014 add the rest) |
-| Agents | `critic`, `advocate` | + verifier (F-011) |
-| Skills | `spec-writing`, `planning` | ≤8, thin routers (F-010..F-012 add the rest) |
+| Commands | `/af:init`, `/af:spec`, `/af:plan`, `/af:groom`, `/af:done` | 8: init, spec, plan, build, done, groom, auto, retro (F-012..F-014 add the rest) |
+| Agents | `critic`, `advocate`, `verifier` | complete — the 3 planned |
+| Skills | `spec-writing`, `planning`, `completing` | ≤8, thin routers (F-012..F-014 add the rest) |
 | Hooks | the 2 (SessionStart, PreToolUse) | same — budget is exactly 2 |
 
 Only commands whose backend exists ship (dead references are forbidden):
