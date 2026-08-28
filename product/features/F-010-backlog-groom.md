@@ -3,7 +3,7 @@ id: F-010
 title: Backlog & groom
 status: in-progress
 parent: null
-blocked: null
+blocked: "activation checkpoint (plan ordering gate, fixture pinned per C10): a FRESH session must run /af:groom from the dogfooded plugin against a scratch repo — af init, seed VISION.md + ANTIPATTERNS.md (known init gap), three features (one backlog, two shipped), BACKLOG.md with the live entry + two stale in ## Queue and one tagged line in ## Ideas; prove: sweep fires via the backend relaying verbatim (drops exactly the two stale), intake lands one tagged idea, next answers the live ID, one ordering edit proposed and committed as a groom commit — zero artifacts in this repo; --area session path deliberately excluded (best-effort until first real use); verifier + acceptance come only after it passes"
 personas: [product-owner, maintainer]
 owns:
   code: [commands/groom.md, af_lib/backlog.py]
