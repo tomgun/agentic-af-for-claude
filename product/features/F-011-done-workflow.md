@@ -1,7 +1,7 @@
 ---
 id: F-011
 title: Done workflow (/af:done)
-status: in-progress
+status: shipped
 parent: null
 blocked: null
 personas: [maintainer]
@@ -45,4 +45,63 @@ shipped, humans accept by merging.
 
 ## Acceptance review
 
-(pending — written by the verifier at /af:done)
+- verdict: match
+- reviewed-sha: 7f33033
+- date: 2026-08-28
+- R1: test_runs_check_and_tests_first genuinely tripwires the ordering — an
+  index compare on router text fails if the verifier spawn ever precedes
+  `./bin/af check --all --strict`; stop-on-red, no-fix-loop (F-012 named,
+  no dead reference), and both preconditions (in-progress status, clean
+  tree) pinned in router and skill. Ran the command live: green at this SHA.
+  Firing evidence beyond text: checkpoint scenario (i) RED — stop at step 1,
+  no verifier spawn, no flip (recorded in Notes, commit 7f33033)
+- R2: agents/verifier.md carries the full pinned contract (fresh context,
+  mismatch-by-default, single-Edit-target license with honest label,
+  wholesale replace, writes-NOTHING abort on dirty tree / SHA mismatch,
+  verdict grammar + reviewed-sha). The C1 round-trip is real, not theater:
+  the exact example block is fed through af_lib/gate.py's `_review` and I
+  re-ran the parse independently — ('match', '3f2a9c1'); the pending stub
+  parses to (None, None), confirming inertness before review. One-writer
+  rule pinned on both session surfaces. Live firing evidence: this review
+  is being written by that verifier, spawned via /af:done in this repo
+- R3: mismatch path (relay verbatim, evidence commit, STAYS in-progress) and
+  the staleness mechanic as two LITERAL commands (head-SHA equality +
+  porcelain listing exactly the feature file) pinned verbatim in router and
+  skill; the C7 round-trip drives the REAL gate with an in-progress feature
+  carrying a mismatch review on a non-flipping range and asserts zero
+  findings — inertness verified, not assumed. Structural half confirmed
+  present in af_lib/gate.py (verdict: match required, sha resolution,
+  ancestry, feature-file-at-sha checks) — owned by test_gate.py, not
+  re-claimed. Checkpoint scenario (iii) STALE exercised the refusal live
+- R4: manual protocol pinned — router index compare puts manual
+  re-verification before the verifier spawn; unconfirmed → mismatch and
+  never-auto-confirmed pinned in router, skill (with the F-013 headless
+  consequence), and verifier (`RN (manual): human confirmed — <outcome>`).
+  Checkpoint scenario (ii) exercised it with a verbatim human outcome.
+  F-011 itself carries no manual: true requirements — spawn prompt and
+  frontmatter agree (all five R's have pytest nodes)
+- R5: one-commit review+flip rule, never-a-separate-state-commit, the commit
+  message shape, post-flip-red = flip UNSOUND (C4), no-auto-commit (C8),
+  and shipped ≠ accepted all pinned in router and skill; budget assertions
+  are deltas (no budgets finding names commands/skills/CLAUDE.md/LOC —
+  confirmed green via check_budgets on the real repo) plus existence of the
+  three new files. This very flip is the requirement's first in-repo
+  execution: review + flip ride F-011's own PR branch as one commit
+- docs: docs/workflow.md /af:done section matches behavior as implemented —
+  the sequence table mirrors the skill step-for-step; the "what pytest
+  proves" split is truthful (I verified both round-trips call the real
+  parser); the gate claims (verdict: match, reviewed-sha ancestry, two-part
+  freshness) match gate.py; "CI re-runs the requirement tests" matches
+  ci.yml (`af check --all --strict --gate` on PR range and main); ratchet
+  extension and named residual (post-review must-softening → human merge)
+  both stated; frontmatter summary updated to include /af:done
+- notes: existence ≠ activation satisfied twice over — the human-attested
+  three-scenario checkpoint (blocked at 74f0ddb, pass recorded + unblocked
+  at 7f33033, scratch head 3eaa415) and this review itself as live firing
+  of router + verifier. Honest residual, by design and labeled everywhere:
+  the pytest nodes are content tripwires that cannot prove session
+  obedience — that stays with the checkpoint, the F-003 gate at merge, and
+  the human. test_refuses_mismatch_or_stale_sha's C7 leg asserts a
+  zero-findings claim (inertness), so it would not catch a gate that flags
+  nothing — the positive-direction gate assertions live in test_gate.py,
+  which owns them. No unnamed debts found
