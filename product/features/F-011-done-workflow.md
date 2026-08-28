@@ -3,7 +3,7 @@ id: F-011
 title: Done workflow (/af:done)
 status: in-progress
 parent: null
-blocked: "activation checkpoint pending — human-started fresh session runs /af:done in an af-init scratch repo (scenarios: red stop, green+manual one-commit flip, stale refusal) per product/plans/F-011-plan.md commit 3"
+blocked: null
 personas: [maintainer]
 owns:
   code: [commands/done.md, agents/verifier.md, skills/completing/]
@@ -41,6 +41,7 @@ shipped, humans accept by merging.
 - 2026-08-28 [Discovered] 2026-08-28 plan panel round 1 (C1-C8/A1-A10, no round 2): zero backend LOC — gate verdict+freshness consumption shipped in F-003; two compatibility round-trips through the real gate parser added to tests (pinned verifier format parses; in-progress mismatch review is gate-inert)
 - 2026-08-28 [Discovered] 2026-08-28 activation checkpoint contract: scratch repo via af init (vendors ./bin/af — verified); scenarios red (stop before verifier), green+manual (match review + one-commit flip), stale (post-review edit refuses flip); human-started, zero artifacts here
 - 2026-08-28 [Discovered] 2026-08-28 ratchet extension: from F-011-shipped, shipped flips ride /af:done; F-011's own flip is the first mandatory in-repo use
+- 2026-08-28 [Discovered] activation checkpoint passed in a fresh session (2026-08-28): /af:done loaded from the plugin against an af-init scratch repo per the pinned fixture (init vendored ./bin/af, re-verified live; ./bin/af check --all --strict asserted running BEFORE scenario (i); fixture: one in-progress feature with pytest R1 + manual R2 owning a code+test+doc triple, plan file present). (i) RED — committed regression → stopped at step 1 with the finding relayed verbatim, no verifier spawn, no flip; (ii) GREEN — fix committed, human confirmed R2 verbatim ('yes. greet() produced a natural sentence with the given name'), fresh verifier wrote match @ scratch head 3eaa415, review + shipped flip landed as ONE approved commit touching only the feature file, post-flip af check --fast --changed ok relayed verbatim; (iii) STALE — fresh verifier review then a post-review owned-file amend → freshness guard saw two porcelain paths at an unchanged head, flip refused, stale review discarded, re-run demanded. Zero artifacts in this repo
 
 ## Acceptance review
 
