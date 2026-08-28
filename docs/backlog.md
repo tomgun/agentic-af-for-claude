@@ -27,7 +27,7 @@ the same parser (an anti-drift tripwire in tests keeps it that way).
 | live | feature exists, status `backlog` | normal |
 | stale | feature exists, status ≠ `backlog` | designed-normal info — `af backlog sweep` removes it; never an error |
 | dead | no such feature ID | error — blocks backend writes and `next`; a typo must be fixed, never silently skipped |
-| malformed | unparseable non-blank line in `## Queue` | error — same blocking treatment; nothing unparseable is ever rewritten around |
+| malformed | unparseable non-blank line in `## Queue` | error for writes — blocks `sweep` and `idea`, nothing unparseable is ever rewritten around; `next` reads past it (an unparseable line never enters the queue it scans) |
 
 ## The `af backlog` contracts
 
