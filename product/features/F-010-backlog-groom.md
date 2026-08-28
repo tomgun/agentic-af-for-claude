@@ -3,7 +3,7 @@ id: F-010
 title: Backlog & groom
 status: in-progress
 parent: null
-blocked: "activation checkpoint (plan ordering gate, fixture pinned per C10): a FRESH session must run /af:groom from the dogfooded plugin against a scratch repo — af init, seed VISION.md + ANTIPATTERNS.md (known init gap), three features (one backlog, two shipped), BACKLOG.md with the live entry + two stale in ## Queue and one tagged line in ## Ideas; prove: sweep fires via the backend relaying verbatim (drops exactly the two stale), intake lands one tagged idea, next answers the live ID, one ordering edit proposed and committed as a groom commit — zero artifacts in this repo; --area session path deliberately excluded (best-effort until first real use); verifier + acceptance come only after it passes"
+blocked: null
 personas: [product-owner, maintainer]
 owns:
   code: [commands/groom.md, af_lib/backlog.py]
@@ -42,6 +42,7 @@ bugs and feedback.
 - 2026-08-25 [Discovered] panel round 1 (C1/C7/C8): R2 reworded — sweep is the only AUTOMATED Queue writer, all BACKLOG.md writes (backend or judgment-shaped direct edits incl. ordering and promoted/resolved-Ideas removal) ride only groom commits; R4 reworded — next skips stale but refuses dead entries at/above the answer exit 1, node renamed test_next_takes_queue_top; full dispositions in product/plans/F-010-plan.md
 - 2026-08-28 [Discovered] budget deltas after F-010: commands 4/12, skills 2/8; LOC 1932 -> 2170 of 3000 (+238, over the plan's ~+195 estimate — backlog.py docstrings; the offset is paid from F-011/F-012 headroom, now 830, per plan A7); builder deviations recorded in the plan's spirit: fail-closed feature scan on backend writes (F-008 C7 precedent), add_idea refuses newlines, next refuses dead even when no live answer exists
 - 2026-08-28 [Discovered] post-ship debt (plan C5/A3, verifier must record as pending): the first real in-repo groom commit — af backlog sweep over the 9 stale Queue entries + intake the F-009-checkpoint's af-init gap (init scaffolds neither VISION.md nor ANTIPATTERNS.md) as [feedback]
+- 2026-08-28 [Discovered] activation checkpoint passed in a fresh session (2026-08-28): /af:groom loaded from the plugin against a scratch repo per the pinned fixture (af init self-verified clean, VISION.md + ANTIPATTERNS.md seeded by hand — init gap re-confirmed live; F-002 backlog + F-003/F-004 shipped; Queue stale/live/stale + one [feedback] Ideas line); sweep fired via the backend and was relayed verbatim ('swept 2 stale: F-003, F-004' — exactly the two, survivor renumbered, byte-identical elsewhere), intake landed one [bug] via af backlog idea, next answered F-002 exit 0 before and after the ordering edit, one ordering edit (queue init-seeded F-001 at #2) proposed and committed as a single groom commit touching only BACKLOG.md, af check --fast --changed relayed verbatim after every write (all ok), pre-commit hook fired on the groom commit — zero artifacts in this repo; --area session path deliberately unexercised (best-effort until first real use, plan A8)
 
 ## Acceptance review
 
