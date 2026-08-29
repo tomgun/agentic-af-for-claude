@@ -1,7 +1,7 @@
 ---
 id: F-012
 title: Build & verify-fix loop (/af:build)
-status: in-progress
+status: shipped
 parent: null
 blocked: null
 personas: [maintainer]
@@ -43,4 +43,54 @@ bounded verify-fix loop with zero custom engine code — the platform's subagent
 
 ## Acceptance review
 
-(pending — written by the verifier at /af:done)
+- verdict: match
+- reviewed-sha: 4dcbee6
+- date: 2026-08-29
+- R1: test_minimal_context_assembly genuinely asserts the pinned five-input
+  spawn template (exactly five `- ` inputs in pinned order, the nothing-else
+  line, read-reality/C8/C10 lines, router routes to the skill) — mutation
+  probe: deleting the VISION.md input line turns it red; SKILL.md template
+  matches the plan's pinned wording verbatim
+- R2: test_fresh_subagent_own_branch pins the literal branch commands
+  (`git rev-parse --abbrev-ref HEAD`, `git switch -c f-nnn-<slug>`, the
+  other-branch stop), fresh-subagent + results-as-FILES +
+  implementer-never-commits in router and skill; all present in
+  commands/build.md steps 1/4 and the skill's loop contract
+- R3: test_verify_fix_loop_max_3 asserts baseline < spawn < verify ordering
+  by index on the router text, the missing-test = plan-bug routing, the
+  verbatim-failure fix-prompt rule, and full-line equality (C9) of the three
+  load-bearing lines across router and skill — verified byte-identical;
+  mutation probe: changing "At most 3" to "At most 5" in the router turns
+  it red. Skill's checker-semantics claim chased to af_lib/checks.py
+  check_tests: shipped+in-progress `test:` commands run, `manual: true`
+  skipped, nonzero exit/timeout = finding — claim holds
+- R4: test_recommends_clear pins precondition 4 in the router — the
+  prior-work trigger, literal `/clear`, the re-run instruction, and the
+  honest label (self-assessed prose, checkpoint-proven, damage bounded by
+  fresh assembly); all present verbatim
+- R5: test_never_done_on_red pins never-writes-shipped +
+  only-status-write-is-backlog→in-progress + red-path consequence in both
+  files, the C5 step-7 ordering (checkpoint-before-/af:done by index), and
+  budget deltas via the real checks.check_budgets — all present; the
+  structural half is honestly attributed to the F-003 gate + CI, not
+  claimed by these tripwires
+- tests: all 5 nodes pass at 4dcbee6 (0.02s); zero backend code by design,
+  so every node is a labeled content tripwire per the shipped F-009/F-011
+  pattern — the honest split is stated in the test docstring, the skill,
+  and workflow.md, and two mutation probes confirmed the tripwires fire
+- activation: existence ≠ activation satisfied — the human-run checkpoint
+  (fresh plugin sessions, scratch fixtures) passed all four scenarios:
+  green path, deterministic constructed-red fix loop, exactly-3-iteration
+  stop with zero commits, /clear recommendation ([Discovered] 2026-08-29;
+  relayed in the /af:done spawn context). No-arg mode honestly labeled
+  best-effort with no Rn, consistently in router, plan, and docs
+- docs: docs/workflow.md /af:build section matches behavior as written —
+  preconditions, five-input assembly, max-3 bound, C8 boundary, C5
+  enumeration, ratchet extension (F-013 first mandatory use; F-012 built
+  manually) all consistent with router/skill; the "what pytest proves"
+  split is truthful. `./bin/af check --all --strict` green (15 features)
+- notes: minor, non-blocking — R1's five-input count only counts lines
+  starting with `- ` inside the template, so a sixth input smuggled in
+  without that prefix would evade the count (the nothing-else line and
+  full-template pin still cover it); feature file's ~90-line router
+  [Discovered] note is accurate (88 lines)
