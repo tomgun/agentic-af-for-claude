@@ -135,6 +135,11 @@ def test_ci_permission_allowlist():
     assert "actions:" not in perms
     assert "packages:" not in perms
 
+    # build-time correction (LOG 2026-08-29): CI mode authenticates via a
+    # Claude-subscription OAuth token, never a separately-billed raw API key
+    assert "claude_code_oauth_token" in y
+    assert "anthropic_api_key" not in y
+
     # claude_args carries the explicit tool allowlist; never a blanket skip
     assert "--dangerously-skip-permissions" not in y
     wy = ws(y)

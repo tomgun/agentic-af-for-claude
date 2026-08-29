@@ -128,6 +128,15 @@ demand, instead of inside an interactive session.
 | Manual dispatch (`workflow_dispatch`, `count` input, defaults `"1"`) | `claude-code-action` runs `/af:auto <count>` against this repo's checkout |
 | Nothing (`schedule`, daily cron) | The same, with `count` defaulting to `"1"` |
 
+Authentication runs off the maintainer's own Claude subscription, not a
+separately-billed API key: `claude_code_oauth_token: ${{
+secrets.CLAUDE_CODE_OAUTH_TOKEN }}` — `claude-code-action`'s own `action.yml`
+documents this input as "alternative to `anthropic_api_key`." The secret is
+minted once, outside this repo, by running `claude setup-token` (the
+`claude` CLI's own command for this, requires an active Claude
+subscription) and storing the result as the `CLAUDE_CODE_OAUTH_TOKEN` repo
+secret.
+
 The job's GitHub-token permissions are an explicit allowlist, never a
 blanket grant: `contents: write` and `pull-requests: write`, nothing
 else (no `issues`, no `actions`, no `packages`, never `write-all`). The
@@ -160,7 +169,9 @@ and this workflow does not build a tracking-issue fallback for it.
 
 `tests/test_auto.py` pins `.github/workflows/auto.yml` as text (no YAML
 parser, same precedent as `ci.yml`): the `permissions:` block's exact
-contents, the `--allowedTools` string, the absence of
+contents, the presence of `claude_code_oauth_token` and the absence of
+`anthropic_api_key` (locking in the subscription-auth choice above as a
+tripwire), the `--allowedTools` string, the absence of
 `--dangerously-skip-permissions`, the `claude-code-action` pin's SHAPE (a
 40-hex commit SHA or a semver-shaped tag — an equally-floating `@v1` or
 `@stable` still fails this), `--max-turns`/`--max-budget-usd`/
