@@ -1,0 +1,170 @@
+"""F-012 R1-R5: the /af:build surfaces. Every node is a labeled content
+TRIPWIRE (the F-009/F-011 pattern): it pins that the instructions exist and
+stay — never that a session obeys them. /af:build ships zero backend code:
+firing is the activation checkpoint's; merge-time enforcement is F-003's
+gate (test_gate.py owns it, not re-claimed here); the checker's exit codes
+are F-002's (test_checks.py); content truth is /af:done's verifier + the
+human merge. Real-repo budget assertions are DELTAS, never exact counts
+(F-011 C6 precedent: post-F-012 command/skill counts are plan-time facts)."""
+import re
+import sys
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(REPO))
+
+from af_lib import checks  # noqa: E402
+
+ROUTER = (REPO / "commands" / "build.md").read_text(encoding="utf-8")
+SKILL = (REPO / "skills" / "implementing" / "SKILL.md").read_text(
+    encoding="utf-8")
+
+
+def ws(text):
+    """Collapse whitespace so line-wrapped pins match; case preserved."""
+    return re.sub(r"\s+", " ", text)
+
+
+def pinned(text, marker):
+    """THE full line carrying a load-bearing marker — exactly one per file.
+    Plan C9: substring presence lets surrounding contract wording drift while
+    the tripwire stays green; full-line equality across router and skill
+    makes that drift loud."""
+    lines = [ln for ln in text.splitlines() if marker in ln]
+    assert len(lines) == 1, (marker, lines)
+    return lines[0]
+
+
+def template():
+    """The pinned spawn-prompt template block from the skill."""
+    m = re.search(r"```\n(Implement one work unit of .*?)```", SKILL, re.S)
+    assert m, "pinned spawn-prompt template missing from SKILL.md"
+    return m.group(1)
+
+
+def test_minimal_context_assembly():
+    # R1: the pinned template names EXACTLY the five context inputs — no
+    # sixth named anywhere in it — and carries the nothing-else line, the
+    # read-reality-don't-stuff-context rule, the discovery-reporting line
+    # (C10), and the R1 boundary line (C8). The router points to the skill.
+    # That a real session assembles only these is checkpoint + verifier
+    # territory, not pytest's.
+    t = template()
+    inputs = [ln for ln in t.splitlines() if ln.startswith("- ")]
+    assert len(inputs) == 5, inputs  # no sixth input named
+    for needle, line in zip(
+            ("product/features/", "product/plans/", "owns globs",
+             "product/VISION.md", "docs/ANTIPATTERNS.md"), inputs):
+        assert needle in line, (needle, line)
+    tw = ws(t)
+    assert "NOTHING else up front" in tw
+    assert "read reality, don't stuff context" in tw
+    assert "Check for existing implementations before creating anything" in tw
+    # C10: discoveries reported, spec evolution stays the session's
+    assert "Report discoveries (spec↔reality gaps) in your summary" in tw
+    assert "you never edit the feature file" in tw
+    assert "STOP and report the question — never guess" in tw
+    # C8: assembly vs reference-following, stated once, plainly
+    s = ws(SKILL)
+    assert "R1 governs UP-FRONT context assembly" in s
+    assert "reading reality, not context assembly" in s
+    assert "satisfied by design when the template is intact" in s
+    # the router routes to the skill rather than restating the template
+    assert "Load the `implementing` skill" in ws(ROUTER)
+
+
+def test_fresh_subagent_own_branch():
+    # R2: fresh-context implementer spawn; branch mechanics pinned as the
+    # LITERAL commands; results as FILES, not conversation state; the
+    # implementer never commits. Router + skill both carry the rules.
+    r = ws(ROUTER)
+    assert "git rev-parse --abbrev-ref HEAD" in r
+    assert "git switch -c f-nnn-<slug>" in r
+    assert "any OTHER branch → stop and say which feature owns it" in r
+    for name, t in (("router", r), ("skill", ws(SKILL))):
+        assert "ONE fresh implementer subagent" in t, name
+        assert "FILES" in t, name
+        assert "never commits" in t, name
+    assert "files-changed summary" in r
+    assert "conversation state dies with the session" in ws(SKILL)
+
+
+def test_verify_fix_loop_max_3():
+    # R3: the verify command ordered AFTER the implementer spawn (index
+    # compare on the router TEXT, the F-009 pattern); the green-baseline
+    # precondition ordered BEFORE any spawn; missing-test red = plan bug,
+    # never the fix loop; the fix-subagent prompt rule (failure output
+    # relayed verbatim); the literal max-3 bound and the stop-and-report
+    # consequence. C9: the three load-bearing lines are asserted FULL-LINE
+    # EQUAL across router and skill.
+    r = ws(ROUTER)
+    base_at = r.index("Green baseline: `./bin/af check --all --strict` ONCE")
+    spawn_at = r.index("Implementer spawn")
+    verify_at = r.index("Verify command: `./bin/af check --all --strict`")
+    assert base_at < spawn_at < verify_at
+    assert "never start a build on a broken wall" in r
+    assert "plan-sequencing bug" in r
+    assert "never the fix loop" in r
+    # fix-subagent prompt rule: pinned template + verbatim failure output
+    assert "failure output relayed VERBATIM (last 200 lines)" in r
+    s = ws(SKILL)
+    assert "Previous attempt failed; full failure output:" in s
+    assert ("Diagnose and fix; the verify command is "
+            "./bin/af check --all --strict.") in s
+    for name, t in (("router", r), ("skill", s)):
+        assert "At most 3 fix iterations" in t, name
+        assert "red work is never committed" in t, name
+        assert "working tree as evidence" in t, name
+        assert "propose NO commit" in t, name
+    # C9: full-line equality — author drift in either file goes red here
+    for marker in ("Verify command: `",
+                   "At most 3 fix iterations",
+                   "NEVER writes `status: shipped`"):
+        assert pinned(ROUTER, marker) == pinned(SKILL, marker), marker
+
+
+def test_recommends_clear():
+    # R4: the /clear recommendation pinned in the router's preconditions —
+    # the prior-session-work trigger, the literal `/clear` string, the re-run
+    # instruction — plus its honest label: self-assessed prose, proven by the
+    # activation checkpoint, damage bounded by fresh-subagent assembly.
+    r = ws(ROUTER)
+    assert "Prior work visible in this session" in r
+    assert "RECOMMEND `/clear` and re-run `/af:build <ID>`" in r
+    assert "self-assessed prose, not structural" in r
+    assert "checkpoint proves it fires" in r
+    assert "fresh-subagent rule bounds the damage" in r
+    assert "assembled fresh anyway" in r
+
+
+def test_never_done_on_red():
+    # R5, session half: never-flips-shipped and only-status-write pinned in
+    # router + skill; the red-path consequence; the step-7 ordering (C5 —
+    # skipped entries enumerated, unrun ACTIVATION CHECKPOINT recommended
+    # first, /af:done only when none remains). The STRUCTURAL half is
+    # F-003's gate at merge + CI re-running `af check --all --strict`
+    # (test_gate.py / ci.yml own it) — these tripwires are NOT enforcement.
+    for name, t in (("router", ws(ROUTER)), ("skill", ws(SKILL))):
+        assert "NEVER writes `status: shipped`" in t, name
+        assert "that write is /af:done's alone" in t, name
+        assert ("ONLY status write is `backlog → in-progress`, riding the "
+                "first content commit") in t, name
+        assert "never marked done while checks or tests are red" in t, name
+        assert "cannot even reach its own last step" in t, name
+    r = ws(ROUTER)
+    # C5: silence is permission — skipped entries are enumerated by name
+    assert "enumerate every skipped `## Commits` entry by name" in r
+    assert "ONLY when no checkpoint entry remains unrun" in r
+    checkpoint_at = r.index("human-run checkpoint is the pinned next step")
+    done_at = r.index("recommend `/af:done <ID>` ONLY when")
+    assert checkpoint_at < done_at
+
+    # budget DELTAS on the real repo (counts are plan-time facts, never
+    # asserted exactly — F-011 C6): no budgets finding names commands /
+    # skills / CLAUDE.md / LOC; existence of the two new surfaces.
+    fnds = checks.check_budgets(REPO)
+    assert not [f for f in fnds if "commands" in f.message
+                or "skills" in f.message or "CLAUDE.md" in f.message
+                or "LOC" in f.message], fnds
+    assert (REPO / "commands" / "build.md").is_file()
+    assert (REPO / "skills" / "implementing" / "SKILL.md").is_file()

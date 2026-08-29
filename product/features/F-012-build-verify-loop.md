@@ -1,7 +1,7 @@
 ---
 id: F-012
 title: Build & verify-fix loop (/af:build)
-status: backlog
+status: in-progress
 parent: null
 blocked: null
 personas: [maintainer]

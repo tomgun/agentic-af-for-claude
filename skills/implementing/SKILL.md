@@ -1,0 +1,96 @@
+---
+name: implementing
+description: Build one feature between /af:plan and /af:done — per-task context assembly, a fresh implementer subagent per work unit returning results as files, and a bounded verify-fix loop with stop-on-red — the implementing knowledge behind /af:build
+---
+
+# Implementing — small batches with essential context
+
+Focused 5–10K contexts outperform 100K of accumulated drift: the feature
+file, its reviewed plan, and its owned surfaces are the whole job. So every
+work unit gets ONE fresh implementer subagent whose context is assembled for
+that unit alone, and results come back as FILES in the working tree —
+conversation state dies with the session; files are the only result that
+survives it. Zero engine code does the looping: the platform's subagents are
+the loop, `af check` (F-002) is the wall, the F-003 gate and the human merge
+own the rest.
+
+## The spawn-prompt template (pinned verbatim — tripwired)
+
+Fill and send exactly this — the five context inputs and nothing else:
+
+```
+Implement one work unit of <ID> on branch <branch>.
+Context — read these and NOTHING else up front:
+- product/features/<ID>-<slug>.md   (the spec; its requirements are the scope)
+- product/plans/<ID>-plan.md        (the reviewed plan; your unit is below)
+- its owns globs: <resolved list>   (your working surface)
+- product/VISION.md
+- docs/ANTIPATTERNS.md
+Work unit: <the one plan batch, verbatim>.
+Rules: results are FILES in the working tree plus a files-changed summary —
+you never commit, never edit BACKLOG.md or status fields, never touch files
+another feature owns. Follow direct references out of your owned files when
+the work requires it (imports, called interfaces) — read reality, don't
+stuff context. Check for existing implementations before creating anything.
+Report discoveries (spec↔reality gaps) in your summary — spec evolution is
+the session's job, via af spec evolve; you never edit the feature file.
+If the unit is ambiguous or the plan conflicts with reality, STOP and
+report the question — never guess (the session escalates via blocked:).
+```
+
+The fix-subagent prompt is the SAME template PLUS `Previous attempt failed;
+full failure output:` + the red output relayed VERBATIM (up to the last 200
+lines — the tail preserves the failing assertions; the full output stays in
+the session report) + `Diagnose and fix; the verify command is
+./bin/af check --all --strict.`
+
+The R1 boundary (C8): R1 governs UP-FRONT context assembly — the spawn
+prompt names five inputs and nothing else; following direct references out
+of owned files during the work is reading reality, not context assembly.
+/af:done's verifier reads R1 as satisfied by design when the template is
+intact.
+
+## The loop contract (pinned lines full-line identical to the router)
+
+Per unfinished plan batch: spawn ONE fresh implementer subagent, verify,
+propose the batch commit to the human — every commit is proposed for
+approval, none is made without it. Resume state is derived from git, never
+session memory.
+
+Verify command: `./bin/af check --all --strict` — the wall /af:done demands.
+
+One command is both the deterministic checks and the feature's requirement
+tests (in-progress and shipped `test:` commands run, `manual: true`
+skipped); ANY nonzero exit is a finding — fail-closed, never a silent skip —
+so build-green implies done-runnable. Every content batch leaves the FULL
+wall green: test files land with (or before) the code that makes them pass.
+A red naming a MISSING test file/node is a plan-sequencing bug → stop and
+re-plan via /af:plan, never the fix loop. Any other red — given the router's
+green baseline, this unit's regression — enters the fix loop, whose license
+is this unit's changes: fix your diff, never another feature's files.
+
+At most 3 fix iterations, then STOP and report — red work is never committed.
+
+An iteration = one fix spawn + one re-run. Still red after 3: relay the
+final failure verbatim, leave the working tree as evidence, propose NO
+commit, and hand the decision to the human — fix by hand, re-plan, or set
+`blocked:` (the escalation route when the failure encodes a question).
+
+/af:build NEVER writes `status: shipped` — that write is /af:done's alone.
+
+A feature is never marked done while checks or tests are red — on red the
+loop cannot even reach its own last step. The ONLY status write is
+`backlog → in-progress`, riding the first content commit. The implementer
+never commits; the session never commits without human approval.
+
+## What is structural, what is prose
+
+- **Structural**: the F-002/F-003 walls the build calls — check exit codes
+  (fail-closed), the gate at merge, CI re-running `af check --all --strict`.
+- **Prose + checkpoint + evidence (session-side)**: context minimalism, the
+  fresh-subagent discipline, the max-3 count. pytest pins these as content
+  tripwires; the activation checkpoint proves a fresh session fires them.
+- **Named residual**: a session that lies about having spawned a subagent
+  leaves no file evidence either way — accepted, bounded by the gate (red
+  work cannot merge) and human merge review. Closing it with bookkeeping
+  hooks would be the accretion pattern (ANTIPATTERNS 4/9); refused.
