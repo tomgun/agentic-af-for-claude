@@ -85,3 +85,12 @@
   docs/plugin.md reworded. The fail-loudly-if-moved property is lost as a platform constraint,
   not a design regression on our part — full suite + `af check --all --strict` verified green
   after the change.
+- 2026-08-29 [decision] F-013 plan correction: Commits step 2 ("flips `status: backlog →
+  in-progress` riding this commit") conflicts with `check_refs`, which requires every
+  `owns.code`/`owns.tests`/`owns.docs` glob to match an existing file the instant a feature
+  leaves `backlog` — `.github/workflows/auto.yml` (commit 3) and `docs/autonomy.md` (commit 4)
+  don't exist yet at commit 2, so the flip goes red on landing (self-caught mid-`/af:build`:
+  reverting only the status write restored `af check --all --strict` to green). Corrected: the
+  status flip moves to commit 4, the last commit that creates every remaining owns file, so the
+  flip and the dead-glob rule land true together (same pattern as the 2026-08-24 F-007 plan
+  correction — a build-time factual correction, not a design tradeoff, so no new panel round).

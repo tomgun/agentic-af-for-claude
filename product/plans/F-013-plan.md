@@ -372,8 +372,7 @@ session or a CI run obeys them. Firing is the ACTIVATION CHECKPOINT's job.
    `./bin/af spec evolve F-013 --discovered "owns.code gains agents/auto-reviewer.md — VISION's autonomous-commit-review rule needs a dedicated fresh-context reviewer, kept separate from agents/critic.md (plan-review only, contract stays intact)"`
    plus the frontmatter list edit, both landing here, not in commit 1 —
    round-2 C5) — the file exists and is owned in the same diff, never a
-   commit apart. Flips `status: backlog → in-progress` riding this commit
-   (first content commit, per convention).
+   commit apart.
 3. `feat(F-013): auto.yml CI mode + tests` — `.github/workflows/auto.yml`,
    `tests/test_auto.py` (R3, R4 tests added).
 4. `docs(F-013): docs/autonomy.md` — local + CI mode, the same
@@ -386,7 +385,16 @@ session or a CI run obeys them. Firing is the ACTIVATION CHECKPOINT's job.
    re-surfaces on a later run — visible to a human via `af status` /
    the open PR, not re-attempted automatically; names a future (not grown
    here) backlog idea, "surface stale in-progress entries by age," as the
-   home if this needs solving later.
+   home if this needs solving later. Flips `status: backlog → in-progress`
+   riding THIS commit, not commit 2 (**build-time plan correction, LOG
+   2026-08-29**: `owns.code` already named `.github/workflows/auto.yml`
+   and `owns.docs` already named `docs/autonomy.md` from the feature's
+   original frontmatter, and `check_refs` requires EVERY owns glob across
+   code+tests+docs to match an existing file the moment status leaves
+   `backlog` — flipping at commit 2, before commits 3/4 create those
+   files, breaks the dead-glob rule the moment the flip lands. Moved to
+   this commit, the last one that creates every remaining owns file, so
+   the flip and the dead-glob rule land true together).
 5. ACTIVATION CHECKPOINT (F-007/F-012 precedent — human-run, not
    pytest-run): a fresh session, loading THIS repo's plugin from the
    feature branch's working tree (same mechanism F-012's checkpoint used —
