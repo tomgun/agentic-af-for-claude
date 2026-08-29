@@ -6,7 +6,7 @@ parent: null
 blocked: null
 personas: [maintainer]
 owns:
-  code: [commands/auto.md, .github/workflows/auto.yml]
+  code: [commands/auto.md, .github/workflows/auto.yml, agents/auto-reviewer.md]
   tests: [tests/test_auto.py]
   docs: [docs/autonomy.md]
 requirements:
@@ -35,6 +35,7 @@ there, not here).
 - 2026-08-23 seeded from founding plan (Phase 4) / old-repo capability F-029 + cap 9
   (Autonomous Workflows / Autonomous Formal Profile; profile → command, human still merges).
 - 2026-08-29 [Discovered] R4's 'token budgets' is satisfied by --max-turns + --max-budget-usd (a real USD-cost cap) + timeout-minutes wall-clock; no separate token-count flag exists in the claude CLI, and this plan doesn't fabricate one (ANTIPATTERNS #14)
+- 2026-08-29 [Discovered] owns.code gains agents/auto-reviewer.md — VISION's autonomous-commit-review rule needs a dedicated fresh-context reviewer, kept separate from agents/critic.md (plan-review only, contract stays intact)
 
 ## Acceptance review
 
