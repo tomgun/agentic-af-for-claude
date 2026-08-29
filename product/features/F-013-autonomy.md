@@ -1,7 +1,7 @@
 ---
 id: F-013
 title: Autonomy (/af:auto + CI mode)
-status: backlog
+status: in-progress
 parent: null
 blocked: null
 personas: [maintainer]
