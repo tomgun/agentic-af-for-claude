@@ -5,9 +5,8 @@ stale entries. (F-001 is in-progress, so not queued.)
 
 ## Queue
 
-1. F-012 — Build & verify-fix loop (/af:build) (Phase 3)
-2. F-013 — Autonomy (/af:auto + CI mode) (Phase 4)
-3. F-014 — Retro & promotion rule (/af:retro) (Phase 5)
+1. F-013 — Autonomy (/af:auto + CI mode) (Phase 4)
+2. F-014 — Retro & promotion rule (/af:retro) (Phase 5)
 
 ## Ideas
 
