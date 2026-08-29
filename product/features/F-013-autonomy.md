@@ -36,6 +36,7 @@ there, not here).
   (Autonomous Workflows / Autonomous Formal Profile; profile → command, human still merges).
 - 2026-08-29 [Discovered] R4's 'token budgets' is satisfied by --max-turns + --max-budget-usd (a real USD-cost cap) + timeout-minutes wall-clock; no separate token-count flag exists in the claude CLI, and this plan doesn't fabricate one (ANTIPATTERNS #14)
 - 2026-08-29 [Discovered] owns.code gains agents/auto-reviewer.md — VISION's autonomous-commit-review rule needs a dedicated fresh-context reviewer, kept separate from agents/critic.md (plan-review only, contract stays intact)
+- 2026-08-29 [Discovered] CI mode auth switched from a raw anthropic_api_key to claude_code_oauth_token (secrets.CLAUDE_CODE_OAUTH_TOKEN, minted via 'claude setup-token' against the maintainer's Claude subscription) — no separate API billing needed; verified real against claude-code-action's own action.yml, not fabricated. See LOG 2026-08-29.
 
 ## Acceptance review
 

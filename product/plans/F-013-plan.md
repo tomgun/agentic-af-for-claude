@@ -254,7 +254,11 @@ like a bare `@main` is a supply-chain risk for a workflow holding
 `contents: write` + `pull-requests: write` + a repo secret; the exact
 version is chosen when `auto.yml` is actually written, not guessed here),
 with:
-- `anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}`
+- `claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}` (build-time
+  correction, LOG 2026-08-29: a Claude-subscription OAuth token — minted once via
+  `claude setup-token` — rather than a separately-billed `anthropic_api_key`;
+  `claude-code-action`'s own `action.yml` documents this input as "alternative to
+  anthropic_api_key", verified against the action's real interface, not guessed)
 - `prompt: "/af:auto ${{ github.event.inputs.count || '1' }}"` — plugin
   slash commands are invokable headlessly through `prompt:`, verified
   against the action's own interface this session.
@@ -430,7 +434,10 @@ session or a CI run obeys them. Firing is the ACTIVATION CHECKPOINT's job.
      proven, is accepted; this is the cheap, mandatory proof, deliberately
      narrower than a full CI-driven feature build). **Prerequisite, stated
      here not just in the deferred-proof paragraph below (round-2 A3):**
-     the disposable repo needs the `ANTHROPIC_API_KEY` secret added before
+     the disposable repo needs the `CLAUDE_CODE_OAUTH_TOKEN` secret added
+     (build-time correction, LOG 2026-08-29: minted via `claude setup-token`
+     against the maintainer's own Claude subscription, replacing the
+     originally-drafted `ANTHROPIC_API_KEY`) before
      this scenario can fire even one turn — without it, the run fails for
      a reason unrelated to what this scenario tests, and that failure must
      not be misread as "the plumbing doesn't work." Reuse scenario (i)'s

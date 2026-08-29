@@ -94,3 +94,17 @@
   status flip moves to commit 4, the last commit that creates every remaining owns file, so the
   flip and the dead-glob rule land true together (same pattern as the 2026-08-24 F-007 plan
   correction — a build-time factual correction, not a design tradeoff, so no new panel round).
+- 2026-08-29 [decision] F-013 CI-mode auth: the plan's Design section pinned
+  `anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}` — a raw, separately-billed API key. The
+  maintainer wants CI mode running off the existing Claude subscription instead, no separate API
+  billing. Verified real, not fabricated: `claude-code-action`'s `action.yml` documents
+  `claude_code_oauth_token` as "Claude Code OAuth token (alternative to anthropic_api_key)"; the
+  `claude` CLI ships `claude setup-token` — "Set up a long-lived authentication token (requires
+  Claude subscription)" — as the way to mint one. Corrected: `.github/workflows/auto.yml` uses
+  `claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}`; `docs/autonomy.md` documents
+  the mechanism and the one-time `claude setup-token` setup step; the checkpoint's scenario
+  (iii)/(iv) prerequisite becomes the `CLAUDE_CODE_OAUTH_TOKEN` secret, not `ANTHROPIC_API_KEY`.
+  Swaps one verified-real auth input for another within CI mode's existing design — touches no
+  protected finding (A1-A11/C1-C7 all still hold: permissions allowlist, tool allowlist,
+  turn/cost/wall-clock budgets, never-merges, sequential-only, CI-in-scope-now are all unchanged),
+  so no new panel round.
