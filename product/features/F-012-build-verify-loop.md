@@ -36,6 +36,9 @@ bounded verify-fix loop with zero custom engine code — the platform's subagent
 
 - 2026-08-23 seeded from founding plan (Phase 3) / old-repo capability F-030 (Autonomous
   Execution Engine / VerifyLoop, reduced to a skill-driven loop with max 3 iterations).
+- 2026-08-29 [Discovered] activation checkpoint pinned (plan commit 3): human-started scratch-repo session, four scenarios — green path, deterministic constructed-red fix loop, max-3 stop with zero commits, /clear recommendation
+- 2026-08-29 [Discovered] router landed ~90 lines vs the plan's ~34 estimate — plan-pinned preconditions/steps don't fit 34; A9 overflow rule honored in the load-bearing sense (full contract in the skill, no hard line trimmed)
+- 2026-08-29 [Discovered] zero-LOC confirmed at build: counter unchanged (~2130/3000); no-arg /af:build (queue top via af backlog next) is best-effort until first real use — no Rn covers it
 
 ## Acceptance review
 
