@@ -1,14 +1,13 @@
 ---
-summary: "The loop's user-facing doc — /af:spec (F-008): interview + evolve modes, the JSON handoff, honest enforcement splits; /af:plan (F-009): the dialectical review panel, synthesis rule, round cap; /af:done (F-011): checks-first, the verifier as sole verdict writer, the guarded one-commit flip; the self-hosting ratchet"
+summary: "The loop's user-facing doc — /af:spec (F-008): interview + evolve modes, the JSON handoff, honest enforcement splits; /af:plan (F-009): the dialectical review panel, synthesis rule, round cap; /af:build (F-012): per-task context assembly, fresh implementer subagents, the bounded verify-fix loop; /af:done (F-011): checks-first, the verifier as sole verdict writer, the guarded one-commit flip; the self-hosting ratchet"
 ---
 
 # The workflow loop
 
 The loop is `/af:spec` → `/af:plan` → `/af:build` → `/af:done` (CLAUDE.md). This
-file documents each loop command as it ships — F-010–F-012 extend this same file
-feature by feature (shared docs ownership is deliberate; the gate checks
-intersection, not exclusivity). Today it covers three loop commands
-(/af:spec, /af:plan, /af:done) plus /af:groom:
+file documents each loop command as it ships (shared docs ownership is
+deliberate; the gate checks intersection, not exclusivity). It now covers all
+four loop commands plus /af:groom:
 
 ## `/af:spec` — spec elicitation (F-008)
 
@@ -138,6 +137,48 @@ structural gate if the record shows BACKLOG.md edits riding feature PRs.
 `--area` in a live groom session is best-effort until first real use (the
 backend area path is pytest-proven); first real use is its activation proof.
 
+## `/af:build` — build & verify-fix loop (F-012)
+
+The implementation path between /af:plan and /af:done: the smallest honest
+context per task, a fresh implementer subagent per work unit on the
+feature's own branch, and a bounded verify-fix loop — zero custom engine
+code; the platform's subagents do the looping.
+
+| You type | What happens |
+|---|---|
+| `/af:build F-NNN` | The `implementing` skill runs the sequence: state-based preconditions (backlog/in-progress status, `blocked:` null, a reviewed plan with a `## Review` round on file — no reviewed plan, no build — clean tree, and a green baseline `./bin/af check --all --strict`) → branch → per work unit (the plan's file-naming `## Commits` entries, resume derived from git): one fresh implementer subagent spawned with EXACTLY five context inputs (the feature file, its plan, its owns globs, VISION.md, ANTIPATTERNS.md — nothing else), returning results as files → verify with `./bin/af check --all --strict` → on red, a fresh fix subagent from the verbatim failure output, re-run, at most 3 iterations, then stop and report with red work never committed |
+| `/af:build` (no argument) | `./bin/af backlog next` picks the queue top; the rest is identical. Honest label: no requirement covers no-arg mode — best-effort until first real use, which is its activation proof |
+
+The boundaries, stated plainly: R1's five-input rule governs UP-FRONT
+context assembly — following direct references out of owned files during
+the work is reading reality, not context assembly. A red naming a MISSING
+test file/node is a plan-sequencing bug (stop, re-plan via /af:plan), never
+fix-loop fodder; any other post-unit red is, given the green baseline, this
+unit's regression and enters the loop. /af:build recommends `/clear` when
+the session carries prior-task context. Its ONLY status write is
+`backlog → in-progress`, riding the first content commit; it NEVER writes
+`status: shipped` — a feature is never marked done while checks or tests
+are red, and the shipped flip belongs to /af:done's verifier + gate path.
+After the last unit it enumerates every skipped `## Commits` entry; an
+unrun ACTIVATION CHECKPOINT is the pinned next step, and /af:done is
+recommended only when no checkpoint entry remains.
+
+### What pytest proves here — and what it doesn't
+
+Same split as the other loop commands: /af:build ships zero backend code,
+so pytest pins the instructions as content tripwires (the five-input spawn
+template, the branch literals, the verify command, the max-3 bound and its
+stop consequence, the never-flips-shipped line — the load-bearing lines
+asserted full-line identical across router and skill). It never claims a
+session obeys them: firing is the activation checkpoint's (green /
+constructed-red fix loop / max-3 stop / /clear scenarios), the merge-time
+enforcement is structural (F-003 gate + CI re-running requirement tests),
+and content truth stays with /af:done's verifier and the human merge. The
+named residual: a session that lies about having spawned a subagent leaves
+no file evidence either way — accepted, bounded by the gate (red work
+cannot merge) and human merge review; closing it with bookkeeping hooks is
+the accretion pattern, refused.
+
 ## `/af:done` — acceptance & shipped flip (F-011)
 
 The ship path. Mechanics prove linkage and co-change; they cannot prove a
@@ -184,4 +225,9 @@ plan is the first mandatory in-repo use. From F-011-shipped onward it
 extends again: shipped flips ride /af:done — hand-running the verifier
 ceremony the way F-003..F-010 did becomes a skipped-rule candidate under the
 promotion rule. F-011's own flip is the first mandatory in-repo use: the
-feature ships through the door it just built.
+feature ships through the door it just built. From F-012-shipped onward the
+ratchet completes: in-repo implementation rides /af:build — hand-driving
+implementer sessions the way F-001..F-012 did becomes a skipped-rule
+candidate under the promotion rule. F-013's build is the first mandatory
+in-repo use (F-012 itself is built manually per the founding plan: the door
+cannot ship through itself).
