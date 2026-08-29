@@ -34,9 +34,12 @@ def test_installable_from_repo():
     entries = {p["name"]: p for p in market["plugins"]}
     assert set(entries) == {"af"}, "self-referencing marketplace lists exactly this plugin"
     assert entries["af"]["source"] == "./"
-    # every path plugin.json names must exist (a moved file breaks loudly)
-    hooks_ref = plugin["hooks"]
-    assert (REPO / hooks_ref).is_file(), hooks_ref
+    # hooks/hooks.json is auto-loaded by the plugin loader from its default
+    # location; a manifest.hooks entry pointing at that same file is now a
+    # platform-rejected duplicate declaration ("Duplicate hooks file
+    # detected"), so plugin.json must NOT repeat the path (2026-08-29 LOG).
+    assert "hooks" not in plugin
+    assert (REPO / "hooks" / "hooks.json").is_file()
     # the plugin ships its own checker: /af:init's vendoring source
     assert (REPO / "bin" / "af").is_file()
     assert (REPO / "af_lib" / "init.py").is_file()

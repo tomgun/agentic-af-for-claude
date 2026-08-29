@@ -72,3 +72,16 @@
   transcripts it reads are a recovery channel, with feature files/`blocked:`/LOG remaining the
   canonical handoff. NOT added to the adopter template (5-line footprint is core-loop only);
   /af:retro (F-014) decides promotion if it proves its worth in dogfood.
+- 2026-08-29 [decision] Platform behavior invalidates part of F-007 R1: Claude Code's plugin
+  loader auto-loads `hooks/hooks.json` from its default location AND now errors on a
+  `manifest.hooks` entry pointing at that same file ("Duplicate hooks file detected … the
+  standard hooks/hooks.json is loaded automatically, so manifest.hooks should only reference
+  additional hook files") — observed live via `/plugin` in this repo's own dogfood session.
+  F-007's original rationale ("hooks path EXPLICIT, never relying on default-location magic")
+  is no longer achievable through this field: the platform reserves `manifest.hooks` for files
+  ADDITIONAL to the default, not a redeclaration of it. Corrected: `.claude-plugin/plugin.json`
+  drops the `hooks` key; `tests/test_plugin.py::test_installable_from_repo` asserts `"hooks" not
+  in plugin` (mirrors the existing settings.json absence invariant) instead of file-existence;
+  docs/plugin.md reworded. The fail-loudly-if-moved property is lost as a platform constraint,
+  not a design regression on our part — full suite + `af check --all --strict` verified green
+  after the change.

@@ -5,8 +5,12 @@ summary: "The af Claude Code plugin (F-007): install from the repo, what it bund
 # The `af` plugin
 
 The framework IS a Claude Code plugin: this repo's root is the plugin source.
-`.claude-plugin/plugin.json` is the manifest (hooks declared explicitly at
-`./hooks/hooks.json`); `.claude-plugin/marketplace.json` is a self-referencing
+`.claude-plugin/plugin.json` is the manifest; hooks are picked up by the
+plugin loader's own default-location convention (`hooks/hooks.json` at the
+plugin root) — `plugin.json` does NOT also declare a `hooks` key, since the
+platform now rejects that as a duplicate load of the same file (2026-08-29
+LOG; `manifest.hooks` is for *additional* hook files only).
+`.claude-plugin/marketplace.json` is a self-referencing
 marketplace (`agentic-af`) listing this repo as its single plugin — so the
 install needs no external infrastructure.
 

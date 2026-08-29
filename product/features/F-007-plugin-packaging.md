@@ -67,6 +67,14 @@ a fresh session must carry near-zero framework overhead.
 - 2026-08-24 owns.code drops `skills/` (gate: in-progress features may not hold dead globs,
   and a placeholder would be a sentinel): skills ship with F-008..F-012, each owning its own
   skills/<name>/ dir; the container needs no owner until it has content.
+- 2026-08-29 [Discovered] R1's "explicit hooks path, never default-location magic" is
+  invalidated by current platform behavior: Claude Code auto-loads `hooks/hooks.json` from its
+  default location and rejects a `manifest.hooks` entry naming that same file as a duplicate
+  load ("manifest.hooks should only reference additional hook files"), observed live in this
+  repo's own `/plugin` output. `.claude-plugin/plugin.json` no longer carries a `hooks` key;
+  `test_installable_from_repo` now asserts its absence instead of resolving it to a file. See
+  product/decisions/LOG.md 2026-08-29 for the full rationale. R1's "manifests are structurally
+  valid and cross-consistent" still holds; only the explicit-path sub-claim is retired.
 
 ## Acceptance review
 
