@@ -34,6 +34,7 @@ there, not here).
 
 - 2026-08-23 seeded from founding plan (Phase 4) / old-repo capability F-029 + cap 9
   (Autonomous Workflows / Autonomous Formal Profile; profile → command, human still merges).
+- 2026-08-29 [Discovered] R4's 'token budgets' is satisfied by --max-turns + --max-budget-usd (a real USD-cost cap) + timeout-minutes wall-clock; no separate token-count flag exists in the claude CLI, and this plan doesn't fabricate one (ANTIPATTERNS #14)
 
 ## Acceptance review
 
