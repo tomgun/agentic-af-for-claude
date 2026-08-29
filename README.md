@@ -8,10 +8,13 @@ the specs. Packaged as a Claude Code plugin plus one small deterministic checker
 half (linkage, co-change, requirement tests), a verifier subagent and the human merge own
 content truth.
 
-Status: **Phase 0 — constitution & extraction.** See `product/plans/2026-08-founding-plan.md`
-for the full architecture, the multi-agent review record, and the build phases; `product/VISION.md`
-for values; `docs/ANTIPATTERNS.md` for the empirically earned hard rules; `product/BACKLOG.md`
-for what's next.
+Status: **Phase 3 complete — the full loop shipped** (13 features: checker, gates, status,
+init/adoption, plugin packaging, and the loop commands `/af:spec` → `/af:plan` → `/af:build` →
+`/af:done` plus `/af:groom`, each activation-proven in fresh plugin sessions). Phase 4
+(autonomy: `/af:auto` + CI mode) is next. See `product/plans/2026-08-founding-plan.md` for the
+full architecture, the multi-agent review record, and the build phases; `product/VISION.md`
+for values; `docs/ANTIPATTERNS.md` for the empirically earned hard rules; `docs/workflow.md`
+for the loop commands' user-facing doc; `product/BACKLOG.md` for what's next.
 
 Predecessor: [`agentic-framework`](https://github.com/tomgun/agentic-framework) (multitool;
 paused — see its `CONTINUATION.md` for how development there resumes) — this rebuild distills
