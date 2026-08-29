@@ -3,7 +3,7 @@ id: F-012
 title: Build & verify-fix loop (/af:build)
 status: in-progress
 parent: null
-blocked: null
+blocked: "activation checkpoint pending — human-started fresh session runs /af:build against a scratch repo (plan commit 3): scenarios green / constructed-red fix loop / max-3 stop / clear-recommendation"
 personas: [maintainer]
 owns:
   code: [commands/build.md, skills/implementing/]
