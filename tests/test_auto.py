@@ -1,12 +1,11 @@
-"""F-013 R1-R2: the /af:auto local-mode surfaces. Every node is a labeled
-content TRIPWIRE (the F-009/F-012 pattern): it pins that the instructions
-exist and stay — never that a session obeys them. /af:auto ships no new
-backend module; firing is the ACTIVATION CHECKPOINT's job (scenarios (i) and
-(ii)), content truth is the auto-reviewer's + the human merge review. This
-file covers R1/R2 only (`commands/auto.md` + `agents/auto-reviewer.md`) —
-R3/R4 (`.github/workflows/auto.yml`) land in a later commit that also
-extends the never-merges grep to that third file; it does not exist yet, so
-it is deliberately not checked here (honest label, not an oversight)."""
+"""F-013 R1-R4: the /af:auto local-mode and CI-mode surfaces. Every node is
+a labeled content TRIPWIRE (the F-009/F-012 pattern): it pins that the
+instructions exist and stay — never that a session or a CI run obeys them.
+/af:auto ships no new backend module; firing is the ACTIVATION CHECKPOINT's
+job (scenarios (i)-(iv)), content truth is the auto-reviewer's + the human
+merge review. R1/R2 cover `commands/auto.md` + `agents/auto-reviewer.md`;
+R3/R4 cover `.github/workflows/auto.yml` and extend the never-merges grep
+to that third file now that it exists."""
 import re
 import sys
 from pathlib import Path
@@ -18,6 +17,7 @@ from af_lib import checks  # noqa: E402
 
 ROUTER = (REPO / "commands" / "auto.md").read_text(encoding="utf-8")
 REVIEWER = (REPO / "agents" / "auto-reviewer.md").read_text(encoding="utf-8")
+AUTO_YML = (REPO / ".github" / "workflows" / "auto.yml").read_text(encoding="utf-8")
 
 
 def ws(text):
@@ -85,9 +85,9 @@ def test_skips_blocked_human_merges():
     # R2: blocked-check ordered first (before spec-check); "skip, surfaced,
     # STOP THE RUN" present for the blocked case; the human-merges summary
     # line present. `gh pr merge` (and `--auto`/`--admin` merge flags)
-    # absent from commands/auto.md AND agents/auto-reviewer.md — the two
-    # files this commit creates; .github/workflows/auto.yml gets the same
-    # grep extended to it in the commit that creates that file.
+    # absent from ALL THREE of commands/auto.md, agents/auto-reviewer.md,
+    # AND .github/workflows/auto.yml (round-2 A1 — the grep now covers the
+    # third file too, now that it exists).
     r = ws(ROUTER)
     blocked_at = r.index("`blocked` is not null")
     spec_at = r.index("Spec-check: `requirements` is a non-empty list")
@@ -98,7 +98,8 @@ def test_skips_blocked_human_merges():
     assert "human review + merge next" in r
 
     for name, text in (("commands/auto.md", ROUTER),
-                        ("agents/auto-reviewer.md", REVIEWER)):
+                        ("agents/auto-reviewer.md", REVIEWER),
+                        (".github/workflows/auto.yml", AUTO_YML)):
         assert "gh pr merge" not in text, name
         assert "--auto" not in text, name
         assert "--admin" not in text, name
@@ -116,3 +117,64 @@ def test_skips_blocked_human_merges():
                 or "LOC" in f.message], fnds
     assert (REPO / "commands" / "auto.md").is_file()
     assert (REPO / "agents" / "auto-reviewer.md").is_file()
+
+
+def test_ci_permission_allowlist():
+    # R3: text assertions only on .github/workflows/auto.yml (no YAML parser
+    # dependency — same precedent as ci.yml, never parsed as structured YAML
+    # by any existing test, per tests/test_cli.py's ci.yml assertions).
+    y = AUTO_YML
+
+    # permissions: block carries exactly contents: write + pull-requests:
+    # write — nothing else (no issues/actions/packages), and never write-all
+    perms = y.split("permissions:", 1)[1].split("jobs:", 1)[0]
+    assert "contents: write" in perms
+    assert "pull-requests: write" in perms
+    assert "write-all" not in y
+    assert "issues:" not in perms
+    assert "actions:" not in perms
+    assert "packages:" not in perms
+
+    # claude_args carries the explicit tool allowlist; never a blanket skip
+    assert "--dangerously-skip-permissions" not in y
+    wy = ws(y)
+    assert "--allowedTools" in wy
+    assert ('--allowedTools "Read,Write,Edit,Grep,Glob,Bash(git *),'
+            'Bash(gh *),Bash(python3 *),Bash(./bin/af *)"') in wy
+
+    # round-2 C4: pin SHAPE enforced (40-hex commit SHA, or a semver-shaped
+    # tag vN.N.N/N.N.N) — a regex check, not a bare "not @main" substring
+    # test; an equally-floating @v1 or @stable must still fail this.
+    m = re.search(r"anthropics/claude-code-action@(\S+)", y)
+    assert m, "claude-code-action reference not found"
+    pin = m.group(1)
+    assert re.fullmatch(r"[0-9a-f]{40}", pin) or re.fullmatch(r"v?\d+\.\d+\.\d+", pin), pin
+
+    assert (REPO / ".github" / "workflows" / "auto.yml").is_file()
+
+
+def test_budgets_and_failure_comment():
+    # R4: --max-turns, --max-budget-usd, timeout-minutes: all present with
+    # numeric values; the if: failure() backstop step present and calls
+    # gh pr comment / gh pr list; the shared gh pr comment prose from
+    # commands/auto.md steps 5/6 is present there too (CI mode's real
+    # guarantee rides the shared router prose, not just the YAML); the
+    # stated honest gap is itself asserted present as documented text.
+    y = AUTO_YML
+    assert re.search(r"--max-turns\s+\d+", y)
+    assert re.search(r"--max-budget-usd\s+\d+", y)
+    assert re.search(r"timeout-minutes:\s*\d+", y)
+
+    assert "if: failure()" in y
+    backstop = y.split("if: failure()", 1)[1]
+    assert "gh pr list" in backstop
+    assert "gh pr comment" in backstop
+
+    # honest gap: no PR pre-branch, stated plainly, not silently absent
+    # (ws() collapses the line-wrapped YAML comment, same as ROUTER above)
+    wy2 = ws(y)
+    assert "Honest limit" in wy2
+    assert "nothing to attach a comment to" in wy2
+
+    # the shared prose: gh pr comment calls from router steps 5/6
+    assert "gh pr comment" in ROUTER
