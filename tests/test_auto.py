@@ -140,6 +140,15 @@ def test_ci_permission_allowlist():
     assert "claude_code_oauth_token" in y
     assert "anthropic_api_key" not in y
 
+    # build-time correction (LOG 2026-08-30, checkpoint scenario (iii)
+    # real-fire): an explicit github_token input maps directly to
+    # claude-code-action's OVERRIDE_GITHUB_TOKEN with no OIDC exchange;
+    # without it, setupGitHubToken() falls back to an OIDC-based GitHub-App
+    # token exchange requiring id-token: write, which this workflow's
+    # least-privilege permissions block deliberately never grants.
+    assert "github_token" in y
+    assert "id-token: write" not in y
+
     # claude_args carries the explicit tool allowlist; never a blanket skip
     assert "--dangerously-skip-permissions" not in y
     wy = ws(y)

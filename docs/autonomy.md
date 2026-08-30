@@ -137,6 +137,18 @@ minted once, outside this repo, by running `claude setup-token` (the
 subscription) and storing the result as the `CLAUDE_CODE_OAUTH_TOKEN` repo
 secret.
 
+The `claude-code-action` step also passes `github_token: ${{
+secrets.GITHUB_TOKEN }}` explicitly — the same token the failure-backstop
+step below already uses. Without it, the action's own `setupGitHubToken()`
+falls back to exchanging a GitHub OIDC token for a scoped GitHub-App token
+via Anthropic's backend, which needs `id-token: write` — a permission this
+workflow's least-privilege `permissions:` block (below) deliberately never
+grants. Passing the job's own already-scoped token instead short-circuits
+that exchange entirely (`OVERRIDE_GITHUB_TOKEN`, verified in the action's
+own source, `src/github/token.ts`) and needs no new permission. Caught by
+checkpoint scenario (iii)'s real-fire, not by the pre-checkpoint text
+verification — see `product/decisions/LOG.md`'s 2026-08-30 entry.
+
 The job's GitHub-token permissions are an explicit allowlist, never a
 blanket grant: `contents: write` and `pull-requests: write`, nothing
 else (no `issues`, no `actions`, no `packages`, never `write-all`). The
@@ -171,6 +183,8 @@ and this workflow does not build a tracking-issue fallback for it.
 parser, same precedent as `ci.yml`): the `permissions:` block's exact
 contents, the presence of `claude_code_oauth_token` and the absence of
 `anthropic_api_key` (locking in the subscription-auth choice above as a
+tripwire), the presence of `github_token` and the absence of `id-token:
+write` anywhere in the file (locking in the OIDC-avoidance fix above as a
 tripwire), the `--allowedTools` string, the absence of
 `--dangerously-skip-permissions`, the `claude-code-action` pin's SHAPE (a
 40-hex commit SHA or a semver-shaped tag — an equally-floating `@v1` or
