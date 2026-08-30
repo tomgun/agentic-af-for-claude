@@ -6,7 +6,7 @@ parent: null
 blocked: null
 personas: [maintainer, product-owner]
 owns:
-  code: [commands/retro.md]
+  code: [commands/retro.md, af_lib/retro.py]
   tests: [tests/test_retro.py]
   docs: [docs/retro.md]
 requirements:
@@ -37,6 +37,7 @@ never ran.
 
 - 2026-08-23 seeded from founding plan (Phase 5) / old-repo capability: learning loop (memory
   seed / behavioral corrections / insight capture) + the promotion-rule principle from PRINCIPLES.md.
+- 2026-08-30 [Discovered] owns.code gains af_lib/retro.py — the deterministic backend for R1/R2/R5, mirroring F-010's af_lib/backlog.py precedent; commands/retro.md alone can't host genuinely deterministic counting/threshold/reference-scan logic
 
 ## Acceptance review
 
