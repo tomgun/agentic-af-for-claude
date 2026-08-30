@@ -291,9 +291,27 @@ with:
   so a bare relative path is correct here — an external adopter's own copy
   of this workflow would instead reference wherever their own
   `.claude/settings.json` already resolves the plugin from)
-- `prompt: "/af:auto ${{ github.event.inputs.count || '1' }}"` — plugin
-  slash commands are invokable headlessly through `prompt:`, verified
-  against the action's own interface this session.
+- `prompt:` carries a fixed preface BEFORE `/af:auto ${{
+  github.event.inputs.count || '1' }}` (build-time correction, LOG
+  2026-08-30, checkpoint scenario (iv) real-fire, CONFIRMED not just
+  candidate): Claude Code v2.1.198+ defaults `Agent`/`Task` subagent spawns
+  to background execution unless `run_in_background: false` is explicit
+  (`code.claude.com/docs/en/agent-sdk/subagents`) — the (protected,
+  unmodified) `planning` skill's "spawn critic + advocate in parallel" text
+  doesn't specify this, and a live headless run defaulted both to
+  background, then gave up trying to wait for them (reached for an
+  inapplicable tool instead of polling correctly), producing a silent
+  no-op: zero commits, zero PR, reported `success`. The preface instructs
+  the session to pass `run_in_background: false` on every Agent tool call
+  for the WHOLE run (not just the plan panel — `/af:build`'s implementer
+  and `auto-reviewer` spawns, `/af:done`'s verifier, all of it) — verified
+  live afterward via `subagent_stats`: every spawn requested and completed
+  in the foreground (`background: 0`). This is an /af:auto-owned addition
+  layered on top of the unmodified skills (the same shape as the existing
+  auto-reviewer-substitution and git-state-poll additions), never an edit
+  to `skills/planning/SKILL.md` itself — plugin slash commands are
+  invokable headlessly through `prompt:`, verified against the action's own
+  interface this session.
 - `claude_args` carrying, verified-real flags only:
   `--max-turns 40`, `--max-budget-usd 5`, and
   `--allowedTools "Read,Write,Edit,Grep,Glob,Bash(git *),Bash(gh *),Bash(python3 *),Bash(./bin/af *)"`
