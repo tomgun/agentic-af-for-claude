@@ -221,3 +221,8 @@
   commenting on the same PR when the run exceeded its turn budget after already succeeding — proving
   the backstop finds and comments on a real open PR on a real failure. `blocked:` cleared this
   commit (F-012's `c367947`/`4dcbee6` unblock pattern).
+- 2026-08-30 [decision] F-015 `.gitignore` scaffold scoped to Python bytecode only
+  (`__pycache__/`, `*.pyc`) — the one class of untracked file observed to actually break
+  clean-tree preconditions; widening to `.DS_Store`/editor files/`node_modules/` deferred to a
+  future feedback entry. No `--upgrade` special-casing needed: `_scaffold()` already runs
+  unconditionally on every `af init` invocation, so a plain re-run reaches already-adopted repos.

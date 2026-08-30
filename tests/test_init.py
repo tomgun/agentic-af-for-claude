@@ -229,6 +229,37 @@ def test_self_verified_activation(tmp_path, capsys):
         == {"commit": head}
 
 
+def test_gitignore_scaffolded(tmp_path, capsys):
+    root, _x = brownfield(tmp_path)
+    assert init.run_init(root) == 0
+    capsys.readouterr()
+    gi = root / ".gitignore"
+    assert gi.is_file()
+    text = gi.read_text(encoding="utf-8")
+    assert "__pycache__/" in text and "*.pyc" in text
+
+    # R1 (round-1 C2): prove git ITSELF ignores the exact path class that
+    # caused the observed breakage — not just that the right bytes were
+    # written to a file
+    pyc_dir = root / "af_lib" / "__pycache__"
+    pyc_dir.mkdir(parents=True, exist_ok=True)
+    (pyc_dir / "x.pyc").write_bytes(b"\x00")
+    porcelain = out(root, "status", "--porcelain")
+    assert "__pycache__" not in porcelain and "x.pyc" not in porcelain
+    subprocess.run(["git", "check-ignore", "-q", "af_lib/__pycache__/x.pyc"],
+                   cwd=str(root), check=True)
+
+
+def test_gitignore_not_overwritten(tmp_path, capsys):
+    root, _x = brownfield(tmp_path)
+    custom = "custom-ignore-me/\n"
+    write(root, ".gitignore", custom)
+    assert init.run_init(root) == 0
+    got = capsys.readouterr().out
+    assert (root / ".gitignore").read_text(encoding="utf-8") == custom
+    assert "skip: .gitignore (exists)" in got
+
+
 def test_upgrade_to_new_files(tmp_path, capsys):
     root, _x = brownfield(tmp_path)
     assert init.run_init(root) == 0

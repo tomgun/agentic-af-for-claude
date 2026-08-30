@@ -28,6 +28,10 @@ LOG_HEADER = "# Decision log (append-only; entries committed with the work they 
 
 BACKLOG_SKEL = "# Backlog\n\n## Queue\n\n## Ideas\n"
 
+# F-015: Python-bytecode-only scope (product/decisions/LOG.md) — the ONE class
+# of untracked file observed to actually break the clean-tree preconditions
+GITIGNORE = "__pycache__/\n*.pyc\n"
+
 # exactly 5 lines, marker INLINE in line 1 (R1: at most 5; C6: append == 5);
 # mechanism-agnostic — no /af: command names before the plugin exists (A5)
 CLAUDE_BLOCK = """\
@@ -154,6 +158,7 @@ def _scaffold(root: Path) -> None:
     _write(root / "product" / "decisions" / "LOG.md", LOG_HEADER,
            "product/decisions/LOG.md")
     _write(root / "product" / "BACKLOG.md", BACKLOG_SKEL, "product/BACKLOG.md")
+    _write(root / ".gitignore", GITIGNORE, ".gitignore")
     if _feature_files(root):
         _say("skip: starter feature (feature files exist)")
     else:
