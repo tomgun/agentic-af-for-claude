@@ -125,3 +125,23 @@
   behavior went unverified until the checkpoint. A build-time correction to CI mode's own owned
   files (`.github/workflows/auto.yml` + `tests/test_auto.py` + `docs/autonomy.md`), not a scope or
   protected-finding change — no new panel round.
+- 2026-08-30 [decision] F-013 checkpoint scenario (iv), real-fire, third finding: after the
+  github_token fix (previous entry), a live CI run correctly loaded the plugin and reached
+  `/af:plan`, which spawned `critic`+`advocate` in parallel exactly as the (protected, unmodified)
+  `planning` skill's own text says to. Both subagents defaulted to BACKGROUND execution (Claude
+  Code v2.1.198+ default per `code.claude.com/docs/en/agent-sdk/subagents`: an `Agent`/`Task` call
+  runs in the background unless `run_in_background: false` is explicit). The session then reached
+  for an inapplicable wait tool ("that tool isn't applicable here, it's for `/loop` mode" — almost
+  certainly the wrong tool for polling a background subagent, `TaskOutput` being the documented
+  correct one) and gave up: `num_turns: 23`, reported `success`, zero commits, zero PR — a silent
+  no-op failure mode distinct from the two already-fixed findings. Documentation does not say this
+  is impossible in a one-shot headless invocation — only that `run_in_background: false` (or
+  correctly polling via `TaskOutput`) is required to get a subagent's result synchronously; nothing
+  read so far rules out fixing this without touching the protected `planning`/`implementing`/
+  `completing` skills. Candidate fix (not yet verified live as of this entry): preface the CI-mode
+  `prompt:` input in `.github/workflows/auto.yml` with an explicit instruction forcing foreground
+  (`run_in_background: false`) subagent execution for the whole run — an /af:auto-owned addition
+  layered on top of the unmodified skills, the same shape as the existing auto-reviewer-substitution
+  and git-state-poll additions, never an edit to `skills/planning/SKILL.md` itself. This is the
+  same "asserted, not proven" gap pattern as the prior two findings (round-1 C2/C3) — caught by the
+  checkpoint's real-fire requirement, not by any prior verification pass.
