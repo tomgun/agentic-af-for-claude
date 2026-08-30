@@ -246,6 +246,19 @@ permissions:
 Nothing else (no `issues`, no `actions`, no `packages`) — the explicit,
 least-privilege allowlist at the GitHub-token layer (R3, half of it).
 
+**Documented prerequisite, not a code fix** (LOG 2026-08-30, checkpoint
+scenario (iv) real-fire): this `permissions:` block alone is not sufficient
+for `gh pr create` to succeed. The repo's own Actions settings must ALSO
+allow it — Settings → Actions → General → Workflow permissions → "Allow
+GitHub Actions to create and approve pull requests" — a repository-level
+gate independent of (and layered on top of) the job-level token scope above.
+Without it, `gh pr create` fails with "GitHub Actions is not permitted to
+create or approve pull requests," observed live: the session correctly
+treated this as an infra/permissions problem outside its own authority,
+left the branch and commit pushed as evidence, and reported what a human
+needs to enable — no workaround attempted, none possible in-workflow.
+`docs/autonomy.md` states this as a one-time repo setup step.
+
 Steps: `actions/checkout@v4` (`fetch-depth: 0`, matching `ci.yml`) → install
 pytest (matching `ci.yml`, since the session's own `af check --all --strict`
 calls need it) → `anthropics/claude-code-action`, **pinned to an exact
@@ -266,6 +279,18 @@ with:
   `permissions:` block never grants; passing the job's own already-scoped
   token instead — verified in the action's source, `src/github/token.ts`,
   as the `OVERRIDE_GITHUB_TOKEN` short-circuit — needs no new permission)
+- `plugin_marketplaces: "./"` and `plugins: "af@agentic-af"` (build-time
+  correction, LOG 2026-08-30 — checkpoint scenario (iv) real-fire: without
+  these, `claude-code-action` never loads the plugin in headless "agent
+  mode" at all — it does NOT read the checked-out repo's own
+  `.claude/settings.json` for marketplace/plugin registration; it has its
+  own separate installation step gated by these two inputs. Confirmed live:
+  omitting them produced `num_turns: 0`/`total_cost_usd: 0` no-ops
+  masquerading as "success"; adding them made `/af:auto` a real, recognized
+  command. This repo self-hosts (the checked-out repo IS the plugin source),
+  so a bare relative path is correct here — an external adopter's own copy
+  of this workflow would instead reference wherever their own
+  `.claude/settings.json` already resolves the plugin from)
 - `prompt: "/af:auto ${{ github.event.inputs.count || '1' }}"` — plugin
   slash commands are invokable headlessly through `prompt:`, verified
   against the action's own interface this session.

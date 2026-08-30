@@ -145,3 +145,48 @@
   and git-state-poll additions, never an edit to `skills/planning/SKILL.md` itself. This is the
   same "asserted, not proven" gap pattern as the prior two findings (round-1 C2/C3) — caught by the
   checkpoint's real-fire requirement, not by any prior verification pass.
+- 2026-08-30 [decision] F-013 checkpoint scenario (iv), real-fire, full closure — four more findings,
+  the prior entry's candidate fix CONFIRMED live plus three new ones, closing (i)-(iv) all four for
+  real:
+  1. The foreground-subagent-execution prompt preface (previous entry) is CONFIRMED working:
+     `subagent_stats` on live runs shows `critic`/`advocate`/`auto-reviewer` all requested and
+     completed in the foreground (`background: 0` every time after the fix landed) — no longer a
+     candidate, a verified fix.
+  2. Separately, `claude-code-action` does NOT read a checked-out repo's `.claude/settings.json`
+     for plugin/marketplace registration in headless "agent mode" at all — confirmed via
+     `num_turns: 0`/`total_cost_usd: 0` no-op runs before this was found. It has its own,
+     independent `plugin_marketplaces`/`plugins` inputs (`claude plugin marketplace add <path>` +
+     `claude plugin install <name>`, run by the action itself before invoking Claude); without
+     them `/af:auto` is simply unrecognized. `.github/workflows/auto.yml` needs
+     `plugin_marketplaces: "./"` + `plugins: "af@agentic-af"` — this repo self-hosts, so the
+     checked-out repo IS the plugin source, no external marketplace URL needed for this repo's own
+     CI use (an external adopter's own copy would instead reference wherever their own
+     `.claude/settings.json` already resolves the plugin from).
+  3. A genuine plan-sequencing pitfall, discovered against a checkpoint TEST FIXTURE (not F-013's
+     own scope, but worth recording as reusable knowledge): `af check --all --strict` runs EVERY
+     non-manual requirement's test the moment a feature's status leaves `backlog`, regardless of
+     which work-unit commit is "current." A multi-commit plan that flips status at an early commit,
+     before every requirement's test file/node exists, hits a missing-test-node red — correctly
+     classified by the build router as a plan-sequencing bug (stop-and-replan), never the fix loop.
+     This is a "dead-glob rule" analog for requirement TESTS, not just `owns` globs: the status flip
+     must ride the LAST commit that makes every non-manual requirement's test already exist as a
+     real, collectible node (not necessarily passing yet). Every real multi-commit feature shipped
+     in this repo so far has avoided this by accident (tests land with or before their own
+     commit's code, not split across separate commits per-requirement) — no existing shipped
+     feature violates it, so no retroactive fix needed, but worth naming for whoever plans the next
+     multi-commit split of isolated per-requirement tests.
+  4. A real, non-code prerequisite for CI mode to function AT ALL: `gh pr create` fails with
+     "GitHub Actions is not permitted to create or approve pull requests" unless the repo's own
+     Actions settings explicitly allow it (Settings → Actions → General → Workflow permissions →
+     "Allow GitHub Actions to create and approve pull requests") — a repository-level gate
+     independent of the workflow's own job `permissions:` block (which already correctly has
+     `pull-requests: write`). The session handled this exactly right when it fired live: recognized
+     it as an infra/permissions issue outside its own authority, refused to route around it,
+     left the branch+commit pushed as evidence, and reported clearly what a human needs to enable —
+     no code fix possible or attempted; this is a documented prerequisite, not a bug.
+  Also observed, not a bug: a run that self-reports full success (`/af:done` shipped, PR undrafted)
+  but exceeds the configured `--max-turns` before the wrapping action notices still gets classified
+  as a failed step, so the `if: failure()` backstop fires and posts its generic comment ALONGSIDE
+  the already-posted genuine "shipped" comment on the same PR — a benign double-signal, not
+  incorrect (the backstop's job — comment on an open PR when the job fails — is satisfied either
+  way), named here so it isn't mistaken for a new defect if seen again.
