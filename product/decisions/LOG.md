@@ -85,3 +85,8 @@
   docs/plugin.md reworded. The fail-loudly-if-moved property is lost as a platform constraint,
   not a design regression on our part — full suite + `af check --all --strict` verified green
   after the change.
+- 2026-08-30 [decision] F-015 `.gitignore` scaffold scoped to Python bytecode only
+  (`__pycache__/`, `*.pyc`) — the one class of untracked file observed to actually break
+  clean-tree preconditions; widening to `.DS_Store`/editor files/`node_modules/` deferred to a
+  future feedback entry. No `--upgrade` special-casing needed: `_scaffold()` already runs
+  unconditionally on every `af init` invocation, so a plain re-run reaches already-adopted repos.
