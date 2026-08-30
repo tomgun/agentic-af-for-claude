@@ -137,6 +137,26 @@ minted once, outside this repo, by running `claude setup-token` (the
 subscription) and storing the result as the `CLAUDE_CODE_OAUTH_TOKEN` repo
 secret.
 
+**One-time repo setup, also required**: `plugin_marketplaces: "./"` and
+`plugins: "af@agentic-af"` tell `claude-code-action` to install this repo's
+own plugin before invoking Claude — `claude-code-action` does not read a
+checked-out repo's `.claude/settings.json` for marketplace/plugin
+registration in headless "agent mode" at all; without these two inputs,
+`/af:auto` is simply an unrecognized command (observed live as a false
+"success": `num_turns: 0`, `total_cost_usd: 0`). This repo self-hosts (the
+checkout IS the plugin source), so the bare relative path is correct here;
+an external adopter's own copy of this workflow would instead reference
+wherever their own `.claude/settings.json` already resolves the plugin
+from. Separately, `gh pr create` fails with "GitHub Actions is not
+permitted to create or approve pull requests" unless the repo's own Actions
+settings explicitly allow it — **Settings → Actions → General → Workflow
+permissions → "Allow GitHub Actions to create and approve pull
+requests"** — a repository-level gate independent of (and layered on top
+of) the job's own `permissions:` block below (which already correctly
+grants `pull-requests: write`). Both of these are one-time setup steps a
+repo adopting CI mode needs before its first real run, alongside minting
+the `CLAUDE_CODE_OAUTH_TOKEN` secret above.
+
 The `claude-code-action` step also passes `github_token: ${{
 secrets.GITHUB_TOKEN }}` explicitly — the same token the failure-backstop
 step below already uses. Without it, the action's own `setupGitHubToken()`
@@ -158,11 +178,24 @@ else (no `issues`, no `actions`, no `packages`, never `write-all`). The
 unscoped bare `Bash`. `claude-code-action` itself is pinned to an exact
 commit SHA behind a release tag, never a floating ref like `@main`.
 
-Three real budgets bound the run: `--max-turns 40`, `--max-budget-usd 5` (a
+Three real budgets bound the run: `--max-turns 80`, `--max-budget-usd 5` (a
 real USD-cost cap), and the job's own `timeout-minutes: 30` wall-clock cap.
 These are the three real, verified knobs the `claude` CLI actually exposes —
 no separate token-count flag exists, and this workflow doesn't pretend one
 does.
+
+**Honest limit, stated plainly**: 80 is a starting point, not a calibrated
+number — there is no universally-correct `--max-turns` for an arbitrary real
+project (feature complexity varies too much to guess precisely; ANTIPATTERNS
+#14). It's roughly double the one real multi-commit data point observed so
+far: the checkpoint's own small, 2-work-unit fixture needed 71 turns for a
+full `/af:plan` → `/af:build` → `/af:done` cycle, meaning the previously
+shipped default of 40 would have misclassified that genuinely successful run
+as failed — a run that reports success after N turns, exceeding the
+configured maximum, before the wrapping action notices, still gets
+classified as a failed step. Adopters should watch their own CI run
+turn-counts and raise this further if genuinely successful runs keep
+getting misclassified as failed.
 
 **Failure backstop**: CI mode runs the identical `/af:auto` prose as local
 mode, so in-flow failures (a blocked entry, a spec-check miss, a plan/build/
@@ -185,7 +218,10 @@ contents, the presence of `claude_code_oauth_token` and the absence of
 `anthropic_api_key` (locking in the subscription-auth choice above as a
 tripwire), the presence of `github_token` and the absence of `id-token:
 write` anywhere in the file (locking in the OIDC-avoidance fix above as a
-tripwire), the `--allowedTools` string, the absence of
+tripwire), the presence of `plugin_marketplaces` and `plugins:` (locking in
+the plugin-loading fix above as a tripwire — without these two
+`claude-code-action` inputs, `/af:auto` is simply unrecognized in headless
+mode), the `--allowedTools` string, the absence of
 `--dangerously-skip-permissions`, the `claude-code-action` pin's SHAPE (a
 40-hex commit SHA or a semver-shaped tag — an equally-floating `@v1` or
 `@stable` still fails this), `--max-turns`/`--max-budget-usd`/

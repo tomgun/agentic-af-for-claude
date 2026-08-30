@@ -149,6 +149,15 @@ def test_ci_permission_allowlist():
     assert "github_token" in y
     assert "id-token: write" not in y
 
+    # build-time correction (LOG 2026-08-30, checkpoint scenario (iv)
+    # real-fire, full closure): claude-code-action does NOT read this
+    # checked-out repo's .claude/settings.json for plugin/marketplace
+    # registration in headless "agent mode" — without these two
+    # claude-code-action inputs (not the workflow's own `permissions:`
+    # block), /af:auto is simply an unrecognized command.
+    assert "plugin_marketplaces" in y
+    assert "plugins:" in y
+
     # claude_args carries the explicit tool allowlist; never a blanket skip
     assert "--dangerously-skip-permissions" not in y
     wy = ws(y)

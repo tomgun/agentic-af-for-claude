@@ -30,9 +30,20 @@ jobs:
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           github_token: ${{ secrets.GITHUB_TOKEN }}
+          # build-time correction (LOG 2026-08-30, checkpoint scenario (iv)
+          # real-fire): claude-code-action does NOT read this checked-out
+          # repo's .claude/settings.json for plugin/marketplace registration
+          # in headless "agent mode" — without these two inputs, /af:auto is
+          # simply an unrecognized command (confirmed live: num_turns: 0,
+          # total_cost_usd: 0, reported as a false "success"). This repo
+          # self-hosts (the checked-out repo IS the plugin source via its own
+          # .claude-plugin/marketplace.json), so a bare relative path is
+          # correct here.
+          plugin_marketplaces: "./"
+          plugins: "af@agentic-af"
           prompt: "/af:auto ${{ github.event.inputs.count || '1' }}"
           claude_args: >-
-            --max-turns 40 --max-budget-usd 5
+            --max-turns 80 --max-budget-usd 5
             --allowedTools "Read,Write,Edit,Grep,Glob,Bash(git *),Bash(gh *),Bash(python3 *),Bash(./bin/af *)"
       # R4 failure backstop: CI mode runs the IDENTICAL /af:auto prose as
       # local mode, so in-flow failures (blocked-skip, spec-check, /af:plan,
