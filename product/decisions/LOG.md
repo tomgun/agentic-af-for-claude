@@ -190,3 +190,18 @@
   the already-posted genuine "shipped" comment on the same PR — a benign double-signal, not
   incorrect (the backstop's job — comment on an open PR when the job fails — is satisfied either
   way), named here so it isn't mistaken for a new defect if seen again.
+- 2026-08-30 [decision] F-013 `--max-turns` default raised 40 -> 80 (maintainer: no confident way
+  to know the "correct" number for an arbitrary real production project using this plugin — feature
+  complexity varies too much to guess precisely). Empirical data point: the checkpoint's own F-003
+  fixture (a deliberately tiny 2-work-unit feature, about as simple as a real feature gets) needed
+  71 turns for the full `/af:plan` -> `/af:build` (both units) -> `/af:done` cycle — already over
+  the shipped default of 40, meaning a genuinely successful real run of comparable or greater
+  complexity would be misclassified as failed (the "reported success after N turns, exceeding the
+  configured maximum" case, previous entry) more often than not. Corrected to 80 — roughly double
+  the one real multi-commit data point observed, not a precisely-tuned number (none exists in
+  general; ANTIPATTERNS #14 — don't fabricate false precision). `docs/autonomy.md` states this
+  honestly as a starting point calibrated against a small checkpoint fixture, not a real project's
+  typical feature complexity, and tells adopters to watch their own CI run turn-counts and raise it
+  further if genuinely successful runs keep getting misclassified as failed. `--max-budget-usd 5`
+  left unchanged — observed real cost for the same fixture's full cycle was under $2, comfortably
+  under the $5 cap, no evidence it needs raising.
