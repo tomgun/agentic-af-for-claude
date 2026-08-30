@@ -43,7 +43,7 @@ range it excuses (see [gates](gates.md)).
 
 | # | Step | Writes | Idempotence / skip rule |
 |---|---|---|---|
-| 1 | scaffold | `product/{features,plans}/`, `product/decisions/LOG.md`, `product/BACKLOG.md`, starter feature `product/features/F-001-adopt-af.md` | each artifact skip-on-exists; the starter is created only when **no** feature files exist |
+| 1 | scaffold | `product/{features,plans}/`, `product/decisions/LOG.md`, `product/BACKLOG.md`, `.gitignore` (`__pycache__/`, `*.pyc`), starter feature `product/features/F-001-adopt-af.md` | each artifact skip-on-exists; the starter is created only when **no** feature files exist |
 | 2 | git hooks | `.githooks/pre-commit`, `.githooks/pre-push` (+x), then exactly `git config core.hooksPath .githooks` | files skip-on-exists (exec bit re-ensured); config skipped when already `.githooks` |
 | 3 | CI | `.github/workflows/ci.yml` (adopter template) | skip-on-exists — never overwritten; `--upgrade` stages `.new` |
 | 4 | CLAUDE.md | appends exactly 5 lines, the `<!-- af -->` marker inline in appended line 1; absent file → created with the 5 lines | marker anywhere in the file → skip |
@@ -53,6 +53,13 @@ range it excuses (see [gates](gates.md)).
 | 8 | vendoring | `bin/af` (+x) + `af_lib/*.py`, byte-copied from the running checker's own source | target == source (self-hosting) → skip; existing identical → skip; existing **differing** → skip with an `--upgrade` hint |
 | 9 | `--upgrade` only | `<path>.new` for each differing managed file + one `diff <path> <path>.new` line each | identical/absent targets skipped; originals never touched; a later `--upgrade` may overwrite a stale `.new` |
 | 10 | self-verify | nothing — probes (incl. the specific `enabledPlugins["af@agentic-af"]` entry — mere key presence would pass a silent non-install), then **executes** the pre-commit hook | always runs; the exit code |
+
+An already-adopted repo that predates the `.gitignore` step picks it up on its
+next plain `af init` (or `--upgrade`) re-run — no flag needed, since `_scaffold()`
+runs unconditionally on every invocation. This only stops NEW bytecode from being
+tracked going forward; a repo whose tree keeps re-dirtying from ALREADY-TRACKED
+`__pycache__`/`*.pyc` needs a one-time, human-run `git rm --cached -r <path>` for
+those specific files — this feature doesn't retroactively untrack git history.
 
 ## Adopter mode
 

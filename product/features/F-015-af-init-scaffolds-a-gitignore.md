@@ -1,7 +1,7 @@
 ---
 id: "F-015"
 title: "af init scaffolds a .gitignore"
-status: "backlog"
+status: "in-progress"
 parent: null
 blocked: null
 personas: ["adopter", "maintainer"]
