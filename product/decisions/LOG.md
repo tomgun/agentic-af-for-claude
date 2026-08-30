@@ -226,3 +226,27 @@
   clean-tree preconditions; widening to `.DS_Store`/editor files/`node_modules/` deferred to a
   future feedback entry. No `--upgrade` special-casing needed: `_scaffold()` already runs
   unconditionally on every `af init` invocation, so a plain re-run reaches already-adopted repos.
+- 2026-08-30 [decision] F-014 introduces a new commit-trailer convention, `Rule-Skipped:
+  <rule-name>: <reason>` (grammar: `af_lib/retro.py`'s `SKIP_RE`), for a session to record the
+  moment it consciously did not follow a documented behavioral rule (anything in
+  `docs/ANTIPATTERNS.md` or CLAUDE.md's Hard rules) — the same moment a session already writes
+  an "Honest label: ..." sentence into a commit message, plan file, or this very log. Unlike
+  `Sync-Waived:`, which `af_lib/gate.py` validates and CONSUMES (it excuses a co-change finding),
+  `Rule-Skipped:` has no gate-side consumer at all — it is purely self-reported and informational,
+  read only by `/af:retro`'s `count_skips`. A malformed trailer is silently not counted (same
+  silent-skip-of-unparseable-input class as `af backlog`'s "malformed" bucket), never a new
+  blocking finding. Deliberately no enforcement: promoting a skipped rule to a structural check is
+  itself product work with its own spec/plan/build/done cycle, decided by a human reading
+  `/af:retro`'s report — never something a new gate infers automatically from trailer counts
+  alone.
+- 2026-08-30 [decision] F-014 build-time correction: `deletion_candidates`'s "unreferenced
+  elsewhere" check (a `git grep --fixed-strings` on a candidate file's basename/`/af:<name>` form)
+  is self-defeating as the plan literally specified it — every shipped feature's own
+  `owns.code`/`tests`/`docs` frontmatter line names its owned files by that same basename, so the
+  grep always finds a hit inside the OWNING FEATURE FILE ITSELF, and `deletion_candidates` would
+  return empty for every repo, permanently (verified empirically against a toy repo before fixing).
+  Corrected: `_unreferenced_elsewhere` excludes hits under `product/features/` from the reference
+  check, alongside the candidate's own path — a feature's `owns.*` bookkeeping line is the
+  enumeration mechanism part (a) of the check already consumes, never evidence of actual use. A
+  build-time factual correction (F-007/F-013 plan-correction precedent), not a design tradeoff —
+  R5's own honest-limit framing (a heuristic proxy for "unused," never a proof) is unaffected.
