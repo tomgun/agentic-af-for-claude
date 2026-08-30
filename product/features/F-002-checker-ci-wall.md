@@ -20,7 +20,7 @@ requirements:
     must: "A duplicate feature ID anywhere under product/features/ is a blocking failure, and any internal exception in af check exits nonzero (fail-closed, never fail-open)"
     test: "python3 -m pytest tests/test_checks.py::test_duplicate_id_and_fail_closed -q"
   - id: R4
-    must: "Budget checks block when CLAUDE.md exceeds 60 lines or 6KB, when custom LOC counted by af's built-in counter over bin/ af_lib/ .githooks/ (tests excluded; non-blank non-comment lines) exceeds 3000, or when counts exceed hooks 2, skills 8, commands 12, features 20"
+    must: "Budget checks block when CLAUDE.md exceeds 60 lines or 6KB, when custom LOC counted by af's built-in counter over bin/ af_lib/ .githooks/ hooks/ (tests excluded; non-blank non-comment lines) exceeds 3000, or when counts exceed hooks 2, skills 8, commands 12, features 20"
     test: "python3 -m pytest tests/test_checks.py::test_budget_checks -q"
   - id: R5
     must: "af check supports --fast, --changed, and --all modes, and .github/workflows/ci.yml runs af check --all --strict with fetch-depth: 0 as the required status check"
@@ -49,6 +49,7 @@ Phase 1's proof is that CI goes red when F-001's own spec lies.
   repo is private (Tomas). R6 amended accordingly — wall-on-every-PR/push + activation
   evidence is the requirement; merge-blocking protection has a named re-entry path
   (repo public or plan upgrade). Status flipped to shipped; humans accept by merging.
+- 2026-08-30 [Discovered] /af:retro's first real run (2026-08-30) found R4's must: text listed only bin/ af_lib/ .githooks/ for the LOC-counted dirs, but F-006 added hooks/ to LOC_DIRS (af_lib/checks.py) and docs/checks.md already documented it — the must: text was never updated to match. Corrected here; code/tests/docs were already right.
 
 ## Acceptance review
 
