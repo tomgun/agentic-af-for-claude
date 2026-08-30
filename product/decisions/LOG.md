@@ -85,6 +85,142 @@
   docs/plugin.md reworded. The fail-loudly-if-moved property is lost as a platform constraint,
   not a design regression on our part — full suite + `af check --all --strict` verified green
   after the change.
+- 2026-08-29 [decision] F-013 plan correction: Commits step 2 ("flips `status: backlog →
+  in-progress` riding this commit") conflicts with `check_refs`, which requires every
+  `owns.code`/`owns.tests`/`owns.docs` glob to match an existing file the instant a feature
+  leaves `backlog` — `.github/workflows/auto.yml` (commit 3) and `docs/autonomy.md` (commit 4)
+  don't exist yet at commit 2, so the flip goes red on landing (self-caught mid-`/af:build`:
+  reverting only the status write restored `af check --all --strict` to green). Corrected: the
+  status flip moves to commit 4, the last commit that creates every remaining owns file, so the
+  flip and the dead-glob rule land true together (same pattern as the 2026-08-24 F-007 plan
+  correction — a build-time factual correction, not a design tradeoff, so no new panel round).
+- 2026-08-29 [decision] F-013 CI-mode auth: the plan's Design section pinned
+  `anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}` — a raw, separately-billed API key. The
+  maintainer wants CI mode running off the existing Claude subscription instead, no separate API
+  billing. Verified real, not fabricated: `claude-code-action`'s `action.yml` documents
+  `claude_code_oauth_token` as "Claude Code OAuth token (alternative to anthropic_api_key)"; the
+  `claude` CLI ships `claude setup-token` — "Set up a long-lived authentication token (requires
+  Claude subscription)" — as the way to mint one. Corrected: `.github/workflows/auto.yml` uses
+  `claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}`; `docs/autonomy.md` documents
+  the mechanism and the one-time `claude setup-token` setup step; the checkpoint's scenario
+  (iii)/(iv) prerequisite becomes the `CLAUDE_CODE_OAUTH_TOKEN` secret, not `ANTHROPIC_API_KEY`.
+  Swaps one verified-real auth input for another within CI mode's existing design — touches no
+  protected finding (A1-A11/C1-C7 all still hold: permissions allowlist, tool allowlist,
+  turn/cost/wall-clock budgets, never-merges, sequential-only, CI-in-scope-now are all unchanged),
+  so no new panel round.
+- 2026-08-30 [decision] F-013 checkpoint scenario (iii), real-fire: `claude-code-action` failed
+  ("Could not fetch an OIDC token... add id-token: write to your workflow permissions") because
+  with no `github_token` input supplied, `setupGitHubToken()` (verified in the action's own
+  source, `src/github/token.ts`) falls back to exchanging a GitHub OIDC token for a scoped
+  GitHub-App token via Anthropic's backend — a path this workflow's `permissions:` block (deliberately
+  least-privilege: `contents: write` + `pull-requests: write` only) never granted. The same source
+  shows an earlier, cheaper branch: `setupGitHubToken()` uses `OVERRIDE_GITHUB_TOKEN` (mapped 1:1
+  from the action's own `github_token` input) directly, with NO OIDC exchange at all, when that
+  input is supplied. Corrected: `.github/workflows/auto.yml`'s claude-code-action step gains
+  `github_token: ${{ secrets.GITHUB_TOKEN }}` (same token already used by this file's own failure-
+  backstop step) — the job's default, already-scoped-by-`permissions:` token, reused rather than a
+  new broader `id-token: write` grant. This is exactly the "asserted, not proven" gap scenario
+  (iii) exists to catch (round-1 C2/C3): the plan's own verification session confirmed
+  `claude_args`'/`prompt:`'s interface but never fired the action for real, so this token-exchange
+  behavior went unverified until the checkpoint. A build-time correction to CI mode's own owned
+  files (`.github/workflows/auto.yml` + `tests/test_auto.py` + `docs/autonomy.md`), not a scope or
+  protected-finding change — no new panel round.
+- 2026-08-30 [decision] F-013 checkpoint scenario (iv), real-fire, third finding: after the
+  github_token fix (previous entry), a live CI run correctly loaded the plugin and reached
+  `/af:plan`, which spawned `critic`+`advocate` in parallel exactly as the (protected, unmodified)
+  `planning` skill's own text says to. Both subagents defaulted to BACKGROUND execution (Claude
+  Code v2.1.198+ default per `code.claude.com/docs/en/agent-sdk/subagents`: an `Agent`/`Task` call
+  runs in the background unless `run_in_background: false` is explicit). The session then reached
+  for an inapplicable wait tool ("that tool isn't applicable here, it's for `/loop` mode" — almost
+  certainly the wrong tool for polling a background subagent, `TaskOutput` being the documented
+  correct one) and gave up: `num_turns: 23`, reported `success`, zero commits, zero PR — a silent
+  no-op failure mode distinct from the two already-fixed findings. Documentation does not say this
+  is impossible in a one-shot headless invocation — only that `run_in_background: false` (or
+  correctly polling via `TaskOutput`) is required to get a subagent's result synchronously; nothing
+  read so far rules out fixing this without touching the protected `planning`/`implementing`/
+  `completing` skills. Candidate fix (not yet verified live as of this entry): preface the CI-mode
+  `prompt:` input in `.github/workflows/auto.yml` with an explicit instruction forcing foreground
+  (`run_in_background: false`) subagent execution for the whole run — an /af:auto-owned addition
+  layered on top of the unmodified skills, the same shape as the existing auto-reviewer-substitution
+  and git-state-poll additions, never an edit to `skills/planning/SKILL.md` itself. This is the
+  same "asserted, not proven" gap pattern as the prior two findings (round-1 C2/C3) — caught by the
+  checkpoint's real-fire requirement, not by any prior verification pass.
+- 2026-08-30 [decision] F-013 checkpoint scenario (iv), real-fire, full closure — four more findings,
+  the prior entry's candidate fix CONFIRMED live plus three new ones, closing (i)-(iv) all four for
+  real:
+  1. The foreground-subagent-execution prompt preface (previous entry) is CONFIRMED working:
+     `subagent_stats` on live runs shows `critic`/`advocate`/`auto-reviewer` all requested and
+     completed in the foreground (`background: 0` every time after the fix landed) — no longer a
+     candidate, a verified fix.
+  2. Separately, `claude-code-action` does NOT read a checked-out repo's `.claude/settings.json`
+     for plugin/marketplace registration in headless "agent mode" at all — confirmed via
+     `num_turns: 0`/`total_cost_usd: 0` no-op runs before this was found. It has its own,
+     independent `plugin_marketplaces`/`plugins` inputs (`claude plugin marketplace add <path>` +
+     `claude plugin install <name>`, run by the action itself before invoking Claude); without
+     them `/af:auto` is simply unrecognized. `.github/workflows/auto.yml` needs
+     `plugin_marketplaces: "./"` + `plugins: "af@agentic-af"` — this repo self-hosts, so the
+     checked-out repo IS the plugin source, no external marketplace URL needed for this repo's own
+     CI use (an external adopter's own copy would instead reference wherever their own
+     `.claude/settings.json` already resolves the plugin from).
+  3. A genuine plan-sequencing pitfall, discovered against a checkpoint TEST FIXTURE (not F-013's
+     own scope, but worth recording as reusable knowledge): `af check --all --strict` runs EVERY
+     non-manual requirement's test the moment a feature's status leaves `backlog`, regardless of
+     which work-unit commit is "current." A multi-commit plan that flips status at an early commit,
+     before every requirement's test file/node exists, hits a missing-test-node red — correctly
+     classified by the build router as a plan-sequencing bug (stop-and-replan), never the fix loop.
+     This is a "dead-glob rule" analog for requirement TESTS, not just `owns` globs: the status flip
+     must ride the LAST commit that makes every non-manual requirement's test already exist as a
+     real, collectible node (not necessarily passing yet). Every real multi-commit feature shipped
+     in this repo so far has avoided this by accident (tests land with or before their own
+     commit's code, not split across separate commits per-requirement) — no existing shipped
+     feature violates it, so no retroactive fix needed, but worth naming for whoever plans the next
+     multi-commit split of isolated per-requirement tests.
+  4. A real, non-code prerequisite for CI mode to function AT ALL: `gh pr create` fails with
+     "GitHub Actions is not permitted to create or approve pull requests" unless the repo's own
+     Actions settings explicitly allow it (Settings → Actions → General → Workflow permissions →
+     "Allow GitHub Actions to create and approve pull requests") — a repository-level gate
+     independent of the workflow's own job `permissions:` block (which already correctly has
+     `pull-requests: write`). The session handled this exactly right when it fired live: recognized
+     it as an infra/permissions issue outside its own authority, refused to route around it,
+     left the branch+commit pushed as evidence, and reported clearly what a human needs to enable —
+     no code fix possible or attempted; this is a documented prerequisite, not a bug.
+  Also observed, not a bug: a run that self-reports full success (`/af:done` shipped, PR undrafted)
+  but exceeds the configured `--max-turns` before the wrapping action notices still gets classified
+  as a failed step, so the `if: failure()` backstop fires and posts its generic comment ALONGSIDE
+  the already-posted genuine "shipped" comment on the same PR — a benign double-signal, not
+  incorrect (the backstop's job — comment on an open PR when the job fails — is satisfied either
+  way), named here so it isn't mistaken for a new defect if seen again.
+- 2026-08-30 [decision] F-013 `--max-turns` default raised 40 -> 80 (maintainer: no confident way
+  to know the "correct" number for an arbitrary real production project using this plugin — feature
+  complexity varies too much to guess precisely). Empirical data point: the checkpoint's own F-003
+  fixture (a deliberately tiny 2-work-unit feature, about as simple as a real feature gets) needed
+  71 turns for the full `/af:plan` -> `/af:build` (both units) -> `/af:done` cycle — already over
+  the shipped default of 40, meaning a genuinely successful real run of comparable or greater
+  complexity would be misclassified as failed (the "reported success after N turns, exceeding the
+  configured maximum" case, previous entry) more often than not. Corrected to 80 — roughly double
+  the one real multi-commit data point observed, not a precisely-tuned number (none exists in
+  general; ANTIPATTERNS #14 — don't fabricate false precision). `docs/autonomy.md` states this
+  honestly as a starting point calibrated against a small checkpoint fixture, not a real project's
+  typical feature complexity, and tells adopters to watch their own CI run turn-counts and raise it
+  further if genuinely successful runs keep getting misclassified as failed. `--max-budget-usd 5`
+  left unchanged — observed real cost for the same fixture's full cycle was under $2, comfortably
+  under the $5 cap, no evidence it needs raising.
+- 2026-08-30 [decision] F-013 activation checkpoint PASSED — all four mandatory scratch scenarios
+  fired for real against a disposable GitHub repo (`tomgun/af-checkpoint-i-scratch`), with every
+  fix confirmed live and ported into this repo's own `.github/workflows/auto.yml` (never left as a
+  disposable-repo-only patch): (ii) blocked-skip — a scratch feature with `blocked:` set, zero
+  commits/gh calls, STOP THE RUN, verified in a fresh local session. (i) real disposable-repo happy
+  path — a genuine `/af:plan` → `/af:build` (auto-reviewer-approved) → `/af:done` cycle, ending
+  with an open, ready-for-review, unmerged PR (F-002). (iii) CI smoke test — a genuine empty-queue
+  `workflow_dispatch` run against the fully-fixed workflow: plugin loads for real (`Successfully
+  installed plugin: af@agentic-af`), 7 turns, $0.10, clean `success` exit — the ORIGINAL "pass"
+  reported earlier in this build was a false positive (`num_turns: 0`, before the plugin-loading
+  fix existed) and is superseded by this one. (iv) CI failure-backstop — a genuine `/af:build`
+  (both work units, deferred status flip per the dead-test-node-analog fix) → `/af:done` shipped
+  cycle (F-003, PR #2, open/undrafted/unmerged), with the `if: failure()` backstop also firing and
+  commenting on the same PR when the run exceeded its turn budget after already succeeding — proving
+  the backstop finds and comments on a real open PR on a real failure. `blocked:` cleared this
+  commit (F-012's `c367947`/`4dcbee6` unblock pattern).
 - 2026-08-30 [decision] F-015 `.gitignore` scaffold scoped to Python bytecode only
   (`__pycache__/`, `*.pyc`) — the one class of untracked file observed to actually break
   clean-tree preconditions; widening to `.DS_Store`/editor files/`node_modules/` deferred to a

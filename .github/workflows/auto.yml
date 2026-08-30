@@ -1,0 +1,82 @@
+name: auto
+on:
+  workflow_dispatch:
+    inputs:
+      count:
+        description: "Number of sequential /af:auto attempts this run makes"
+        required: false
+        default: "1"
+  schedule:
+    - cron: "0 6 * * *"
+permissions:
+  contents: write
+  pull-requests: write
+jobs:
+  auto:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: python3 -m pip install pytest
+      # R3: claude-code-action pinned to the exact commit SHA behind release
+      # tag v1.0.210 — resolved for real via
+      # `gh api repos/anthropics/claude-code-action/tags` at build time,
+      # never guessed, never a floating ref like `@main`/`@v1`/`@stable`.
+      - name: /af:auto
+        id: auto
+        uses: anthropics/claude-code-action@a874e9ecd7bb36efdad65429c6b35815f5a08f10 # v1.0.210
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          # build-time correction (LOG 2026-08-30, checkpoint scenario (iv)
+          # real-fire): claude-code-action does NOT read this checked-out
+          # repo's .claude/settings.json for plugin/marketplace registration
+          # in headless "agent mode" — without these two inputs, /af:auto is
+          # simply an unrecognized command (confirmed live: num_turns: 0,
+          # total_cost_usd: 0, reported as a false "success"). This repo
+          # self-hosts (the checked-out repo IS the plugin source via its own
+          # .claude-plugin/marketplace.json), so a bare relative path is
+          # correct here.
+          plugin_marketplaces: "./"
+          plugins: "af@agentic-af"
+          # build-time correction (LOG 2026-08-30, checkpoint scenario (iv)
+          # real-fire): Claude Code v2.1.198+ defaults Agent/Task subagent
+          # spawns to background execution unless run_in_background: false
+          # is explicit. The (protected, unmodified) planning skill's "spawn
+          # critic + advocate in parallel" text doesn't specify this, and a
+          # live headless run defaulted both to background, then gave up
+          # trying to wait for them — a silent no-op (0 commits, 0 PR,
+          # reported "success"). This preface is /af:auto's own addition,
+          # layered on top of every unmodified skill it invokes, never an
+          # edit to skills/planning/SKILL.md itself — confirmed live
+          # afterward via subagent_stats showing background: 0 for every
+          # spawn in the run.
+          prompt: |
+            This is a headless, one-shot CI run with no ability to receive an asynchronous notification after this turn ends. Whenever you spawn ANY subagent via the Agent tool during this run (including inside /af:plan, /af:build, /af:done) — even when their own instructions say "in parallel" or "one message, both calls" — pass run_in_background: false on every Agent tool call so its result returns synchronously. Never assume a background task's completion will be delivered to you later; there is no later turn in this environment unless you are the one still running.
+
+            /af:auto ${{ github.event.inputs.count || '1' }}
+          claude_args: >-
+            --max-turns 80 --max-budget-usd 5
+            --allowedTools "Read,Write,Edit,Grep,Glob,Bash(git *),Bash(gh *),Bash(python3 *),Bash(./bin/af *)"
+      # R4 failure backstop: CI mode runs the IDENTICAL /af:auto prose as
+      # local mode, so in-flow failures (blocked-skip, spec-check, /af:plan,
+      # /af:build, /af:done) already `gh pr comment` themselves — this step
+      # is purely a backstop for an ABNORMAL failure the session couldn't
+      # self-report (crash, or the turn/budget/time cap hit before it
+      # reached a comment call).
+      #
+      # Honest limit, stated plainly: a failure before any branch/PR exists
+      # (empty queue, blocked top-of-queue, spec-check fail) has nothing to attach a comment to
+      # — that shows as a red Actions run, not a PR comment, and this
+      # workflow does not build a tracking-issue fallback for it.
+      - name: failure backstop — comment on the PR if one exists
+        if: failure()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          PR="$(gh pr list --head "$(git branch --show-current)" --json number --jq '.[0].number')"
+          if [ -n "$PR" ]; then
+            gh pr comment "$PR" --body "/af:auto's CI run failed abnormally (crash, or the turn/budget/time cap hit before it could self-report) — see this Actions run's log for detail."
+          fi

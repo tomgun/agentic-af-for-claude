@@ -246,6 +246,19 @@ permissions:
 Nothing else (no `issues`, no `actions`, no `packages`) — the explicit,
 least-privilege allowlist at the GitHub-token layer (R3, half of it).
 
+**Documented prerequisite, not a code fix** (LOG 2026-08-30, checkpoint
+scenario (iv) real-fire): this `permissions:` block alone is not sufficient
+for `gh pr create` to succeed. The repo's own Actions settings must ALSO
+allow it — Settings → Actions → General → Workflow permissions → "Allow
+GitHub Actions to create and approve pull requests" — a repository-level
+gate independent of (and layered on top of) the job-level token scope above.
+Without it, `gh pr create` fails with "GitHub Actions is not permitted to
+create or approve pull requests," observed live: the session correctly
+treated this as an infra/permissions problem outside its own authority,
+left the branch and commit pushed as evidence, and reported what a human
+needs to enable — no workaround attempted, none possible in-workflow.
+`docs/autonomy.md` states this as a one-time repo setup step.
+
 Steps: `actions/checkout@v4` (`fetch-depth: 0`, matching `ci.yml`) → install
 pytest (matching `ci.yml`, since the session's own `af check --all --strict`
 calls need it) → `anthropics/claude-code-action`, **pinned to an exact
@@ -254,10 +267,51 @@ like a bare `@main` is a supply-chain risk for a workflow holding
 `contents: write` + `pull-requests: write` + a repo secret; the exact
 version is chosen when `auto.yml` is actually written, not guessed here),
 with:
-- `anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}`
-- `prompt: "/af:auto ${{ github.event.inputs.count || '1' }}"` — plugin
-  slash commands are invokable headlessly through `prompt:`, verified
-  against the action's own interface this session.
+- `claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}` (build-time
+  correction, LOG 2026-08-29: a Claude-subscription OAuth token — minted once via
+  `claude setup-token` — rather than a separately-billed `anthropic_api_key`;
+  `claude-code-action`'s own `action.yml` documents this input as "alternative to
+  anthropic_api_key", verified against the action's real interface, not guessed)
+- `github_token: ${{ secrets.GITHUB_TOKEN }}` (build-time correction, LOG
+  2026-08-30 — checkpoint scenario (iii) real-fire: without this, the action's
+  own `setupGitHubToken()` falls back to an OIDC-based GitHub-App token
+  exchange requiring `id-token: write`, which this job's least-privilege
+  `permissions:` block never grants; passing the job's own already-scoped
+  token instead — verified in the action's source, `src/github/token.ts`,
+  as the `OVERRIDE_GITHUB_TOKEN` short-circuit — needs no new permission)
+- `plugin_marketplaces: "./"` and `plugins: "af@agentic-af"` (build-time
+  correction, LOG 2026-08-30 — checkpoint scenario (iv) real-fire: without
+  these, `claude-code-action` never loads the plugin in headless "agent
+  mode" at all — it does NOT read the checked-out repo's own
+  `.claude/settings.json` for marketplace/plugin registration; it has its
+  own separate installation step gated by these two inputs. Confirmed live:
+  omitting them produced `num_turns: 0`/`total_cost_usd: 0` no-ops
+  masquerading as "success"; adding them made `/af:auto` a real, recognized
+  command. This repo self-hosts (the checked-out repo IS the plugin source),
+  so a bare relative path is correct here — an external adopter's own copy
+  of this workflow would instead reference wherever their own
+  `.claude/settings.json` already resolves the plugin from)
+- `prompt:` carries a fixed preface BEFORE `/af:auto ${{
+  github.event.inputs.count || '1' }}` (build-time correction, LOG
+  2026-08-30, checkpoint scenario (iv) real-fire, CONFIRMED not just
+  candidate): Claude Code v2.1.198+ defaults `Agent`/`Task` subagent spawns
+  to background execution unless `run_in_background: false` is explicit
+  (`code.claude.com/docs/en/agent-sdk/subagents`) — the (protected,
+  unmodified) `planning` skill's "spawn critic + advocate in parallel" text
+  doesn't specify this, and a live headless run defaulted both to
+  background, then gave up trying to wait for them (reached for an
+  inapplicable tool instead of polling correctly), producing a silent
+  no-op: zero commits, zero PR, reported `success`. The preface instructs
+  the session to pass `run_in_background: false` on every Agent tool call
+  for the WHOLE run (not just the plan panel — `/af:build`'s implementer
+  and `auto-reviewer` spawns, `/af:done`'s verifier, all of it) — verified
+  live afterward via `subagent_stats`: every spawn requested and completed
+  in the foreground (`background: 0`). This is an /af:auto-owned addition
+  layered on top of the unmodified skills (the same shape as the existing
+  auto-reviewer-substitution and git-state-poll additions), never an edit
+  to `skills/planning/SKILL.md` itself — plugin slash commands are
+  invokable headlessly through `prompt:`, verified against the action's own
+  interface this session.
 - `claude_args` carrying, verified-real flags only:
   `--max-turns 40`, `--max-budget-usd 5`, and
   `--allowedTools "Read,Write,Edit,Grep,Glob,Bash(git *),Bash(gh *),Bash(python3 *),Bash(./bin/af *)"`
@@ -372,8 +426,7 @@ session or a CI run obeys them. Firing is the ACTIVATION CHECKPOINT's job.
    `./bin/af spec evolve F-013 --discovered "owns.code gains agents/auto-reviewer.md — VISION's autonomous-commit-review rule needs a dedicated fresh-context reviewer, kept separate from agents/critic.md (plan-review only, contract stays intact)"`
    plus the frontmatter list edit, both landing here, not in commit 1 —
    round-2 C5) — the file exists and is owned in the same diff, never a
-   commit apart. Flips `status: backlog → in-progress` riding this commit
-   (first content commit, per convention).
+   commit apart.
 3. `feat(F-013): auto.yml CI mode + tests` — `.github/workflows/auto.yml`,
    `tests/test_auto.py` (R3, R4 tests added).
 4. `docs(F-013): docs/autonomy.md` — local + CI mode, the same
@@ -386,7 +439,16 @@ session or a CI run obeys them. Firing is the ACTIVATION CHECKPOINT's job.
    re-surfaces on a later run — visible to a human via `af status` /
    the open PR, not re-attempted automatically; names a future (not grown
    here) backlog idea, "surface stale in-progress entries by age," as the
-   home if this needs solving later.
+   home if this needs solving later. Flips `status: backlog → in-progress`
+   riding THIS commit, not commit 2 (**build-time plan correction, LOG
+   2026-08-29**: `owns.code` already named `.github/workflows/auto.yml`
+   and `owns.docs` already named `docs/autonomy.md` from the feature's
+   original frontmatter, and `check_refs` requires EVERY owns glob across
+   code+tests+docs to match an existing file the moment status leaves
+   `backlog` — flipping at commit 2, before commits 3/4 create those
+   files, breaks the dead-glob rule the moment the flip lands. Moved to
+   this commit, the last one that creates every remaining owns file, so
+   the flip and the dead-glob rule land true together).
 5. ACTIVATION CHECKPOINT (F-007/F-012 precedent — human-run, not
    pytest-run): a fresh session, loading THIS repo's plugin from the
    feature branch's working tree (same mechanism F-012's checkpoint used —
@@ -422,7 +484,10 @@ session or a CI run obeys them. Firing is the ACTIVATION CHECKPOINT's job.
      proven, is accepted; this is the cheap, mandatory proof, deliberately
      narrower than a full CI-driven feature build). **Prerequisite, stated
      here not just in the deferred-proof paragraph below (round-2 A3):**
-     the disposable repo needs the `ANTHROPIC_API_KEY` secret added before
+     the disposable repo needs the `CLAUDE_CODE_OAUTH_TOKEN` secret added
+     (build-time correction, LOG 2026-08-29: minted via `claude setup-token`
+     against the maintainer's own Claude subscription, replacing the
+     originally-drafted `ANTHROPIC_API_KEY`) before
      this scenario can fire even one turn — without it, the run fails for
      a reason unrelated to what this scenario tests, and that failure must
      not be misread as "the plumbing doesn't work." Reuse scenario (i)'s
