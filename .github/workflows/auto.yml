@@ -41,7 +41,22 @@ jobs:
           # correct here.
           plugin_marketplaces: "./"
           plugins: "af@agentic-af"
-          prompt: "/af:auto ${{ github.event.inputs.count || '1' }}"
+          # build-time correction (LOG 2026-08-30, checkpoint scenario (iv)
+          # real-fire): Claude Code v2.1.198+ defaults Agent/Task subagent
+          # spawns to background execution unless run_in_background: false
+          # is explicit. The (protected, unmodified) planning skill's "spawn
+          # critic + advocate in parallel" text doesn't specify this, and a
+          # live headless run defaulted both to background, then gave up
+          # trying to wait for them — a silent no-op (0 commits, 0 PR,
+          # reported "success"). This preface is /af:auto's own addition,
+          # layered on top of every unmodified skill it invokes, never an
+          # edit to skills/planning/SKILL.md itself — confirmed live
+          # afterward via subagent_stats showing background: 0 for every
+          # spawn in the run.
+          prompt: |
+            This is a headless, one-shot CI run with no ability to receive an asynchronous notification after this turn ends. Whenever you spawn ANY subagent via the Agent tool during this run (including inside /af:plan, /af:build, /af:done) — even when their own instructions say "in parallel" or "one message, both calls" — pass run_in_background: false on every Agent tool call so its result returns synchronously. Never assume a background task's completion will be delivered to you later; there is no later turn in this environment unless you are the one still running.
+
+            /af:auto ${{ github.event.inputs.count || '1' }}
           claude_args: >-
             --max-turns 80 --max-budget-usd 5
             --allowedTools "Read,Write,Edit,Grep,Glob,Bash(git *),Bash(gh *),Bash(python3 *),Bash(./bin/af *)"

@@ -173,6 +173,19 @@ def test_ci_permission_allowlist():
     pin = m.group(1)
     assert re.fullmatch(r"[0-9a-f]{40}", pin) or re.fullmatch(r"v?\d+\.\d+\.\d+", pin), pin
 
+    # build-time correction (LOG 2026-08-30, checkpoint scenario (iv)
+    # real-fire, confirmed live via subagent_stats showing background: 0 for
+    # every spawn): Claude Code v2.1.198+ defaults Agent/Task subagent
+    # spawns to background execution unless run_in_background: false is
+    # explicit; the (protected, unmodified) planning skill's own "spawn
+    # critic + advocate in parallel" text doesn't specify this, so a live
+    # headless run defaulted both to background and produced a silent
+    # no-op. `prompt:` carries an explicit preface forcing foreground
+    # execution for the whole run — pinned here as a tripwire so it can
+    # never silently regress back to the plain-string form that dropped it.
+    assert "run_in_background: false" in wy
+    assert "no later turn" in wy
+
     assert (REPO / ".github" / "workflows" / "auto.yml").is_file()
 
 

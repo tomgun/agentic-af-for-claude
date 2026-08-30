@@ -169,6 +169,23 @@ own source, `src/github/token.ts`) and needs no new permission. Caught by
 checkpoint scenario (iii)'s real-fire, not by the pre-checkpoint text
 verification — see `product/decisions/LOG.md`'s 2026-08-30 entry.
 
+The `claude-code-action` step's `prompt:` is a multi-line block, not the plain
+`/af:auto <count>` string alone: it prefaces the command with an explicit
+instruction to pass `run_in_background: false` on every `Agent` tool call for
+the whole run. This is another build-time correction (LOG 2026-08-30,
+checkpoint scenario (iv) real-fire) of the same shape as the `auto-reviewer`
+substitution and the git-state-poll addition above — an `/af:auto`-owned
+layer on top of an unmodified skill, never an edit to the skill itself.
+Claude Code v2.1.198+ defaults `Agent`/`Task` subagent spawns to background
+execution unless told otherwise, and the (protected, unmodified) `planning`
+skill's own "spawn critic + advocate in parallel" text doesn't say so; a live
+headless run defaulted both spawns to background, then gave up waiting for
+them, producing a silent no-op — zero commits, zero PR, reported "success."
+The preface fixes this for the whole run (`/af:build`'s implementer and
+`auto-reviewer` spawns, `/af:done`'s verifier, not just the plan panel),
+confirmed live afterward via `subagent_stats` showing `background: 0` for
+every spawn.
+
 The job's GitHub-token permissions are an explicit allowlist, never a
 blanket grant: `contents: write` and `pull-requests: write`, nothing
 else (no `issues`, no `actions`, no `packages`, never `write-all`). The
@@ -221,7 +238,9 @@ write` anywhere in the file (locking in the OIDC-avoidance fix above as a
 tripwire), the presence of `plugin_marketplaces` and `plugins:` (locking in
 the plugin-loading fix above as a tripwire — without these two
 `claude-code-action` inputs, `/af:auto` is simply unrecognized in headless
-mode), the `--allowedTools` string, the absence of
+mode), the presence of `run_in_background: false` and `no later turn` in the
+`prompt:` block (locking in the foreground-subagent fix above as a
+tripwire), the `--allowedTools` string, the absence of
 `--dangerously-skip-permissions`, the `claude-code-action` pin's SHAPE (a
 40-hex commit SHA or a semver-shaped tag — an equally-floating `@v1` or
 `@stable` still fails this), `--max-turns`/`--max-budget-usd`/
