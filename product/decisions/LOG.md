@@ -205,3 +205,19 @@
   further if genuinely successful runs keep getting misclassified as failed. `--max-budget-usd 5`
   left unchanged — observed real cost for the same fixture's full cycle was under $2, comfortably
   under the $5 cap, no evidence it needs raising.
+- 2026-08-30 [decision] F-013 activation checkpoint PASSED — all four mandatory scratch scenarios
+  fired for real against a disposable GitHub repo (`tomgun/af-checkpoint-i-scratch`), with every
+  fix confirmed live and ported into this repo's own `.github/workflows/auto.yml` (never left as a
+  disposable-repo-only patch): (ii) blocked-skip — a scratch feature with `blocked:` set, zero
+  commits/gh calls, STOP THE RUN, verified in a fresh local session. (i) real disposable-repo happy
+  path — a genuine `/af:plan` → `/af:build` (auto-reviewer-approved) → `/af:done` cycle, ending
+  with an open, ready-for-review, unmerged PR (F-002). (iii) CI smoke test — a genuine empty-queue
+  `workflow_dispatch` run against the fully-fixed workflow: plugin loads for real (`Successfully
+  installed plugin: af@agentic-af`), 7 turns, $0.10, clean `success` exit — the ORIGINAL "pass"
+  reported earlier in this build was a false positive (`num_turns: 0`, before the plugin-loading
+  fix existed) and is superseded by this one. (iv) CI failure-backstop — a genuine `/af:build`
+  (both work units, deferred status flip per the dead-test-node-analog fix) → `/af:done` shipped
+  cycle (F-003, PR #2, open/undrafted/unmerged), with the `if: failure()` backstop also firing and
+  commenting on the same PR when the run exceeded its turn budget after already succeeding — proving
+  the backstop finds and comments on a real open PR on a real failure. `blocked:` cleared this
+  commit (F-012's `c367947`/`4dcbee6` unblock pattern).

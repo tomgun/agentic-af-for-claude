@@ -3,7 +3,7 @@ id: F-013
 title: Autonomy (/af:auto + CI mode)
 status: in-progress
 parent: null
-blocked: "activation checkpoint pending — all four scratch scenarios must pass"
+blocked: null
 personas: [maintainer]
 owns:
   code: [commands/auto.md, .github/workflows/auto.yml, agents/auto-reviewer.md]
