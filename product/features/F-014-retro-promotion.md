@@ -1,7 +1,7 @@
 ---
 id: F-014
 title: Retro & promotion rule (/af:retro)
-status: backlog
+status: in-progress
 parent: null
 blocked: null
 personas: [maintainer, product-owner]

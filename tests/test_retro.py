@@ -1,7 +1,12 @@
 """F-014 R1/R2/R5: af_lib.retro. Fixtures are tmp_path git repos with real
 history (same scratch-repo style as tests/test_init.py / tests/test_gate.py);
-the real repo is never touched. R3/R4 (router-text tripwires) live in the
-commit-2 work unit, once commands/retro.md exists."""
+the real repo is never touched. R3/R4 (router-text tripwires, the F-009/
+F-012/F-013 pattern) pin that commands/retro.md's instructions exist and
+stay — never that a session obeys them: pytest cannot assert an LLM's
+content-truth judgment (real drift found, a phase boundary actually
+observed). Firing/content-truth is the same residual trust as /af:done's
+verifier."""
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -13,6 +18,14 @@ sys.path.insert(0, str(REPO))
 
 from af_lib import retro  # noqa: E402
 from tests.test_checks import feature, mini_repo, write  # noqa: E402
+
+ROUTER = (REPO / "commands" / "retro.md").read_text(encoding="utf-8")
+DOC = (REPO / "docs" / "retro.md").read_text(encoding="utf-8")
+
+
+def ws(text):
+    """Collapse whitespace so line-wrapped pins match; case preserved."""
+    return re.sub(r"\s+", " ", text)
 
 
 def git(cwd, *args):
@@ -142,3 +155,47 @@ def test_deletion_candidates(tmp_path):
     git(root, "checkout", "-q", "-")
     with pytest.raises(RuntimeError, match="not an ancestor"):
         retro.deletion_candidates(root, side_sha)
+
+
+def test_shipped_drift_audit():
+    # R3: router-text tripwire only — pytest cannot assert a spawned
+    # subagent actually finds real drift (that's a human/fresh-session
+    # content-truth judgment, the same residual trust as /af:done's
+    # verifier). Asserts: the per-feature fresh-context spawn is named, the
+    # input set is the feature file plus its owns files (round-1 C5 wording
+    # — two CATEGORIES, never a literal "three inputs" count since owns can
+    # hold 1-3 files), and findings are relayed, never auto-fixed.
+    r = ws(ROUTER)
+    assert "status: shipped" in r
+    assert "ONE fresh-context subagent per feature" in r
+    assert "same shape as `/af:build`'s per-unit" in r
+    assert ("the feature file, plus its `owns.code`/`owns.tests`/"
+            "`owns.docs` files — nothing else") in r
+    assert '"three inputs"' in r  # the corrected wording is present, negated
+    assert "never literally" in r
+    assert "two categories" in r.lower()
+    assert "Relay every finding VERBATIM" in r
+    assert "/af:retro` never edits anything itself" in r
+
+
+def test_phase_boundary_run():
+    # R4: router-text tripwire — the "before closing a phase... run
+    # /af:retro" sentence is present AND explicitly labeled a process
+    # convention (never a structural gate, since no `phase:` field exists
+    # to key a check off of), AND the router names the single proposed
+    # product/decisions/LOG.md line as the structural trace a run happened
+    # (round-1 C2's fix for the "docs get ignored" gap).
+    r = ws(ROUTER)
+    assert ("before marking a phase in `product/plans/2026-08-founding-"
+            "plan.md` (or its post-v1.0 successor) as closed, a human runs "
+            "`/af:retro --since <the previous phase-closing ref>`") in r
+    assert "PROCESS CONVENTION" in r
+    assert "explicitly NOT a structural gate" in r
+    assert "no `phase:` field exists" in r
+
+    # the single proposed LOG.md line is named as the structural trace
+    assert ("a single `product/decisions/LOG.md` line") in r
+    assert ("N promotion candidates, M deletion candidates, K drift "
+            "findings") in r
+    assert "durable, git-committed trace that a run actually happened" in r
+    assert "never an auto-commit" in r
