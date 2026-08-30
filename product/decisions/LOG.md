@@ -108,3 +108,20 @@
   protected finding (A1-A11/C1-C7 all still hold: permissions allowlist, tool allowlist,
   turn/cost/wall-clock budgets, never-merges, sequential-only, CI-in-scope-now are all unchanged),
   so no new panel round.
+- 2026-08-30 [decision] F-013 checkpoint scenario (iii), real-fire: `claude-code-action` failed
+  ("Could not fetch an OIDC token... add id-token: write to your workflow permissions") because
+  with no `github_token` input supplied, `setupGitHubToken()` (verified in the action's own
+  source, `src/github/token.ts`) falls back to exchanging a GitHub OIDC token for a scoped
+  GitHub-App token via Anthropic's backend — a path this workflow's `permissions:` block (deliberately
+  least-privilege: `contents: write` + `pull-requests: write` only) never granted. The same source
+  shows an earlier, cheaper branch: `setupGitHubToken()` uses `OVERRIDE_GITHUB_TOKEN` (mapped 1:1
+  from the action's own `github_token` input) directly, with NO OIDC exchange at all, when that
+  input is supplied. Corrected: `.github/workflows/auto.yml`'s claude-code-action step gains
+  `github_token: ${{ secrets.GITHUB_TOKEN }}` (same token already used by this file's own failure-
+  backstop step) — the job's default, already-scoped-by-`permissions:` token, reused rather than a
+  new broader `id-token: write` grant. This is exactly the "asserted, not proven" gap scenario
+  (iii) exists to catch (round-1 C2/C3): the plan's own verification session confirmed
+  `claude_args`'/`prompt:`'s interface but never fired the action for real, so this token-exchange
+  behavior went unverified until the checkpoint. A build-time correction to CI mode's own owned
+  files (`.github/workflows/auto.yml` + `tests/test_auto.py` + `docs/autonomy.md`), not a scope or
+  protected-finding change — no new panel round.

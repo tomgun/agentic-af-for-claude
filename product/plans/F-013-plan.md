@@ -259,6 +259,13 @@ with:
   `claude setup-token` — rather than a separately-billed `anthropic_api_key`;
   `claude-code-action`'s own `action.yml` documents this input as "alternative to
   anthropic_api_key", verified against the action's real interface, not guessed)
+- `github_token: ${{ secrets.GITHUB_TOKEN }}` (build-time correction, LOG
+  2026-08-30 — checkpoint scenario (iii) real-fire: without this, the action's
+  own `setupGitHubToken()` falls back to an OIDC-based GitHub-App token
+  exchange requiring `id-token: write`, which this job's least-privilege
+  `permissions:` block never grants; passing the job's own already-scoped
+  token instead — verified in the action's source, `src/github/token.ts`,
+  as the `OVERRIDE_GITHUB_TOKEN` short-circuit — needs no new permission)
 - `prompt: "/af:auto ${{ github.event.inputs.count || '1' }}"` — plugin
   slash commands are invokable headlessly through `prompt:`, verified
   against the action's own interface this session.
