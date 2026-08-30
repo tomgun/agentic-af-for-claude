@@ -250,3 +250,5 @@
   enumeration mechanism part (a) of the check already consumes, never evidence of actual use. A
   build-time factual correction (F-007/F-013 plan-correction precedent), not a design tradeoff —
   R5's own honest-limit framing (a heuristic proxy for "unused," never a proof) is unaffected.
+- 2026-08-30 [retro] /af:retro ran, --since f71647a (2026-08-30): 1 promotion candidates, 4
+  deletion candidates, 8 drift findings.
