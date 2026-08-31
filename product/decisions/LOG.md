@@ -258,3 +258,8 @@
   addition requires a ci.yml edit + LOG entry per CLAUDE.md's raise-a-budget rule. No action
   needed otherwise. Closes one of Phase 5's two remaining founding-plan items (the other is
   tagging v1.0 at ≤20 features).
+- 2026-08-31 [decision] Tagged v1.0.0 (16 features shipped, 15/20 F-NNN against the founding
+  plan's ≤20 cap; `.claude-plugin/plugin.json` bumped 0.1.0 → 1.0.0 to match). Closes Phase 5
+  and the founding plan's build-phase roadmap (`product/plans/2026-08-founding-plan.md`).
+  No feature/process change — a milestone marker only; the `/af:` loop and budgets continue
+  unchanged past v1.0.
