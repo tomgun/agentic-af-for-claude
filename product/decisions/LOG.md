@@ -263,3 +263,20 @@
   and the founding plan's build-phase roadmap (`product/plans/2026-08-founding-plan.md`).
   No feature/process change — a milestone marker only; the `/af:` loop and budgets continue
   unchanged past v1.0.
+- 2026-08-31 [decision] Reviewed Anthropic's published "AI-Native SDLC Playbook" (6 stages:
+  Plan/Design/Build/Test/Deploy/Maintain) against this framework's own mechanisms. Confirmed
+  stronger-than-playbook in four areas: `/af:plan`'s critic+advocate panel (bounded rounds,
+  intent-preservation synthesis) vs. the playbook's single product-owner review gate; the
+  fresh-context, skeptical-by-default verifier (test-theater and drift hunting) vs. its
+  self-report feedback loop; the deterministic co-change + reverse-ownership gate vs. its
+  narrower formatter/linter-style hooks; and the CI-enforced anti-accretion budgets (with a
+  named cost to raising one) vs. no analogous mechanism in the playbook at all. Confirmed our
+  Deploy/Maintain-stage gaps (no MCP deploy tooling, no environment-tiered autonomy, no
+  production control-band monitoring, no incident-channel integration) are already-documented
+  scope choices (`docs/CAPABILITIES.md`, `docs/autonomy.md`) — this framework stops at an open
+  PR by design, not by oversight. Two items judged worth a future backlog look, not acted on
+  here: a scheduled security-review scan (reusing the existing `security-review` skill and
+  `auto.yml`'s daily-cron pattern, one new workflow file, zero budget impact) and folding a
+  couple of the playbook's named metrics (e.g. verifier first-pass match rate, critic/advocate
+  round-count distribution) into `/af:retro`'s existing git-trailer parsing. Neither queued to
+  `product/BACKLOG.md` here — only `/af:groom` commits to that file.
