@@ -252,3 +252,9 @@
   R5's own honest-limit framing (a heuristic proxy for "unused," never a proof) is unaffected.
 - 2026-08-30 [retro] /af:retro ran, --since f71647a (2026-08-30): 1 promotion candidates, 4
   deletion candidates, 8 drift findings.
+- 2026-08-31 [audit] Phase 5 budget audit (founding plan): all six CI-enforced budgets pass.
+  CLAUDE.md 42/60 lines, 2830/6144 bytes · custom LOC 2306/3000 · skills 4/8 · commands 8/12 ·
+  features 15/20 (F-NNN only, NFR/ADR exempt) · hooks 2/2 — **hooks at ceiling**, next hook
+  addition requires a ci.yml edit + LOG entry per CLAUDE.md's raise-a-budget rule. No action
+  needed otherwise. Closes one of Phase 5's two remaining founding-plan items (the other is
+  tagging v1.0 at ≤20 features).
