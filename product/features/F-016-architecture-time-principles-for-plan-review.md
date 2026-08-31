@@ -19,7 +19,7 @@ requirements:
     must: "skills/planning/SKILL.md carries eight short standing-instruction lines, one per concept, each naming docs/ARCHITECTURE_PRINCIPLES.md for depth and carrying the concept's self-report habit where the source pairs one"
     test: "python3 -m pytest tests/test_architecture_principles.py::test_planning_skill_carries_instructions -q"
   - id: "R4"
-    must: "a real /af:plan run against a feature with a deliberate coupling problem shows the draft plan or a reviewer citing an ARCHITECTURE_PRINCIPLES.md concept by name; the demonstration feature is never committed as a numbered feature file"
+    must: "a real /af:plan run against a feature with a deliberate coupling problem shows a panel reviewer citing an ARCHITECTURE_PRINCIPLES.md concept by name -- the review-time wiring specifically; a draft-plan citation is supplementary evidence for R3, never a substitute -- and the demonstration feature is never committed as a numbered feature file in this repo"
     manual: true
 ---
 ## Why
