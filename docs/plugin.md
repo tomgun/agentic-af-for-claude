@@ -28,12 +28,12 @@ adopter exists — `product/BACKLOG.md` Ideas).
 
 ## What the plugin bundles
 
-| Surface | Now (F-012) | Full complement (Phase-3 exit) |
-|---|---|---|
-| Commands | `/af:init`, `/af:spec`, `/af:plan`, `/af:build`, `/af:groom`, `/af:done` | 8: init, spec, plan, build, done, groom, auto, retro (F-013/F-014 add the rest) |
-| Agents | `critic`, `advocate`, `verifier` | complete — the 3 planned |
-| Skills | `spec-writing`, `planning`, `implementing`, `completing` | ≤8, thin routers (F-013/F-014 add the rest) |
-| Hooks | the 2 (SessionStart, PreToolUse) | same — budget is exactly 2 |
+| Surface | As of F-014 (Phase 5, all founding-plan commands shipped) |
+|---|---|
+| Commands | 8, at budget (≤12): `/af:init`, `/af:spec`, `/af:plan`, `/af:build`, `/af:done`, `/af:groom`, `/af:auto`, `/af:retro` |
+| Agents | 4: `critic`, `advocate`, `verifier`, `auto-reviewer` (F-013 added the last — no cap exists on this roster, none invented) |
+| Skills | 4, at budget (≤8): `spec-writing`, `planning`, `implementing`, `completing` — thin routers |
+| Hooks | the 2 (SessionStart, PreToolUse) — budget is exactly 2 |
 
 Only commands whose backend exists ship (dead references are forbidden):
 `/af:init` wraps the F-005 `af init`, run from the installed plugin as
