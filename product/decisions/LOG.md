@@ -280,3 +280,12 @@
   couple of the playbook's named metrics (e.g. verifier first-pass match rate, critic/advocate
   round-count distribution) into `/af:retro`'s existing git-trailer parsing. Neither queued to
   `product/BACKLOG.md` here — only `/af:groom` commits to that file.
+- 2026-08-31 [correction] The 2026-08-30 F-013 `--max-turns` entry above misstated its own
+  comparison: 80 is roughly double the *previously shipped default of 40*, not the 71-turn
+  checkpoint data point it named (80 vs. 71 is ~13% more, not double). Found by a fresh-context
+  post-hoc re-review of F-013 (itself accidentally run on Sonnet 5 — the review subagent
+  inherited the session's then-active default; the intended Fable rerun is recorded in F-013's
+  Notes) spawned after discovering that F-013/F-014/F-015 were built entirely
+  during a window where the CLI's saved default model had silently reset from Fable 5 to Sonnet
+  5 (no `/model` action, coincident with a v2.1.250 -> v2.1.251 auto-update). `docs/autonomy.md`
+  corrected in the same diff; this entry is append-only and left as-is per that rule.

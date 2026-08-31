@@ -204,13 +204,14 @@ does.
 **Honest limit, stated plainly**: 80 is a starting point, not a calibrated
 number — there is no universally-correct `--max-turns` for an arbitrary real
 project (feature complexity varies too much to guess precisely; ANTIPATTERNS
-#14). It's roughly double the one real multi-commit data point observed so
-far: the checkpoint's own small, 2-work-unit fixture needed 71 turns for a
-full `/af:plan` → `/af:build` → `/af:done` cycle, meaning the previously
-shipped default of 40 would have misclassified that genuinely successful run
-as failed — a run that reports success after N turns, exceeding the
-configured maximum, before the wrapping action notices, still gets
-classified as a failed step. Adopters should watch their own CI run
+#14). It's roughly double the previously shipped default of 40 — raised
+because the one real multi-commit data point observed so far, the
+checkpoint's own small, 2-work-unit fixture, needed 71 turns for a full
+`/af:plan` → `/af:build` → `/af:done` cycle, meaning that old default of 40
+would have misclassified that genuinely successful run as failed: a run
+that exceeds the configured maximum is classified as a failed step even
+when it reported success before the wrapping action noticed. Adopters
+should watch their own CI run
 turn-counts and raise this further if genuinely successful runs keep
 getting misclassified as failed.
 
