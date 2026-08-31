@@ -8,10 +8,12 @@ the specs. Packaged as a Claude Code plugin plus one small deterministic checker
 half (linkage, co-change, requirement tests), a verifier subagent and the human merge own
 content truth.
 
-Status: **Phase 3 complete — the full loop shipped** (13 features: checker, gates, status,
-init/adoption, plugin packaging, and the loop commands `/af:spec` → `/af:plan` → `/af:build` →
-`/af:done` plus `/af:groom`, each activation-proven in fresh plugin sessions). Phase 4
-(autonomy: `/af:auto` + CI mode) is next. See `product/plans/2026-08-founding-plan.md` for the
+Status: **Phase 5 (hardening) underway — 16 features shipped**: checker, gates, status,
+init/adoption, plugin packaging, the loop commands `/af:spec` → `/af:plan` → `/af:build` →
+`/af:done` plus `/af:groom`, autonomy (`/af:auto` + CI mode), and the learning loop
+(`/af:retro`), each activation-proven in fresh plugin sessions. Remaining Phase 5 items
+(budget audit, v1.0 tag at ≤20 features) are not yet spec'd. See
+`product/plans/2026-08-founding-plan.md` for the
 full architecture, the multi-agent review record, and the build phases; `product/VISION.md`
 for values; `docs/ANTIPATTERNS.md` for the empirically earned hard rules; `docs/workflow.md`
 for the loop commands' user-facing doc; `product/BACKLOG.md` for what's next.
