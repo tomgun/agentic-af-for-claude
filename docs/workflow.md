@@ -188,7 +188,7 @@ reviewed-sha at merge, and the human owns acceptance (shipped ≠ accepted).
 
 | You type | What happens |
 |---|---|
-| `/af:done F-NNN` | The `completing` skill runs the sequence: preconditions (in-progress status, clean tree) → `af check --all --strict` with stop-on-red (no fix loop — fixing is the build workflow's, /af:build once F-012 ships) → `manual: true` requirements re-verified with the human, outcomes collected verbatim → the `verifier` subagent (fresh context; the ONLY writer of `verdict:` and `reviewed-sha:`) replaces the `## Acceptance review` section wholesale → freshness guard (`git rev-parse HEAD` unchanged AND porcelain lists only the feature file) → `status: shipped` + review committed as ONE commit on the feature's own PR |
+| `/af:done F-NNN` | The `completing` skill runs the sequence: preconditions (in-progress status, clean tree) → `af check --all --strict` with stop-on-red (no fix loop here — fixing is `/af:build`'s job, the bounded verify-fix loop lives there) → `manual: true` requirements re-verified with the human, outcomes collected verbatim → the `verifier` subagent (fresh context; the ONLY writer of `verdict:` and `reviewed-sha:`) replaces the `## Acceptance review` section wholesale → freshness guard (`git rev-parse HEAD` unchanged AND porcelain lists only the feature file) → `status: shipped` + review committed as ONE commit on the feature's own PR |
 
 The exit paths, stated plainly: a red check stops before the verifier ever
 spawns; a `mismatch` verdict is relayed per-requirement, committed as file

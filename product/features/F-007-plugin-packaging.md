@@ -6,7 +6,7 @@ parent: null
 blocked: null
 personas: [adopter, maintainer]
 owns:
-  code: [.claude-plugin/, commands/]
+  code: [.claude-plugin/, commands/init.md]
   tests: [tests/test_plugin.py]
   docs: [docs/plugin.md]
 requirements:
@@ -75,6 +75,7 @@ a fresh session must carry near-zero framework overhead.
   `test_installable_from_repo` now asserts its absence instead of resolving it to a file. See
   product/decisions/LOG.md 2026-08-29 for the full rationale. R1's "manifests are structurally
   valid and cross-consistent" still holds; only the explicit-path sub-claim is retired.
+- 2026-08-31 [Discovered] /af:retro's first real run (2026-08-30) found two things: (1) owns.code listed the whole commands/ directory, but 7 of 8 command files are now individually owned by later features (F-008-F-014) — the resulting F-007 co-change waiver had already fired 6 times across this repo's history, the exact 'promote or demote' threshold /af:retro exists to surface; narrowed owns.code to commands/init.md, the one file F-007 actually built. (2) docs/plugin.md's bundle table was stale (missing auto.md/retro.md/agents/auto-reviewer.md, still framed as a Phase-3 projection past Phase 5) — corrected to reflect current reality.
 
 ## Acceptance review
 

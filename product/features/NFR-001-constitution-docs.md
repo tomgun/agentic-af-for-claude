@@ -27,6 +27,7 @@ feature.
 - 2026-08-23 [decision] Created per F-003 plan review (amendment 2 / finding A2): owner
   for constitution docs instead of exempt-list growth. Requirement is manual — content
   accuracy is human-owned, phase-boundary cadence.
+- 2026-08-31 [Discovered] /af:retro's first real run (2026-08-30) found README.md's status line stale: said 'Phase 3 complete... Phase 4 is next' and named 13 features, but 16 features are now shipped through Phase 5 (autonomy and retro both shipped since). Corrected to reflect current reality and name the two remaining not-yet-spec'd Phase 5 items (budget audit, v1.0 tag).
 
 ## Acceptance review
 

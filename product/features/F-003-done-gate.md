@@ -20,7 +20,7 @@ requirements:
     must: "Changing the requirements or owns of a shipped feature is blocked unless the same diff adds a ## Notes / decisions entry to that feature file"
     test: "python3 -m pytest tests/test_gate.py::test_shipped_requirements_protection -q"
   - id: R4
-    must: "A PR may flip status: only for features whose owned files it touches (the feature's own file subtracted), and the count of in-progress features evaluated on the head tree of every gated range must not exceed wip_limit (default 2)"
+    must: "A PR may flip status: only for features whose owned files it touches (the feature's own file subtracted), the count of in-progress features evaluated on the head tree of every gated range must not exceed wip_limit (default 2), and product/af.json's optional mode key is validated against the known involvement-mode set (a typo is a blocking finding)"
     test: "python3 -m pytest tests/test_gate.py::test_status_flip_and_wip_limit -q"
   - id: R5
     must: "A flip to shipped (including a new file entering at shipped) requires an ## Acceptance review with verdict: match whose reviewed-sha is an ancestor of the gated head with requirements and owns parsed-identical at reviewed-sha and head and no owned-file changes between them (the feature file itself excluded); a retiring PR is exempt from owns checks and may delete the feature's requirement tests, given a decisions entry"
@@ -47,6 +47,7 @@ grant, impossible to grant silently, counted by /af:retro.
   exempt-zone paths are not status-flip tickets; R3 extended to owns changes of
   shipped features; glob matcher unified (`*` never crosses `/`); retiring features'
   base owns still satisfy reverse-ownership; main re-gate covers the full pushed range.
+- 2026-08-30 [Discovered] /af:retro's first real run (2026-08-30) found R4's must: text described only status-flip eligibility and wip_limit, omitting the product/af.json 'mode' field validation F-007 added to af_lib/gate.py's _wip_limit() — R4's own test (test_status_flip_and_wip_limit) already asserts this. Corrected the must: text to match; code/tests/docs were already right.
 
 ## Acceptance review
 

@@ -20,8 +20,8 @@ human accepts by merging.
    checks and executes the feature's requirement tests (`manual: true`
    skipped) before anything else. ANY finding → relay VERBATIM and STOP —
    no verifier spawn, no flip. Red is a build problem; /af:done is not
-   where building happens (no fix loop — that is the build workflow's,
-   manual per the founding plan until F-012 ships; /af:build thereafter).
+   where building happens (no fix loop — that is `/af:build`'s job, the
+   bounded verify-fix loop lives there, not here).
 3. **Manual re-verification**: each `manual: true` requirement is re-verified
    with the human BEFORE the verifier spawn; outcomes are collected verbatim
    and passed in the spawn prompt. No human answer = unconfirmed → the
