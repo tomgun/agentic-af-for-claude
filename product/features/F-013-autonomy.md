@@ -20,7 +20,7 @@ requirements:
     must: "CI mode runs via claude-code-action with an explicit runner permission allowlist — never a blanket permission skip"
     test: "python3 -m pytest tests/test_auto.py::test_ci_permission_allowlist -q"
   - id: R4
-    must: "CI mode enforces max-turns and token budgets, and a failed run is reported as a PR comment, not a silent red job"
+    must: "CI mode enforces max-turns, a real USD-cost budget, and a wall-clock timeout, and a failed run is reported as a PR comment, not a silent red job"
     test: "python3 -m pytest tests/test_auto.py::test_budgets_and_failure_comment -q"
 ---
 ## Why
@@ -41,6 +41,7 @@ there, not here).
 - 2026-08-30 [Discovered] Checkpoint scenario (iv), real-fire, third finding: after the github_token fix, /af:plan's parallel critic+advocate spawn defaulted to background execution (Claude Code v2.1.198+ default) and the session gave up trying to wait for them (wrong wait tool reached for), producing a silent no-op success (0 commits, 0 PR, num_turns:23) rather than a real build. Candidate fix: force run_in_background:false via a CI-mode-only prompt preface in .github/workflows/auto.yml, layered on top of the unmodified planning skill, not yet verified live. See LOG 2026-08-30.
 - 2026-08-30 [Discovered] Checkpoint scenario (iv) fully closed, real-fire: (1) foreground-subagent fix confirmed working live; (2) claude-code-action needs explicit plugin_marketplaces/plugins inputs to load the plugin at all in headless mode (settings.json alone doesn't do it) — auto.yml gains plugin_marketplaces: './' + plugins: 'af@agentic-af'; (3) a dead-glob-rule analog for requirement tests found via a test fixture, not this feature's own scope, recorded for reuse; (4) CI mode needs the repo's 'Allow GitHub Actions to create and approve pull requests' Actions setting enabled — a documented prerequisite, not a code fix. See LOG 2026-08-30.
 - 2026-08-30 [Discovered] Default --max-turns raised 40 -> 80 — empirically, a tiny 2-work-unit checkpoint fixture needed 71 turns for the full plan/build/done cycle, meaning 40 would misclassify genuinely successful real runs as failed. No universally-correct number exists (feature complexity varies per project); docs/autonomy.md states this as a tunable starting point, not a precise calibration. See LOG 2026-08-30.
+- 2026-08-31 [Discovered] /af:retro's first real run (2026-08-30) found R4's must: text still said 'token budgets' even though this was already disclosed as inaccurate in a 2026-08-29 Notes entry (no token-count flag exists in the claude CLI) — the must: text itself was never corrected. Reworded to name the three real, verified knobs directly (max-turns, USD-cost budget, wall-clock timeout); code/tests/docs already matched this.
 
 ## Acceptance review
 
