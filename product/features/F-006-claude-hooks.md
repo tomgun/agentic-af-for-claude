@@ -11,7 +11,7 @@ owns:
   docs: [docs/hooks.md]
 requirements:
   - id: R1
-    must: "The SessionStart hook injects af status output into session context via the hook's additionalContext output; the documented fallback (CLAUDE.md line 'run af status before any work') exists in docs/hooks.md"
+    must: "The SessionStart hook injects af status output into session context via the hook's additionalContext output; the documented fallback (CLAUDE.md line 'Run `af status` first') exists in docs/hooks.md"
     test: "python3 -m pytest tests/test_hooks.py::test_session_start_injection -q"
   - id: R2
     must: "The PreToolUse(Bash) hook reads tool_input.command and denies --no-verify, force-push to main, and core.hooksPath/.githooks tampering"
@@ -47,6 +47,7 @@ gap; PreToolUse raises the cost of casual bypass (CI catches whatever slips). No
   quoted commit messages fixed via shlex tokenization (F3). Documented limits: sh -c /
   obfuscation out of scope (F4), whole-command-exact hooksPath allowlist (F5). Regression
   tests added.
+- 2026-08-30 [Discovered] /af:retro's first real run (2026-08-30) found R1's must: text quoted a stale CLAUDE.md line ('run af status before any work') that no longer exists anywhere in CLAUDE.md, docs/hooks.md, or the test — all three actually pin 'Run `af status` first'. Corrected the must: text to match; code/tests/docs were already right.
 
 ## Acceptance review
 
