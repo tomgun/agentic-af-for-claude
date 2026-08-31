@@ -10,9 +10,8 @@ empty) — a dirty tree makes reviewed-sha a lie.
 
 1. `./bin/af check --all --strict` — the deterministic checks AND the
    feature's requirement tests in one command. ANY finding → relay VERBATIM
-   and STOP: no verifier spawn, no flip, no fix loop here — fixing is the
-   build workflow's (manual per the founding plan until F-012 ships;
-   /af:build thereafter).
+   and STOP: no verifier spawn, no flip, no fix loop here — fixing is
+   `/af:build`'s job (the bounded verify-fix loop lives there, not here).
 2. Re-verify each `manual: true` requirement with the human NOW and collect
    the outcomes verbatim. No human answer = unconfirmed — never invented,
    never skipped, never auto-confirmed.

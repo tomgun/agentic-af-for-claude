@@ -39,7 +39,9 @@ def test_runs_check_and_tests_first():
     assert check_at < spawn_at
     assert "relay VERBATIM and STOP" in r
     assert "no fix loop" in r
-    assert "F-012" in r  # the defer names its home, no dead /af:build claim
+    assert "/af:build" in r  # names the fix loop's real home (F-012 shipped;
+    # retro 2026-08-30 corrected this from an "until F-012 ships" future-tense
+    # hedge to a plain present-tense fact)
     assert "status is `in-progress`" in r  # precondition: state, not position
     assert "working tree is CLEAN (`git status --porcelain` empty)" in r
     s = ws(SKILL)
