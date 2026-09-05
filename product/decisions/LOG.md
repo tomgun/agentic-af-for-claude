@@ -289,3 +289,13 @@
   during a window where the CLI's saved default model had silently reset from Fable 5 to Sonnet
   5 (no `/model` action, coincident with a v2.1.250 -> v2.1.251 auto-update). `docs/autonomy.md`
   corrected in the same diff; this entry is append-only and left as-is per that rule.
+- 2026-09-01 [decision] The /af:plan panel's fixed-input protocol widened from four inputs to
+  five: `docs/ARCHITECTURE_PRINCIPLES.md` joins the plan, the feature file, `product/VISION.md`,
+  and `docs/ANTIPATTERNS.md` as a required critic/advocate input (F-016). Repo-wide
+  review-mechanism change, so it is logged here per CLAUDE.md's decision-logging rule; no ADR
+  exists for the original four-input choice, so a LOG line is the right weight. The new doc is
+  always-on cross-cutting design guidance — the same fixed-input role ANTIPATTERNS.md already
+  plays, not the platform-specific knowledge VISION's "no generic advice frontloaded into
+  context" value warns against (that is F-018's gated territory). The input budget is now FIVE:
+  a sixth input must displace one, never stack. F-009's R2 must-text reworded to five inputs in
+  the same diff (coordinated cross-feature edit, with a dated Notes entry on F-009).

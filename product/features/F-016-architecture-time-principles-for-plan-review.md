@@ -3,7 +3,7 @@ id: "F-016"
 title: "Architecture-time principles for plan review"
 status: "in-progress"
 parent: null
-blocked: null
+blocked: "R4 activation checkpoint pending (human-run, per plan Commits entry 3): in a SCRATCH repo, seed af init + manual copies of VISION.md, ANTIPATTERNS.md, ARCHITECTURE_PRINCIPLES.md; mint a demo feature with a deliberate coupling problem; run /af:plan with the plugin loaded from THIS branch's worktree. Pass = a panel reviewer cites an ARCHITECTURE_PRINCIPLES.md concept by name (spawn input listing is diagnostic evidence only, never a pass). Record a dated Notes entry here incl. the plugin source that ran, then clear this field."
 owns:
   code: []
   tests: ["tests/test_architecture_principles.py"]
