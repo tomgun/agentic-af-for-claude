@@ -43,7 +43,7 @@ def test_plan_saved_before_review():
 
 
 def test_panel_fresh_context_inputs():
-    # R2: both agent definitions exist with the exact four-input contract and
+    # R2: both agent definitions exist with the exact five-input contract and
     # the C8 honest label; the router instructs parallel + fresh. Actual
     # fresh-parallel spawning is activation-checkpoint evidence.
     for name, text in (("critic", CRITIC), ("advocate", ADVOCATE)):
@@ -52,7 +52,8 @@ def test_panel_fresh_context_inputs():
         assert re.search(r"^tools: Read, Grep, Glob$", text, re.M), name  # C3
         t = ws(text)
         for needle in ("the plan", "the feature file", "product/VISION.md",
-                       "docs/ANTIPATTERNS.md"):
+                       "docs/ANTIPATTERNS.md",
+                       "docs/ARCHITECTURE_PRINCIPLES.md"):
             assert needle in t, (name, needle)
         assert "self-enforced discipline" in t, name  # C8 honest label
         assert "verdict:" in t, name
@@ -66,7 +67,7 @@ def test_panel_fresh_context_inputs():
     r = ws(ROUTER)
     assert "IN PARALLEL" in r
     assert "fresh context" in r
-    assert "exactly four inputs" in r
+    assert "exactly five inputs" in r
 
 
 def test_synthesis_rule():

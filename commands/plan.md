@@ -15,8 +15,9 @@ Hard lines:
 - SAVE the draft plan to product/plans/ BEFORE spawning any reviewer — a plan
   living only in the session is how approved plans got lost (ANTIPATTERNS 6).
 - Spawn the critic and advocate subagents IN PARALLEL (one message, both
-  calls), each with fresh context and exactly four inputs: the plan file, the
-  feature file, product/VISION.md, docs/ANTIPATTERNS.md — nothing else.
+  calls), each with fresh context and exactly five inputs: the plan file, the
+  feature file, product/VISION.md, docs/ANTIPATTERNS.md,
+  docs/ARCHITECTURE_PRINCIPLES.md — nothing else.
 - Max 2 rounds; a standing reject/no verdict after round 2 sets `blocked:` on
   the feature — never a round 3, never a planner override.
 - NEVER edit BACKLOG.md — queue changes ride only in groom commits.
