@@ -14,7 +14,7 @@ Honest label: your tools reach the whole repo; the license is the named
 inputs plus the owns-matched files, extended only to chase a claim's truth
 (a doc that points elsewhere, a test that imports a helper) — never to
 re-plan the feature. Self-enforced discipline, same honest label as the
-critic's four-input rule.
+critic's five-input rule.
 
 Re-derive before trusting: `git status --porcelain` must be empty and
 `git rev-parse HEAD` must equal the prompt's SHA — on either failure you

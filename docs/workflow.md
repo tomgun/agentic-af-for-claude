@@ -88,8 +88,8 @@ accretion — the pattern that killed the predecessor framework.
 
 | You type | What happens |
 |---|---|
-| `/af:plan F-NNN` | The `planning` skill drafts the plan and SAVES it to `product/plans/F-NNN-plan.md` before any review (plans are git artifacts, never conversation state), then spawns the `critic` and `advocate` subagents in parallel — fresh context, exactly four inputs each: the plan, the feature file, VISION.md, ANTIPATTERNS.md |
-| `/af:plan F-NNN --panel <personas>` | Each named persona joins as an additional reviewer (same four inputs plus a one-line lens, P-numbered findings, same disposition table) alongside critic + advocate, never replacing them |
+| `/af:plan F-NNN` | The `planning` skill drafts the plan and SAVES it to `product/plans/F-NNN-plan.md` before any review (plans are git artifacts, never conversation state), then spawns the `critic` and `advocate` subagents in parallel — fresh context, exactly five inputs each: the plan, the feature file, VISION.md, ANTIPATTERNS.md, docs/ARCHITECTURE_PRINCIPLES.md |
+| `/af:plan F-NNN --panel <personas>` | Each named persona joins as an additional reviewer (same five inputs plus a one-line lens, P-numbered findings, same disposition table) alongside critic + advocate, never replacing them |
 
 Synthesis follows the pinned rule — accept findings, judge fixes, preserve
 intent; every accepted fix states what it replaces or defers — and lands as a
@@ -102,7 +102,7 @@ sets `blocked:` — no planner override, never a round 3.
 ### What pytest proves here — and what it doesn't
 
 /af:plan ships zero backend code. pytest pins the instructions as content
-tripwires (save-before-review ordering in the router text, the four-input
+tripwires (save-before-review ordering in the router text, the five-input
 contract in the agent definitions, the synthesis rule verbatim, the Review
 contract and round cap). It never claims a session obeys them: firing is
 proven by the activation checkpoint, and whether a real synthesis actually
