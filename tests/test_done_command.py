@@ -70,6 +70,12 @@ def test_verifier_writes_acceptance_review():
     assert "The session NEVER writes or edits `verdict:` or `reviewed-sha:`" \
         in ws(ROUTER)
     assert "ONLY writer of `verdict:` and `reviewed-sha:`" in ws(SKILL)
+    # F-017 co-change (content tripwire): the verifier reviews implementations
+    # against docs/CODE_QUALITY.md and cites violated concepts by name; the
+    # positional + full assertions live in tests/test_code_quality_doc.py
+    # (F-017 owns them).
+    assert "docs/CODE_QUALITY.md" in v
+    assert "cite any violated concept by name" in v
 
     # C1 round-trip: the exact example block pinned in the agent file must
     # parse through the REAL gate parser — format drift on either side goes

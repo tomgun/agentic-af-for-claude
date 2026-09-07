@@ -1,7 +1,7 @@
 ---
 id: "F-017"
 title: "Code-time principles for build and verification"
-status: "backlog"
+status: "in-progress"
 parent: null
 blocked: null
 owns:

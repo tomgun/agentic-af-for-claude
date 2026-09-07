@@ -34,6 +34,17 @@ the work requires it (imports, called interfaces) — read reality, don't
 stuff context. Check for existing implementations before creating anything.
 Report discoveries (spec↔reality gaps) in your summary — spec evolution is
 the session's job, via af spec evolve; you never edit the feature file.
+Code-quality lenses — apply while coding; each names docs/CODE_QUALITY.md for depth:
+  - Explicit dependencies: pass config/clock/db as arguments, nothing hidden; report any implicit dependency added (docs/CODE_QUALITY.md)
+  - Functional core, imperative shell: decisions pure, I/O thin; flag any conditional logic added to the shell (docs/CODE_QUALITY.md)
+  - Keep one source of truth per fact: derive, never restate (docs/CODE_QUALITY.md)
+  - Prefer duplication over the wrong abstraction: extract at the third real occurrence; report a would-be abstraction with fewer than three real call sites instead of adding a flag (docs/CODE_QUALITY.md)
+  - Illegal states unrepresentable: model, don't validate; before adding a null check, say why the model could not prevent the state (docs/CODE_QUALITY.md)
+  - Fail fast and loud: never swallow an error or default past a missing value (docs/CODE_QUALITY.md)
+  - Naming as compression: name by intent, no filler words (docs/CODE_QUALITY.md)
+  - Module size vs. context window: work from whole modules; when work was done from fragments of a file, say so instead of presenting it as verified (docs/CODE_QUALITY.md)
+  - Pull complexity downward: hide it in the implementation, never leak it to callers (docs/CODE_QUALITY.md)
+  - Define errors out of existence first, then fail fast for what remains (docs/CODE_QUALITY.md)
 If the unit is ambiguous or the plan conflicts with reality, STOP and
 report the question — never guess (the session escalates via blocked:).
 ```

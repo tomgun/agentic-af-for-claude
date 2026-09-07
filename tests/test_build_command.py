@@ -64,6 +64,17 @@ def test_minimal_context_assembly():
     assert "Report discoveries (spec↔reality gaps) in your summary" in tw
     assert "you never edit the feature file" in tw
     assert "STOP and report the question — never guess" in tw
+    # F-017 co-change (content tripwire): the ten code-quality lens lines
+    # ride INSIDE the pinned template — instructions read on demand, never a
+    # sixth context input, so the EXACTLY-five assertion above stays true.
+    # Full lens assertions live in tests/test_code_quality_doc.py (F-017's).
+    assert ("Code-quality lenses — apply while coding; each names "
+            "docs/CODE_QUALITY.md for depth:") in tw
+    for keyword in ("Explicit dependencies", "Functional core",
+                    "one source of truth", "wrong abstraction",
+                    "Illegal states", "Fail fast", "Naming", "Module size",
+                    "complexity downward", "errors out of existence"):
+        assert keyword in tw, keyword
     # C8: assembly vs reference-following, stated once, plainly
     s = ws(SKILL)
     assert "R1 governs UP-FRONT context assembly" in s

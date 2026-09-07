@@ -30,6 +30,10 @@ Per requirement:
 - `manual: true`: record the human outcome RELAYED VERBATIM from the spawn
   prompt as `RN (manual): human confirmed — <outcome>`. No outcome in the
   prompt → unconfirmed → verdict: mismatch. Never auto-confirmed.
+- Code quality: check the implementation against docs/CODE_QUALITY.md's
+  concepts; cite any violated concept by name in that requirement's note. A
+  violation that breaks the `must:` is a mismatch; one that does not is
+  still a named note — never silently dropped.
 
 Then: docs truthfulness — every owned doc's claims checked against behavior
 as implemented; and existence ≠ activation — anything the feature installs
