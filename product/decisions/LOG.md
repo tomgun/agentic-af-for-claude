@@ -317,3 +317,9 @@
   flip-only shipped flips the pre-existing review-forgery residual is the only barrier, carried
   by human merge review alone; and flip-only PRs make R5's outside-owns blind spot reachable
   via minimal-context diffs.
+- 2026-09-07 [decision] Code-quality principles wired at both altitudes by F-017: write-time
+  (ten lens lines inside the implementing skill's pinned spawn template, each naming
+  docs/CODE_QUALITY.md) and review-time (a per-requirement verifier bullet). The
+  template-lenses-not-sixth-input decision is recorded in the doc's preamble and F-017's plan
+  (Sketch B): the doc is read on demand under the template's existing license, so F-012's R1
+  five-input contract stays true and per-spawn token cost is ~12 lines, not ~10KB.
