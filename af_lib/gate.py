@@ -417,15 +417,24 @@ def run_gate(root, range_spec, strict=False) -> list:
 
     # 4. status_flip: must touch an owned file — the feature's own file subtracted
     #    (C12) and the exempt zone ineligible (D5: product/** paths listed in owns
-    #    are not flip tickets); flips to retired are handled by check 6
+    #    are not flip tickets); flips to retired are handled by check 6.
+    #    R4 amendment (2026-09-06): a flip to shipped whose full R5 freshness
+    #    evidence passes needs no owned-file touch — R5 already ties that flip to
+    #    reviewed, landed content (merge-first-done-after flow); ANY freshness
+    #    finding restores the demand fail-closed (check 6 re-runs _freshness
+    #    unconditionally and surfaces the findings — duplicate loudness on the
+    #    failure path is accepted)
     flip_eligible = {p for p in touched
                      if not (p.startswith(EXEMPT_DIRS) or p in EXEMPT_FILES)}
     for fid in sorted(set(base_by_id) & set(head_by_id)):
-        bf, hf = base_by_id[fid][0], head_by_id[fid][0]
+        bf, (hf, htext) = base_by_id[fid][0], head_by_id[fid]
         if bf.status == hf.status or hf.status == "retired":
             continue
         globs = [g for key in OWNS_KEYS for g in union_owns(fid, key)]
         if not _hit(flip_eligible - {bf.path, hf.path}, globs):
+            if hf.status == "shipped" \
+                    and not _freshness(root, head, fid, hf, htext):
+                continue
             findings.append(Finding("status_flip", hf.path,
                                     f"{fid}: status {bf.status} -> {hf.status} without "
                                     f"touching an owned file (drive-by flip)"))

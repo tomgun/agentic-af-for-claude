@@ -354,6 +354,44 @@ def test_status_flip_and_wip_limit(tmp_path):
     fnds = gated(root, "w10")
     assert any(f.check == "status_flip" for f in fnds)
 
+    # R4 amendment (2026-09-06): the drive-by cases above (w1: in-progress
+    # flip, w10: exempt-zone touch) stay blocked unchanged — case (c).
+    # (a) flip-only PR to shipped with full R5 freshness evidence (verdict
+    # match, ancestor reviewed-sha, identical reqs/owns, zero owned-file
+    # drift) -> exempt from the owned-file-touch demand, gate fully green
+    rsha = out(root, "rev-parse", "base")
+    review = (f"## Acceptance review\n- verdict: match\n"
+              f"- reviewed-sha: {rsha}\n")
+    branch(root, "w11")
+    write(root, FEAT, feature("F-100", "shipped", code="[src/a.py]") + review)
+    snap(root, "flip only")
+    assert gated(root, "w11") == []
+    # (b1) fail-closed restore: no acceptance review section at all ->
+    # status_flip fires again; check 6 fires independently (duplicate loudness)
+    branch(root, "w12")
+    write(root, FEAT, feature("F-100", "shipped", code="[src/a.py]"))
+    snap(root, "flip only, no review")
+    fnds = gated(root, "w12")
+    assert any(f.check == "status_flip" for f in fnds)
+    assert any(f.check == "shipped_flip" for f in fnds)
+    # (b2) fail-closed restore: verdict mismatch
+    branch(root, "w13")
+    write(root, FEAT, feature("F-100", "shipped", code="[src/a.py]")
+          + f"## Acceptance review\n- verdict: mismatch\n- reviewed-sha: {rsha}\n")
+    snap(root, "flip only, mismatch")
+    assert any(f.check == "status_flip" for f in gated(root, "w13"))
+    # (b3) fail-closed restore: an owned file changed after reviewed-sha —
+    # the edit landed before the gated base, so the range is still flip-only
+    # (owned-file-touch demand unmet), but freshness sees the drift
+    branch(root, "w14")
+    write(root, "src/a.py", "a = 14\n")
+    snap(root, "landed edit after review")
+    mid = out(root, "rev-parse", "HEAD")
+    write(root, FEAT, feature("F-100", "shipped", code="[src/a.py]") + review)
+    snap(root, "flip only")
+    fnds = gate.run_gate(root, f"{mid}...w14")
+    assert any(f.check == "status_flip" for f in fnds)
+
 
 def test_shipped_flip_and_retire(tmp_path):
     root = grepo(tmp_path, {FEAT: feature("F-100", "in-progress", **OWNED),

@@ -299,3 +299,21 @@
   context" value warns against (that is F-018's gated territory). The input budget is now FIVE:
   a sixth input must displace one, never stack. F-009's R2 must-text reworded to five inputs in
   the same diff (coordinated cross-feature edit, with a dated Notes entry on F-009).
+- 2026-09-06 [decision] R4 amendment (F-003): `status_flip` exempts a flip to shipped whose
+  full R5 freshness evidence passes (verdict: match, ancestor reviewed-sha, parsed-identical
+  requirements/owns, zero owned-file drift); any freshness finding restores the
+  owned-file-touch demand fail-closed. Trigger: PR #26 — F-016's content PR #25 was merged
+  before /af:done ran, so the flip-only close-out PR (verifier match @ db0bf22, zero drift)
+  was blocked by status_flip's owned-file-touch demand even though R5's evidence already tied
+  the flip to reviewed, landed content; the gate forbade the legitimate merge-first-done-after
+  flow. Built via the manual route: /af:build's router refuses shipped features, so this rode
+  the session with the same discipline — fresh implementer, green wall, human-approved commit.
+  Constitution interpretation the exemption rests on: CLAUDE.md's "status changes ride inside
+  the feature's own PR" reads a single-feature close-out PR carrying that feature's
+  verifier-written acceptance review as THE FEATURE'S OWN PR; the forbidden shape is the
+  state-flush commit — status edits without the feature's own acceptance evidence, or batched
+  across features. docs/gates.md's status_flip row cites this line, so the gate's docs and the
+  constitution agree in writing. Two named residuals added to gates.md's honest limits: on
+  flip-only shipped flips the pre-existing review-forgery residual is the only barrier, carried
+  by human merge review alone; and flip-only PRs make R5's outside-owns blind spot reachable
+  via minimal-context diffs.
