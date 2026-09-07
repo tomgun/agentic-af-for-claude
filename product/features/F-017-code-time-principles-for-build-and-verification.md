@@ -1,9 +1,9 @@
 ---
 id: "F-017"
 title: "Code-time principles for build and verification"
-status: "backlog"
+status: "in-progress"
 parent: null
-blocked: null
+blocked: "R4 ACTIVATION CHECKPOINT (human-observed, in this repo): observe the next TWO real /af:build + /af:done loops (per the queue: F-019 then F-018). Pass per R4 on either loop -- the implementer's summary visibly applies a lens (a self-report naming a concept) OR the verifier's Acceptance review cites a CODE_QUALITY.md concept by name; evidence verified firsthand (session transcript or committed review text), never the orchestrator's paraphrase. The checkpoint Notes entry must record which altitude(s) produced evidence (implementer self-report, verifier citation, or both); an evidence-less altitude is a named open observation carried until a later loop shows it. TWO clean loops with zero evidence from either altitude = recorded outcome FAIL -> re-plan the wiring. Outcome lands as chore(F-017): record R4 activation checkpoint (F-017's file only: dated Notes entry + blocked: cleared). /af:done F-017 only after that entry exists."
 owns:
   code: []
   tests: ["tests/test_code_quality_doc.py"]
@@ -35,6 +35,7 @@ The implementer subagent writing code and the verifier checking it afterward hav
 - 2026-08-31 [Discovered] Self-report habits for the R3 lines in skills/implementing/SKILL.md: report any implicit dependency added (explicit-dependencies); flag any conditional logic added to the shell (functional-core); before adding a null check, say why the model could not prevent the state (illegal-states); when a shared abstraction would have fewer than three real call sites, report that instead of silently adding a flag (duplication-over-wrong-abstraction); when work was done from fragments of a file rather than the whole, say so instead of presenting the change as verified (module-size).
 - 2026-08-31 [Discovered] Backported from the old repo's review checklist (era-bound evidence -- older models, blind testing -- structure kept, wording regenerated): the test-quality litmus belongs in docs/CODE_QUALITY.md alongside functional-core testing guidance -- could this test pass with a broken implementation; if yes, the test is too weak.
 - 2026-08-31 [Discovered] Naming completeness (fidelity check against the course text before commit): a name needing a comment to explain it has lost the plot -- rename to what the comment says (displayName, not name plus a clarifying comment); a name must not omit part of what the function actually does.
+- 2026-09-07 [Discovered] Build deviation record (rC5 reconciliation): the plan's lens-line counting rule collides literally with test_build_command.py's pre-existing startswith('- ') five-inputs filter, which the plan mandates stays as-is; resolved by indenting the ten lens lines two spaces, with R3's test counting stripped '- '-prefixed lines that name the doc path. Both assertions true; no pinned content changed.
 
 ## Acceptance review
 
