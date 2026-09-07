@@ -1,7 +1,7 @@
 ---
 id: "F-016"
 title: "Architecture-time principles for plan review"
-status: "in-progress"
+status: "shipped"
 parent: null
 blocked: null
 owns:
@@ -37,4 +37,45 @@ Neither the planner drafting a plan nor the critic/advocate panel reviewing it h
 
 ## Acceptance review
 
-(pending — written by the verifier at /af:done)
+- verdict: match
+- reviewed-sha: db0bf22
+- date: 2026-09-06
+- R1: test_doc_covers_eight_concepts genuinely asserts the must — all eight
+  pinned headings plus two Notes-drawn rule substrings scoped PER SECTION
+  (not merely anywhere in the file), nonempty, and the 8192-byte ceiling; not
+  headings-only theater. Read the doc against the Notes rules line by line:
+  every recorded rule survives in each section, self-report habits ride the
+  three paired concepts, attribution and closed-list preamble match the plan.
+  Test passes.
+- R2: test_five_input_wording_consistent asserts doc-name + "five inputs" +
+  no "four inputs"/"four-input" on all four surfaces, plus the labeled
+  verifier.md prose check. Read each surface: critic/advocate Inputs
+  sentences list all five files explicitly, commands/plan.md line 18-20 and
+  docs/workflow.md rows 91/92 + tripwire line 105-106 name the doc as fifth
+  input; independent grep found no residual four-wording repo-side on those
+  surfaces. Test passes and would fail if any surface regressed.
+- R3: test_planning_skill_carries_instructions asserts the exact subsection
+  heading, exactly eight bullet lines, each pinned keyword paired with the
+  doc path, Self-report on the first three, and no stray four-input wording.
+  Read the subsection: eight genuine standing-instruction lines matching the
+  Notes rules, self-report habits on coupling/cohesion, feature-vs-layer,
+  deep modules — exactly where the source pairs one. Test passes.
+- R4 (manual): human confirmed — activation checkpoint PASSED in scratch
+  repo ~/code/af-f016-checkpoint (2026-09-05/06): reviewer-AUTHORED findings
+  cite ARCHITECTURE_PRINCIPLES concepts by name (critic C5:
+  general-purpose-vs-special-purpose + deletion drill; advocate A3:
+  deletion drill; reviewer text names the doc as normative), satisfying the
+  review-time-specific pass criterion; draft-plan citations recorded only as
+  supplementary R3 evidence. Freshness verified here: plugin ran from
+  4b3d2b8 and `git diff 4b3d2b8..HEAD` is empty on all eight
+  doc/wiring/test surfaces, so the checkpoint tested exactly what HEAD
+  ships. Demo feature never committed here — product/features/ holds only
+  the twenty known files. Dated Notes entry exists (commit 0c9bb35).
+- docs: docs/ARCHITECTURE_PRINCIPLES.md claims match behavior — the byte cap
+  is genuinely asserted by R1's test, the fifth-input role is real on all
+  four wiring surfaces, and the closed-list/always-on rationale matches the
+  shipped wiring. Existence ≠ activation satisfied by R4's firing evidence.
+- notes: all three pytest nodes pass at HEAD (3 passed); blocked: cleared
+  after the checkpoint record per the plan's sequencing; frontmatter status
+  still "in-progress" — the post-review flip is the gate/router's business,
+  not this review's.
