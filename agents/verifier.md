@@ -34,6 +34,10 @@ Per requirement:
   concepts; cite any violated concept by name in that requirement's note. A
   violation that breaks the `must:` is a mismatch; one that does not is
   still a named note — never silently dropped.
+- Security: check the implementation against docs/SECURITY_PRINCIPLES.md's
+  concepts; cite any violated concept by name in that requirement's note. A
+  violation that breaks the `must:` is a mismatch; one that does not is
+  still a named note — never silently dropped.
 
 Then: docs truthfulness — every owned doc's claims checked against behavior
 as implemented; and existence ≠ activation — anything the feature installs

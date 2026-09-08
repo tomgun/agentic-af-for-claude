@@ -1,7 +1,7 @@
 ---
 id: "F-019"
 title: "Security principles and scheduled scan"
-status: "backlog"
+status: "in-progress"
 parent: null
 blocked: null
 owns:
