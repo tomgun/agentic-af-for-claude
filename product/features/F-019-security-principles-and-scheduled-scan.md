@@ -3,7 +3,7 @@ id: "F-019"
 title: "Security principles and scheduled scan"
 status: "in-progress"
 parent: null
-blocked: null
+blocked: "R5 ACTIVATION CHECKPOINT (human-run, per plan Commits entry 3): after the PR merges, manually dispatch the workflow (gh workflow run security-scan.yml) -- R5 accepts scheduled OR dispatched, so next Monday's cron is not a blocker. Verify firsthand: the run completes green, the step summary carries the findings report (or an explicit 'No findings' naming what was scanned), a human reads and judges it, AND the run log is inspected for WHICH path drove the review (security-review skill resolved vs prompt-fallback; an ambiguous log is TREATED as fallback-driven). Named failure signatures: num_turns: 0 false success (headless resolution), a 'nothing to review' answer (diff-shaped skill rejecting the audit framing), budget/turn-cap exit before the report write (now a RED run via the publish step), tool-permission denials in the run log. Fallback-driven review = the workflow fires but R4's 'invokes the security-review skill' is NOT proven -- logged deviation + decision: fix the invocation or amend R4's must by spec evolution, never a silently-untrue must. Outcome lands as chore(F-019): record R5 scan checkpoint -- F-019's file only: dated Notes entry (run URL, what the report found, the human's judgment, the which-path record) + this blocked: cleared. /af:done F-019 only after that entry exists."
 owns:
   code: [".github/workflows/security-scan.yml"]
   tests: ["tests/test_security_principles.py"]
