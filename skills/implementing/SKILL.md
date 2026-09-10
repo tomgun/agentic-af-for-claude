@@ -45,6 +45,12 @@ Code-quality lenses — apply while coding; each names docs/CODE_QUALITY.md for 
   - Module size vs. context window: work from whole modules; when work was done from fragments of a file, say so instead of presenting it as verified (docs/CODE_QUALITY.md)
   - Pull complexity downward: hide it in the implementation, never leak it to callers (docs/CODE_QUALITY.md)
   - Define errors out of existence first, then fail fast for what remains (docs/CODE_QUALITY.md)
+Security lenses — apply while coding; for depth, each names docs/SECURITY_PRINCIPLES.md:
+  - Trust-boundary validation: validate and normalize external input at the boundary, once; pass typed values inward (docs/SECURITY_PRINCIPLES.md)
+  - Secrets handling: secrets never in code, logs, error messages, or version control; report any new secret-shaped value and where it lives (docs/SECURITY_PRINCIPLES.md)
+  - Injection awareness: parameterized queries and context-aware escaping wherever untrusted data meets an interpreter — SQL, shell, HTML, paths (docs/SECURITY_PRINCIPLES.md)
+  - Least privilege: request the minimum token scope, file permission, or access that works; broadening one is a reported, logged decision (docs/SECURITY_PRINCIPLES.md)
+  - Dependency risk: pin versions and treat the lockfile diff as part of the change; report any new dependency added (docs/SECURITY_PRINCIPLES.md)
 If the unit is ambiguous or the plan conflicts with reality, STOP and
 report the question — never guess (the session escalates via blocked:).
 ```

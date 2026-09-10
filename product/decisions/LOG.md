@@ -323,3 +323,15 @@
   template-lenses-not-sixth-input decision is recorded in the doc's preamble and F-017's plan
   (Sketch B): the doc is read on demand under the template's existing license, so F-012's R1
   five-input contract stays true and per-spawn token cost is ~12 lines, not ~10KB.
+- 2026-09-08 [decision] Security wired at three altitudes by F-019: write-time (five lens
+  lines inside the implementing skill's pinned spawn template, each naming
+  docs/SECURITY_PRINCIPLES.md), review-time (a per-requirement verifier bullet), and
+  calendar-time (.github/workflows/security-scan.yml, a scheduled full scan of the fixed
+  executable/CI surface). Weekly over daily: a daily full scan multiplies token spend ~7x
+  for a small weekly merge count; the weekly full scan stays bounded forever by the
+  <=3000-LOC budget, and re-reviewing unchanged code IS drift detection. Step summary over
+  a GitHub issue: report-only under `contents: read` — no `issues: write` growth, no
+  re-opened tracking-issue design; the report lives with the run, the human judgment lands
+  in git as R5's Notes entry. The weekly human read is best-effort by budget; the
+  structural signal is the publish step's nonzero exit when scan-report.md is missing or
+  empty.

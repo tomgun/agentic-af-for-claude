@@ -1,9 +1,9 @@
 ---
 id: "F-019"
 title: "Security principles and scheduled scan"
-status: "backlog"
+status: "in-progress"
 parent: null
-blocked: null
+blocked: "R5 ACTIVATION CHECKPOINT (human-run, per plan Commits entry 3): after the PR merges, manually dispatch the workflow (gh workflow run security-scan.yml) -- R5 accepts scheduled OR dispatched, so next Monday's cron is not a blocker. Verify firsthand: the run completes green, the step summary carries the findings report (or an explicit 'No findings' naming what was scanned), a human reads and judges it, AND the run log is inspected for WHICH path drove the review (security-review skill resolved vs prompt-fallback; an ambiguous log is TREATED as fallback-driven). Named failure signatures: num_turns: 0 false success (headless resolution), a 'nothing to review' answer (diff-shaped skill rejecting the audit framing), budget/turn-cap exit before the report write (now a RED run via the publish step), tool-permission denials in the run log. Fallback-driven review = the workflow fires but R4's 'invokes the security-review skill' is NOT proven -- logged deviation + decision: fix the invocation or amend R4's must by spec evolution, never a silently-untrue must. Outcome lands as chore(F-019): record R5 scan checkpoint -- F-019's file only: dated Notes entry (run URL, what the report found, the human's judgment, the which-path record) + this blocked: cleared. /af:done F-019 only after that entry exists."
 owns:
   code: [".github/workflows/security-scan.yml"]
   tests: ["tests/test_security_principles.py"]
@@ -34,6 +34,7 @@ The user's c) secure expectation is the one a-f item with no home in F-016/F-017
 - 2026-08-31 seeded at /af:spec
 - 2026-08-31 [Discovered] Per-concept rules for docs/SECURITY_PRINCIPLES.md (fresh content; the old repo's universal security knowledge file played this role -- role backported, content regenerated): trust-boundary validation -- trace every external input from entry point to use; validate and normalize at the boundary, once, and pass typed values inward. secrets handling -- secrets never in code, logs, error messages, or version control; platform secure storage or injected configuration only; a leaked secret is rotated, never quietly re-hidden. injection/OWASP awareness -- parameterized queries and context-aware escaping everywhere untrusted data meets an interpreter (SQL, shell, HTML, paths); review against the OWASP top ten by name. least privilege -- tokens, scopes, file permissions, and service accounts get the minimum that works, and broadening one is a logged decision. dependency risk -- pin versions, review what a new dependency pulls in, prefer maintained libraries, and treat the lockfile diff as part of the review.
 - 2026-08-31 [Discovered] The scheduled scan promotes the 2026-08-31 LOG note (playbook review) into R4: one new workflow file riding auto.yml's existing daily-cron pattern, invoking the security-review skill; findings land as a report a human reviews (R5, manual) -- the scan finds, humans judge, nothing auto-merges.
+- 2026-09-08 [Discovered] Cadence reading pinned (plan rC5): the entry above's "daily-cron pattern" means the MECHANISM borrowed from auto.yml (schedule + workflow_dispatch + pinned claude-code-action + OAuth secret), not the cadence. The scan runs weekly (cron "0 5 * * 1") because a daily full scan multiplies token spend ~7x for a repo whose weekly merge count is small (VISION foundation 3), while the weekly full scan of the fixed surface list stays bounded forever by the <=3000-LOC budget. R4's must ("runs on a cron schedule") is satisfied by any cron.
 
 ## Acceptance review
 

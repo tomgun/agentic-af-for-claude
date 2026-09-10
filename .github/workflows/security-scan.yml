@@ -1,0 +1,80 @@
+name: security-scan
+# Honest label (F-019 plan rC4): GitHub auto-disables scheduled workflows
+# after ~60 days of repo inactivity — this cron can stop firing with the
+# YAML intact and every test green. Awareness is the mitigation (auto.yml's
+# daily activity makes it unlikely); no polling mechanism is added for it.
+on:
+  workflow_dispatch:
+  schedule:
+    # Weekly full scan, Mondays 05:00 UTC — an hour clear of auto.yml's
+    # daily 06:00. Weekly over daily is a recorded decision (F-019 plan,
+    # Design it twice): the fixed surface list below stays bounded forever
+    # by the CI-enforced <=3000 custom-LOC budget, and re-reviewing
+    # unchanged code IS the drift detection a scheduled scan exists for.
+    - cron: "0 5 * * 1"
+# Least privilege applied to the security feature itself: the scan writes
+# nothing to the repo, opens nothing. scan-report.md stays in the runner's
+# workspace and reaches humans only via the step summary below.
+permissions:
+  contents: read
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      # Honest label (rC7): @v4 is a mutable tag — accepted deliberately
+      # for consistency with auto.yml, whose surface this feature may not
+      # edit; tightening both is a future decision, never a one-sided
+      # drift here. Shallow checkout — a full scan needs no history math.
+      - uses: actions/checkout@v4
+      # claude-code-action pinned to the exact commit SHA auto.yml carries
+      # — never a floating ref. The pin cannot be derived in YAML, so
+      # tests/test_security_principles.py asserts the two files' SHAs stay
+      # EQUAL: duplication made drift-visible by tripwire.
+      #
+      # NO plugin_marketplaces/plugins inputs: the security-review skill is
+      # a Claude Code BUILT-IN, not a repo plugin — the F-013 headless
+      # plugin lesson does not apply to built-ins. Two unverified platform
+      # assumptions, named (rC2), discriminated at R5's real fire: (a)
+      # headless agent mode resolves the built-in (failure signature: the
+      # /af:auto incident's num_turns: 0 false success); (b) a skill
+      # designed around pending-changes review accepts a full-repo audit on
+      # a clean checkout (failure signature: a "nothing to review" answer).
+      # Naming the doc and the five concepts inline in the prompt is
+      # deliberate defense-in-depth: if the slash command fails to resolve
+      # headlessly, the surrounding instructions still drive a real review
+      # against the same doc rather than a silent no-op.
+      - name: security scan
+        uses: anthropics/claude-code-action@a874e9ecd7bb36efdad65429c6b35815f5a08f10 # v1.0.210
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          prompt: |
+            This is a headless, one-shot CI run with no ability to receive an asynchronous notification after this turn ends. Whenever you spawn ANY subagent via the Agent tool during this run (including any the security-review skill spawns) — even when their own instructions say "in parallel" or "one message, both calls" — pass run_in_background: false on every Agent tool call so its result returns synchronously. Never assume a background task's completion will be delivered to you later; there is no later turn in this environment unless you are the one still running.
+
+            This is a scheduled read-only security audit of a clean checkout — there are no pending changes to review. Run /security-review over this fixed surface list: bin/, af_lib/, .githooks/, hooks/, .github/workflows/, .claude-plugin/ — the repo's executable and CI surface. Review against docs/SECURITY_PRINCIPLES.md's five concepts BY NAME: trust-boundary validation, secrets handling, injection and OWASP awareness, least privilege, dependency risk.
+
+            Write the full findings report — or "No findings", plus what was scanned either way — to scan-report.md at the repo root. Report only: never edit repo files, never commit, never open PRs or issues.
+          # Bash(git *) is retained because the built-in security-review
+          # skill's own flow runs git commands (rA8 — justified, not
+          # habitual); Write is present solely for scan-report.md, and
+          # contents: read means nothing written can reach the repo.
+          claude_args: >-
+            --max-turns 60 --max-budget-usd 3
+            --allowedTools "Read,Grep,Glob,Bash(git *),Write"
+      # Publish step (rC1+rC3): the agent cannot resolve
+      # $GITHUB_STEP_SUMMARY itself (an env var, not a Write-able path), so
+      # it writes scan-report.md and this plain shell step publishes it. A
+      # missing or empty report is a RED run — never a silent pass
+      # (ANTIPATTERNS 7); GitHub emails scheduled-workflow failures, the
+      # free notification channel. if: always() so a partial report from a
+      # capped run still surfaces before the red.
+      - name: publish scan report — red when absent
+        if: always()
+        run: |
+          if [ -s scan-report.md ]; then
+            cat scan-report.md >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "security scan produced no report — failing the run" >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi

@@ -76,6 +76,13 @@ def test_verifier_writes_acceptance_review():
     # (F-017 owns them).
     assert "docs/CODE_QUALITY.md" in v
     assert "cite any violated concept by name" in v
+    # F-019 co-change (content tripwire): the verifier also reviews against
+    # docs/SECURITY_PRINCIPLES.md — the Security bullet mirrors the
+    # Code-quality bullet's shape, so the pinned phrase appears in BOTH
+    # bullets. Positional + full assertions live in
+    # tests/test_security_principles.py (F-019 owns them).
+    assert "docs/SECURITY_PRINCIPLES.md" in v
+    assert v.count("cite any violated concept by name") == 2
 
     # C1 round-trip: the exact example block pinned in the agent file must
     # parse through the REAL gate parser — format drift on either side goes

@@ -75,6 +75,15 @@ def test_minimal_context_assembly():
                     "Illegal states", "Fail fast", "Naming", "Module size",
                     "complexity downward", "errors out of existence"):
         assert keyword in tw, keyword
+    # F-019 co-change (content tripwire): the five security lens lines ride
+    # INSIDE the pinned template too — same on-demand-read mechanic, so the
+    # EXACTLY-five inputs assertion stays true. Heading pinned AS SHIPPED
+    # (reworded from F-019's plan draft so the one-"for depth:"-line
+    # assertion in tests/test_code_quality_doc.py stays true — logged
+    # deviation, F-012 Notes 2026-09-08). Full lens assertions live in
+    # tests/test_security_principles.py (F-019's).
+    assert ("Security lenses — apply while coding; for depth, each names "
+            "docs/SECURITY_PRINCIPLES.md:") in tw
     # C8: assembly vs reference-following, stated once, plainly
     s = ws(SKILL)
     assert "R1 governs UP-FRONT context assembly" in s

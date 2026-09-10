@@ -1,0 +1,85 @@
+---
+title: Security Principles
+purpose: >
+  Five security lenses applied while code is written, reviewed, and
+  periodically re-scanned — by every implementer and fix subagent (five
+  standing lens lines in the implementing skill's spawn template), by the
+  verifier at /af:done as a per-requirement review input, and by the weekly
+  scheduled security scan.
+status: normative
+audience: [implementer subagents, fix subagents, verifiers, scheduled security scans, humans]
+---
+
+# Security Principles
+
+Written fresh for this framework: the old repo's universal security knowledge
+file played this role — the role is backported, the content is not.
+
+This list is CLOSED at five: a sixth concept is a deliberate F-019 spec
+evolution (a dated `[Discovered]` entry plus a decision), never a side effect
+of a review or fix. The file is capped at 6144 bytes, asserted by its test.
+It loads ON DEMAND, not always-on: the spawn template's five one-line lenses,
+the verifier's Security bullet, and the scheduled scan's prompt each carry a
+rule's short form and name this file for the full rules — unlike
+docs/ARCHITECTURE_PRINCIPLES.md, whose always-on panel-input cost is paid
+once per plan review, these references ride every implementer spawn, verifier
+run, and scan, which is why this doc stays read-on-demand and must never
+become a sixth context input. Platform-specific security concerns (keychain
+rules for mobile, injection surface for web, and the like) live in F-018's
+domain docs, which cross-reference this doc rather than restating it.
+
+## Trust-boundary validation
+
+Untrusted data is defined by where it entered, not by what it looks like:
+anything crossing into the system — user input, network responses, files,
+environment — stays untrusted until the boundary has judged it.
+
+- Trace every external input from entry point to use; know the full path
+  before trusting any step of it.
+- Validate and normalize at the boundary, once, and pass typed values
+  inward — inner code consumes proven values, never raw input.
+- A validation check repeated deep in the core is a smell: the boundary is
+  leaky or the type it emits is too loose.
+
+## Secrets handling
+
+A secret that touches the wrong surface is already leaked; the goal is to
+make the wrong surfaces unreachable, not to be careful near them.
+
+- Secrets never appear in code, logs, error messages, or version control.
+- Platform secure storage or injected configuration only — never a
+  hardcoded value, never a committed fallback.
+- A leaked secret is rotated, never quietly re-hidden: deleting the line
+  does not delete the history that carried it.
+
+## Injection and OWASP awareness
+
+Every place untrusted data meets an interpreter — SQL, shell, HTML, file
+paths — is an injection surface, and string concatenation is how it opens.
+
+- Use parameterized queries for SQL, and argument arrays — never
+  interpolated strings — for shell commands.
+- Apply context-aware escaping wherever untrusted data is rendered or
+  embedded: HTML bodies, attributes, URLs, file paths.
+- Review changes against the OWASP top ten by name — a named checklist
+  beats recall every time.
+
+## Least privilege
+
+Broad access is a standing liability: the blast radius of any compromise is
+exactly what the credential could touch, not what it was meant for.
+
+- Tokens, scopes, file permissions, and service accounts get the minimum
+  that works — start narrow, widen only on proof of need.
+- Broadening any grant is a logged decision, never a silent convenience.
+
+## Dependency risk
+
+Every dependency is code you ship without writing it; its transitive tree
+and its maintainers are part of your attack surface.
+
+- Always pin versions — a floating ref is an unreviewed future change.
+- Review what a new dependency pulls in before adopting it; prefer
+  maintained libraries over convenient ones.
+- Treat the lockfile diff as part of the review — that is where the real
+  change lives.
