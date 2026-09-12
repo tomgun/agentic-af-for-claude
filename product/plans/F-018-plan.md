@@ -225,29 +225,29 @@ Honest label carried in the module docstring: pytest asserts files and pinned st
 whether a panel actually LOADS a doc, a JIT pass actually RUNS, or a reviewer actually CITES
 a concern is R4-checkpoint + verifier + human territory — existence is never activation.
 
-- R1 `test_seeded_platform_docs_exist` — for each of the six pinned basenames: file exists
+- R1 `test_seeded_platform_docs_exist` (lands commit 2) — for each of the six pinned basenames: file exists
   under `docs/domain/`, nonempty, ≤10240 bytes; frontmatter carries `platform:`,
   `generated:`, `model:`, `sources:`; all six pinned `##` headings present. Genuinely
   asserts: the seeds exist with the pinned shape and provenance. Cannot assert: content
   quality or currency (human PR review owns that).
-- R2 `test_reviewers_document_loading_rule` — `agents/critic.md` and `agents/advocate.md`
+- R2 `test_reviewers_document_loading_rule` (lands commit 3) — `agents/critic.md` and `agents/advocate.md`
   each contain `docs/domain/` and the pinned fragment "adds `docs/domain/<platform>.md`";
   `agents/verifier.md` contains the pinned bullet lead "Platform fit:", the self-resolution
   fragment "yourself", and `docs/domain/`. Genuinely asserts: the rule text is present in
   all three. Cannot assert: an agent obeys it.
-- R3 `test_planning_skill_documents_jit_and_staleness` — `skills/planning/SKILL.md` contains
+- R3 `test_planning_skill_documents_jit_and_staleness` (lands commit 3) — `skills/planning/SKILL.md` contains
   the subsection heading "### Platform docs (domain knowledge)", the JIT fragments
   "BEFORE panel spawn" and "never a silent proceed" (C4), the slug-confirmation fragment
   "existing `docs/domain/` basenames" (C5), the staleness fragments "older than 90 days",
   the pinned git command, "UNCOMMITTED" (C6), and "Never a tracking file". Genuinely
   asserts: the rules are documented where the planner reads. Cannot assert: a real plan run
   executes them (R4's job).
-- Labeled extra guard `test_input_budget_exception_documented` (not R-mapped; the
-  F-016-test's labeled-extra precedent) — `docs/ARCHITECTURE_PRINCIPLES.md` contains "gated
+- Labeled extra guard `test_input_budget_exception_documented` (lands commit 3; not
+  R-mapped; the F-016-test's labeled-extra precedent) — `docs/ARCHITECTURE_PRINCIPLES.md` contains "gated
   exception" and still contains "never stack" and stays ≤8192 bytes; asserts the C1
   amendment landed without violating the doc's own cap. Cannot assert: reviewers reason
   from it.
-- Labeled extra guard `test_all_domain_docs_carry_pinned_shape` (round 2 C2; not R-mapped) —
+- Labeled extra guard `test_all_domain_docs_carry_pinned_shape` (lands commit 2; round 2 C2; not R-mapped) —
   globs EVERY `docs/domain/*.md` present, seeds and future JIT docs alike, and asserts the
   structural shape: ≤10240 bytes, the four frontmatter keys (`platform:`, `generated:`,
   `model:`, `sources:`), all six pinned `##` headings. This is what makes Design 0's "F-018
@@ -264,7 +264,41 @@ no "four inputs" strays) and `test_plan_command.py` ("exactly five inputs" in
 
 ## Commits
 
-1. `plan(F-018): reviewed plan — <panel outcome>` — this plan file + the feature file:
+**Re-planned 2026-09-12 after a build-discovered sequencing bug** (F-016 precedent,
+`cba9bd0` — same bug class, different cure). The bug lives outside the panel's five inputs,
+in `af_lib/checks.py` (`check_tests`, lines 105–130): `af check --all` executes EVERY
+non-manual requirement `test:` command of an in-progress feature, and R2/R3's node-scoped
+pytest commands have been pinned in the feature file since commit 1 — so the original
+commit 2 (docs + R1-only test file + `in-progress` flip) leaves the wall red with two exit-4
+findings naming R2/R3's missing nodes. Verified empirically at build time before any spawn
+or commit: pytest exits 4 on a missing node in an existing file. A second gap fixed here:
+`test_all_domain_docs_carry_pinned_shape` (round 2 C2) was assigned to no commit.
+
+F-016's cure — collapse to one atomic commit — does not fit: F-018's atomic set (six docs +
+test file + three agent files + SKILL.md + feature file) is 12 files, over the
+constitution's 5–10 ceiling, and R1's all-six floor is a human decision (2026-09-12) that
+cannot shrink it. What this re-plan replaces: the `backlog → in-progress` flip moves from
+the FIRST content commit (the build router's operational wording) to the LAST (commit 3) —
+a named, logged deviation (`product/decisions/LOG.md` line rides this re-plan's commit).
+The constitution's actual rule is fully honored: "status changes ride inside the feature's
+own PR — never separate state-flush commits" (CLAUDE.md) — the flip still rides a content
+commit in this PR; it rides the one whose diff makes every test command the flip activates
+green. Legality of the interim state, verified in code: `check_tests` binds at
+`ACTIVE = ("in-progress", "shipped")` (`checks.py:15`, `checks.py:111`) and the dead-glob
+rule likewise (round 2 C5), so commit 2 is wall-green with status untouched. Amending the
+router's flip-at-first wording itself is F-011/F-012 territory — a noted follow-up (the
+LOG line names it), never this PR's edit. Commit 3 grows 9 → 10 files (the feature file
+rides with the flip), superseding round 2 2A3's "9 files" batch note — the historical
+Review table stands unedited (rC2/rA7). An eleventh co-change file discovered at build time
+has no legal home in commit 3: that discovery is another named re-plan round, never a
+silent drop from the batch (rA8).
+
+Push discipline (head-state gate predicate, `gate.py:386-403`): `reverse_ownership` judges
+ownership by HEAD-side feature status, so a branch push whose head is commit 2 (F-018 still
+`backlog`) is a known CI red under `--strict` (unowned `docs/domain/`, unowned test file).
+The branch is first pushed — and the PR opened — only with commit 3 or later at head.
+
+1. (landed, `f091299`) `plan(F-018): reviewed plan — <panel outcome>` — this plan file + the feature file:
    dated Notes entry recording (a) the 2026-09-12 all-six seeding decision — floor raised
    from "at least two" to all six by the human, (b) the `cli-tool` JIT-leg candidate,
    (c) the Design-0 gate-semantics reading; R1's `must:` amended to the six pinned basenames
@@ -273,15 +307,41 @@ no "four inputs" strays) and `test_plan_command.py` ("exactly five inputs" in
    commit `1424b4e` left `status: "backlog"`, and the dead-glob rule binds only at
    `ACTIVE = ("in-progress", "shipped")` — unmatched owns globs are legal at backlog).
    2 files.
+1b. `plan(F-018): re-plan commits for green-wall sequencing — panel re-plan round, no
+   round 2` — this plan file (the 2026-09-12 amendment + the re-plan Review round) +
+   `product/decisions/LOG.md`: one dated deviation line recording (a) the flip-at-last
+   deviation and its rationale, (b) that this is the SECOND occurrence of the bug class
+   (F-016 re-plan `cba9bd0` was the first: plan-time-pinned node-scoped `test:` commands ×
+   multi-commit build × flip-at-first router wording) with the promotion trigger pinned —
+   a third occurrence makes amending the router's flip-at-first wording tracked work via a
+   dated Notes entry on the owning feature (F-011/F-012), never another per-plan deviation,
+   and (c) the per-commit status pins in entries 2–3. 2 files; feature status untouched
+   (rC1/rC4).
 2. `feat(F-018): seed six platform domain docs` — the six generated docs (each produced by a
    bounded research pass under the Design 1 bar, reviewed by the human in this PR) +
-   `tests/test_domain_knowledge.py` (R1 test) + the feature file (status → `in-progress`;
-   dead-glob rule satisfied: both owns globs now match files). 8 files.
+   `tests/test_domain_knowledge.py` carrying exactly two nodes:
+   `test_seeded_platform_docs_exist` (R1) and `test_all_domain_docs_carry_pinned_shape`
+   (round 2 C2's directory-wide guard — everything it asserts on lands in this batch).
+   Status stays `backlog` (re-plan deviation, preamble above): a flip here would activate
+   R2/R3's commands whose asserted surfaces land only in commit 3. Wall after this batch:
+   `af check --all --strict` runs no F-018 test command (backlog); both landed pytest nodes
+   pass under CI's full-suite run from this batch onward. The test module's docstring — the
+   Tests preamble's honest label ("existence is never activation") — lands WHOLE in this
+   commit: it describes the file's charter, never its current node count (rA5). Builder
+   step, not forecast (rC3): run `./bin/af check --all --strict` after this batch and halt
+   on any red — this run is the only observation point for a premature status flip.
+   7 files.
 3. `feat(F-018): wire platform-doc loading into panel, verifier, planning skill` —
    `agents/critic.md`, `agents/advocate.md`, `agents/verifier.md`,
    `skills/planning/SKILL.md`, `docs/ARCHITECTURE_PRINCIPLES.md` (C1 amendment),
-   `commands/plan.md`, `docs/workflow.md`, `docs/spec-format.md` +
-   `tests/test_domain_knowledge.py` (R2/R3 tests + budget-exception guard). 9 files.
+   `commands/plan.md`, `docs/workflow.md`, `docs/spec-format.md`,
+   `tests/test_domain_knowledge.py` (adds R2's node, R3's node, and
+   `test_input_budget_exception_documented`) + the feature file (status → `in-progress`,
+   riding the content commit that makes every activated test command green; dead-glob rule
+   satisfied — both owns globs match files from commit 2). 10 files — at the ceiling
+   exactly; the atomicity is forced by the wall (R2/R3's nodes and the surfaces they assert
+   on must co-land with the flip), not batch laziness. Builder step, not forecast (rC3):
+   run `./bin/af check --all --strict` after this batch and halt on any red.
 4. `chore(F-018): set R4 activation checkpoint blocker` — feature file only (F-019
    precedent). ACTIVATION CHECKPOINT (R4), between the last content commit and any shipped
    flip — existence is never activation. Contract: observe real `/af:plan` runs until BOTH
@@ -377,3 +437,42 @@ Panel closed at two rounds (max). Standing verdicts: critic `shippable-once-fixe
 named fixes applied above (planner self-attested, per the contract — residual trust:
 verifier cross-check + human merge review); advocate `yes`. No reject/no stands; the feature
 does not re-enter `blocked:` for panel reasons — commit 1 clears the plan-time blocker.
+
+### Re-plan round — 2026-09-12 (build-discovered sequencing bug; F-016 `cba9bd0` precedent)
+
+Trigger: /af:build F-018 halted before any spawn or commit — `check_tests`
+(`af_lib/checks.py:105-130`) runs every non-manual `test:` command at `in-progress`, so the
+original commit 2 (flip + R1-only test file) would leave the wall red with exit-4 findings
+naming R2/R3's missing pytest nodes (verified empirically); the round-2 shape guard also had
+no commit assignment. Amendment: flip moved to the LAST content commit (named, logged
+deviation — constitution honored, router wording deviated from), commit 2 re-cut to 7 files
+at `backlog`, commit 3 to 10 files carrying the flip, push/PR discipline pinned (head-state
+`reverse_ownership`, `gate.py:386-403`), every test node assigned a landing commit. Fresh
+panel, same five inputs. Critic: `verdict: shippable-once-fixed` (rC1–rC4; deviation judged
+sound and honestly labeled, atomic-collapse rejection arithmetically right, wiring-first
+alternative dominated — no wrongly-rejected cure; both batches wall-green as re-sequenced).
+Advocate: `verdict: yes` (rA1–rA9; pure re-sequencing, all closed-round fixes intact,
+ten-item protect set for the build — notably: flip rides commit 3, push/PR only from
+commit 3 at head, all-six seeding may not shrink for batch math, shape guard directory-wide
+in commit 2). All fixes accepted as suggested; no contested treatment → no round 2 of this
+cycle (max-2 respected within the cycle).
+
+| # | Finding (severity) | Disposition |
+|---|---|---|
+| rC1 | Re-plan commit named but not enumerated — LOG line has no delivery vehicle; deviation would ship unlogged (major) | Accepted, fix as suggested: entry 1b added (plan file + LOG.md, 2 files, status untouched), sequenced between landed commit 1 and commit 2. |
+| rC2 | Amendment silently contradicts round 2's 2A3 "commit 3 stays 9 files" (minor) | Accepted, fix as suggested (= rA7): supersession clause added to the preamble; historical table unedited. |
+| rC3 | Premature flip at commit 2 caught by nothing structural; interim red invisible end-to-end (minor) | Accepted, fix as suggested: the post-batch `af check --all --strict` run made an explicit builder step in commits 2 and 3, halt-on-red — pins existing build discipline where the router conflict bites; no new mechanism. |
+| rC4 | Router-wording follow-up is a LOG line with no recurrence trigger; bug class at two strikes (minor) | Accepted, fix as suggested: the 1b LOG line records second-occurrence status and pins the promotion trigger — third occurrence makes the router amendment tracked work on the owning feature (F-011/F-012). |
+| rA1 | Pure re-sequencing; every closed-round fix survives | Noted on the record; no change. |
+| rA2 | Deviation honest and proportionate; scope-cowardice trap (shrinking the seed set) refused by name | Noted on the record; no change. |
+| rA3 | Constitution honored in substance; LOG + F-011/F-012 deferral is the right weight | Noted on the record; no change. |
+| rA4 | Amendment closes round-2 gap (shape guard finally assigned) — strengthening, not accretion | Noted on the record; no change. |
+| rA5 | Docstring honest label now implicit; build agent must not trim it to commit 2's node count (minor) | Accepted, fix as suggested: "lands WHOLE" clause added to commit 2. |
+| rA6 | Push discipline is load-bearing and belongs in the protect set as-is | Honored: protect-set item 7; clause unchanged. |
+| rA7 | 2A3 supersession implicit (minor) | Accepted, merged with rC2. |
+| rA8 | Commit 3 at ceiling has zero slack — an 11th file means re-plan, never a silent drop (watch item) | Accepted as a pinned clause in the preamble; no mechanism. |
+| rA9 | No compensating-for-agent-behavior smell; cure adds no apparatus | Noted on the record; no change. |
+
+Re-plan round closed at one round. Standing verdicts: critic `shippable-once-fixed` with all
+four fixes applied above (planner self-attested — residual trust: verifier cross-check +
+human merge review); advocate `yes` with the ten-item protect set carried into the build.
