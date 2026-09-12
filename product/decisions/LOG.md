@@ -335,3 +335,19 @@
   in git as R5's Notes entry. The weekly human read is best-effort by budget; the
   structural signal is the publish step's nonzero exit when scan-report.md is missing or
   empty.
+- 2026-09-12 [decision] F-018 re-plan (green-wall sequencing): the `backlog → in-progress`
+  flip rides the LAST content commit, not the first — a named deviation from the build
+  router's flip-at-first wording, panel-reviewed (re-plan round, critic
+  shippable-once-fixed / advocate yes). Rationale: `check_tests` (af_lib/checks.py:105-130)
+  executes every non-manual requirement `test:` command at in-progress, and F-018's
+  node-scoped R2/R3 commands assert on surfaces spanning two content batches; the atomic
+  cure (F-016 precedent, cba9bd0) needs 12 files here — over the 5–10 ceiling, with the
+  all-six seeding floor a human decision that may not shrink. The constitution's actual
+  rule is honored: the flip rides a content commit inside the feature's own PR, never a
+  state-flush commit; it rides the commit whose diff greens every test command the flip
+  activates. Push discipline: branch first pushed / PR opened only with the flip commit at
+  head (reverse_ownership judges by HEAD-side status, gate.py:386-403). SECOND occurrence
+  of this bug class (F-016 was the first: plan-time-pinned node-scoped tests ×
+  multi-commit build × flip-at-first wording). Promotion trigger: a third occurrence makes
+  amending the router's flip-at-first wording tracked work — a dated Notes entry on the
+  owning feature (F-011/F-012) — never another per-plan deviation.

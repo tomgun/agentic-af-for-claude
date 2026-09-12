@@ -88,7 +88,7 @@ accretion — the pattern that killed the predecessor framework.
 
 | You type | What happens |
 |---|---|
-| `/af:plan F-NNN` | The `planning` skill drafts the plan and SAVES it to `product/plans/F-NNN-plan.md` before any review (plans are git artifacts, never conversation state), then spawns the `critic` and `advocate` subagents in parallel — fresh context, exactly five inputs each: the plan, the feature file, VISION.md, ANTIPATTERNS.md, docs/ARCHITECTURE_PRINCIPLES.md |
+| `/af:plan F-NNN` | The `planning` skill drafts the plan and SAVES it to `product/plans/F-NNN-plan.md` before any review (plans are git artifacts, never conversation state), then spawns the `critic` and `advocate` subagents in parallel — fresh context, exactly five inputs each: the plan, the feature file, VISION.md, ANTIPATTERNS.md, docs/ARCHITECTURE_PRINCIPLES.md, plus `docs/domain/<platform>.md` per matched `platforms:` entry |
 | `/af:plan F-NNN --panel <personas>` | Each named persona joins as an additional reviewer (same five inputs plus a one-line lens, P-numbered findings, same disposition table) alongside critic + advocate, never replacing them |
 
 Synthesis follows the pinned rule — accept findings, judge fixes, preserve

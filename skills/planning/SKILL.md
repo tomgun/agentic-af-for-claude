@@ -46,10 +46,49 @@ conversation state.
      compare their interfaces. Depth: docs/ARCHITECTURE_PRINCIPLES.md
    - General-purpose vs. special-purpose: push one caller's special case up
      into the caller. Depth: docs/ARCHITECTURE_PRINCIPLES.md
+
+   ### Platform docs (domain knowledge)
+
+   When the feature's `platforms:` field is set, these rules apply — the
+   Load rule's effect lands at step 1's context load; the JIT and staleness
+   decisions land before panel spawn (F-018).
+
+   - **Load rule**: resolve each `platforms:` entry to `docs/domain/<entry>.md`
+     at context-load time (step 1); matching is exact string equality between
+     the entry and the basename minus `.md`. More than two matched docs on
+     one feature is a named tradeoff line in the plan, never a silent load.
+   - **Staleness rule**: for each matched doc, check just-in-time from git —
+     `git log -1 --format=%cs -- docs/domain/<slug>.md` — and when the last
+     commit is older than 90 days, flag it: record a `STALE (last commit
+     YYYY-MM-DD)` line in the plan's Design section and offer the human a
+     re-research pass before panel spawn. Empty output (a doc on disk but
+     never committed — e.g. an aborted plan run's leftover) means the doc is
+     NOT yet knowledge: flag `UNCOMMITTED`, treat as unseeded, and confirm
+     with the human before use or regeneration. Never a tracking file, never
+     auto-regeneration.
+   - **JIT fallback rule**: when no matching doc exists, BEFORE panel spawn:
+     first list the existing `docs/domain/` basenames and surface
+     near-matches — a genuinely-new slug requires explicit human confirmation
+     before any research runs, so a typo never births a duplicate doc. Then
+     one bounded research pass: a single fresh subagent whose only write is
+     the new `docs/domain/<slug>.md`, following the pinned template and
+     content bar (actionable, tool-named, thresholded, 3–7 items per section;
+     generation-metadata frontmatter naming date, model, key sources;
+     WebSearch/WebFetch where available, sources recorded honestly —
+     `sources: ["model knowledge only — <model id>"]` when no external
+     research ran, never fabricated citations). The doc is committed
+     alongside the plan and human-reviewed in the same PR. Fail path: a
+     failed, empty, or off-template JIT pass HALTS before panel spawn and
+     escalates to the human — retry, proceed docless (a named Notes entry on
+     the feature), or drop the `platforms:` entry; never a silent proceed.
+   - **Panel input**: matched platform docs join each reviewer's spawn-prompt
+     input list — the five inputs plus `docs/domain/<slug>.md` per matched
+     platform (round 2 re-spawns carry the same set).
 3. **Panel, round 1**: spawn the `critic` and `advocate` subagents IN PARALLEL
    (one message, both calls), each with fresh context and exactly five inputs:
    the plan file, the feature file, product/VISION.md, docs/ANTIPATTERNS.md,
-   docs/ARCHITECTURE_PRINCIPLES.md.
+   docs/ARCHITECTURE_PRINCIPLES.md — plus `docs/domain/<platform>.md` for
+   each platform the feature's `platforms:` field matches.
    With `--panel <personas>`, spawn one additional reviewer per persona in the
    same message: same five inputs plus a one-line persona lens, findings
    numbered P1..Pn prefixed by the persona name, ending with the critic's
@@ -71,7 +110,8 @@ conversation state.
    `| # | Finding (severity) | Disposition |`
 
 6. **Round 2 — only when round 1 produced a blocker or contested finding.**
-   Re-spawn the reviewers as fresh instances with the same five inputs; the
+   Re-spawn the reviewers as fresh instances with the same inputs (including
+   any matched platform docs); the
    plan file now carries the revision plus the round-1 ## Review, and the
    reviewers are explicitly asked to verify the round-1 dispositions were
    honest. Round-2 findings gain rows in the same disposition table. Max 2

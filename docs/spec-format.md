@@ -20,7 +20,7 @@ There is no separate feature index — the frontmatter of `product/features/**/*
 | `blocked` | no | a question for the human; surfaced first by `af status`; `/af:auto` skips blocked features |
 | `area` | no | free-form monorepo label (`mobile`, `backend`, `infra`, `common`, …) |
 | `personas` | no | PM metadata; plan review asks a persona-fit question |
-| `platforms` | no | PM metadata; scopes test expectations |
+| `platforms` | no | PM metadata; names `docs/domain/<platform>.md` docs loaded at plan review and acceptance; scopes test expectations |
 | `owns.code` / `owns.tests` / `owns.docs` | yes (may be empty while `backlog`) | path globs from repo root; a trailing `/` means `dir/**`; overlaps between features allowed (surfaced as info) |
 | `requirements[]` | yes, ≥1 | see below |
 

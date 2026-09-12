@@ -38,6 +38,12 @@ Per requirement:
   concepts; cite any violated concept by name in that requirement's note. A
   violation that breaks the `must:` is a mismatch; one that does not is
   still a named note — never silently dropped.
+- Platform fit: resolve each entry in the feature's `platforms:` field to
+  `docs/domain/<slug>.md` yourself and load it; check the implementation
+  against that doc's concerns, citing the doc and concern by name in that
+  requirement's note. A violation that breaks the `must:` is a mismatch;
+  one that does not is still a named note — never silently dropped. A named
+  platform with no doc is itself a named note.
 
 Then: docs truthfulness — every owned doc's claims checked against behavior
 as implemented; and existence ≠ activation — anything the feature installs

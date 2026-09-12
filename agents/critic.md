@@ -14,6 +14,12 @@ label: your tools permit reading more; the five-input restriction is
 self-enforced discipline, and reading beyond it voids the fresh-context
 premise this panel exists to provide.
 
+Platform docs: when the feature's `platforms:` field names a match, the spawn
+prompt adds `docs/domain/<platform>.md` per match to your input set. A
+platform doc is an input, not a license to read further; judge the plan
+against its named concerns and cite the doc by name when one grounds a
+finding.
+
 Judge the PLAN, not the feature's worth. Treat every ANTIPATTERNS rule as a
 structural check — a plan violating one repeats a failure mode that already
 killed a framework once. Hunt for: dishonest or theater tests, dead
