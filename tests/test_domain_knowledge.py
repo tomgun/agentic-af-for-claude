@@ -89,3 +89,63 @@ def test_all_domain_docs_carry_pinned_shape():
     assert docs, "docs/domain/ holds no platform docs"
     for doc in docs:
         assert_pinned_shape(doc)
+
+
+def ws(text):
+    """Collapse whitespace so line-wrapped pins match; case preserved."""
+    return re.sub(r"\s+", " ", text)
+
+
+def test_reviewers_document_loading_rule():
+    # R2: critic, advocate, and verifier each document the platform-doc
+    # loading rule. Critic/advocate carry the pinned spawn-prompt fragment;
+    # the verifier carries the self-resolution bullet ("Platform fit:",
+    # resolving the `platforms:` field "yourself" — no orchestrator assembly
+    # seam to silently break). Genuinely asserts: the rule text is present in
+    # all three agent files. Cannot assert: an agent obeys it (R4-checkpoint
+    # + verifier + human territory).
+    for rel in ("agents/critic.md", "agents/advocate.md"):
+        t = ws((REPO / rel).read_text(encoding="utf-8"))
+        assert "docs/domain/" in t, rel
+        assert "adds `docs/domain/<platform>.md`" in t, rel
+    v = ws((REPO / "agents" / "verifier.md").read_text(encoding="utf-8"))
+    assert "Platform fit:" in v
+    assert "yourself" in v
+    assert "docs/domain/" in v
+
+
+def test_planning_skill_documents_jit_and_staleness():
+    # R3: skills/planning/SKILL.md documents the JIT fallback rule (bounded
+    # research pass, halt-and-escalate fail path, slug confirmation against
+    # existing basenames) and the staleness rule (90-day flag from the pinned
+    # git command, UNCOMMITTED handling, no tracking apparatus). Genuinely
+    # asserts: the rules are documented where the planner reads. Cannot
+    # assert: a real plan run executes them (R4's job).
+    raw = (REPO / "skills" / "planning" /
+           "SKILL.md").read_text(encoding="utf-8")
+    assert "### Platform docs (domain knowledge)" in raw
+    s = ws(raw)
+    for fragment in (
+        "BEFORE panel spawn",                                  # JIT ordering
+        "never a silent proceed",                              # C4 fail path
+        "existing `docs/domain/` basenames",                   # C5 typo guard
+        "older than 90 days",                                  # staleness
+        "git log -1 --format=%cs -- docs/domain/<slug>.md",    # pinned cmd
+        "UNCOMMITTED",                                         # C6 edge
+        "Never a tracking file",                               # no apparatus
+    ):
+        assert fragment in s, fragment
+
+
+def test_input_budget_exception_documented():
+    # Labeled extra guard (not R-mapped; F-016's labeled-extra precedent):
+    # docs/ARCHITECTURE_PRINCIPLES.md carries the C1 amendment — platform
+    # docs named as the gated exception to the five-input budget — without
+    # dropping the "never stack" rule or violating the doc's own 8192-byte
+    # always-on cap. Cannot assert: reviewers reason from it.
+    doc = REPO / "docs" / "ARCHITECTURE_PRINCIPLES.md"
+    raw = doc.read_text(encoding="utf-8")
+    assert len(raw.encode("utf-8")) <= 8192, len(raw.encode("utf-8"))
+    s = ws(raw)
+    assert "gated exception" in s
+    assert "never stack" in s

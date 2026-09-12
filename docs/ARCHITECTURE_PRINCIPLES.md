@@ -21,8 +21,11 @@ evolution (a dated `[Discovered]` entry plus a decision), never a side effect
 of a review or fix. The file is capped at 8192 bytes, asserted by its test.
 It loads always-on because it is cross-cutting design guidance in the same
 fixed-input role as docs/ANTIPATTERNS.md — not platform-specific knowledge,
-which stays contextually gated (F-018 territory). The panel's input budget is
-five: a sixth input must displace one, never stack.
+which stays contextually gated (F-018 territory). The panel's always-on input
+budget is five: a sixth always-on input must displace one, never stack;
+matched platform docs (`docs/domain/`, F-018) are the gated exception —
+loaded only on a `platforms:` match and budgeted by their own 10240-byte
+per-doc cap.
 
 ## Coupling and cohesion
 
