@@ -57,6 +57,7 @@ activation kills the old repo's wiring-theater failure mode.
   finding; check_budgets requires a schema-valid baseline (garbage never disables budgets);
   early not-a-git-repo guard before any writes; status flipped to in-progress in the
   implementation commit (the gate demanded it).
+- 2026-09-13 [Discovered] Adopter CI template gains permissions: contents: read (first security scan, F-019 R5 checkpoint 2026-09-13, Medium: the template declared no permissions block while the framework's own workflows do, so adopters' PR branches ran with the inherited default token). Same change as the framework's ci.yml in fix(F-002); af init --upgrade stages the new template as ci.yml.new for existing adopters by the designed path. R1's test node pins the block.
 
 ## Acceptance review
 

@@ -119,5 +119,7 @@ a crashed checker is a partial install, never a pass.
 The adopter template runs the wall (`./bin/af check --all --strict` with the
 diff gate on PR ranges and full-range re-gates on pushes) plus the `af status`
 degraded-marker step. The framework repo's own `ci.yml` legitimately differs — it
-also runs af's own pytest suite. The template is generated per adopter by init and
+also runs af's own pytest suite. Both declare a read-only token (`permissions:
+contents: read`): requirement tests execute repository code, so the token they can
+see grants nothing beyond checkout. The template is generated per adopter by init and
 is never a synced mirror of the framework's file.

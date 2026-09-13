@@ -72,6 +72,7 @@ def test_scaffold_and_wiring(tmp_path, capsys):
     assert "fetch-depth: 0" in ci and "./bin/af check --all --strict" in ci
     assert '--gate "${BASE}...HEAD"' in ci and "af status" in ci
     assert "pytest" not in ci
+    assert "permissions:" in ci and "contents: read" in ci  # read-only token, 2026-09-13 scan
     # CLAUDE.md: exactly 5 appended lines, marker INLINE in appended line 1
     new_claude = (root / "CLAUDE.md").read_text(encoding="utf-8")
     assert new_claude.startswith(old_claude)

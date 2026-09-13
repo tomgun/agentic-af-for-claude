@@ -55,6 +55,10 @@ exec ./bin/af check --fast --changed
 # (it also runs af's own pytest suite) — documented, never a synced mirror
 CI_YML = """\
 name: ci
+# Least privilege: the wall only checks out and runs checks, and requirement
+# tests execute repository code, so the token they can see stays read-only.
+permissions:
+  contents: read
 on:
   push:
     branches: [main]
