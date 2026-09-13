@@ -160,6 +160,10 @@ def test_scan_workflow_dispatchable():
                    "$GITHUB_STEP_SUMMARY", "exit 1", "contents: read",
                    ".claude-plugin/"):
         assert needle in y, needle
+    # The must says "no cron": a schedule trigger here can only ever go red in
+    # a repo that places no Claude credential in GitHub (F-019 Notes).
+    for absent in ("schedule:", "cron:"):
+        assert absent not in y, absent
     assert re.search(r"timeout-minutes:\s*\d+", y)
     assert re.search(r"--max-budget-usd\s+\d+", y)
     # The vendor pin is duplicated across two workflows by necessity

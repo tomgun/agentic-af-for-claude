@@ -2,10 +2,10 @@
 title: Security Principles
 purpose: >
   Five security lenses applied while code is written, reviewed, and
-  periodically re-scanned — by every implementer and fix subagent (five
+  re-scanned on demand — by every implementer and fix subagent (five
   standing lens lines in the implementing skill's spawn template), by the
   verifier at /af:done as a per-requirement review input, and by the
-dispatchable security scan (fired by hand, on GitHub or locally).
+  dispatchable security scan (fired by hand, on GitHub or locally).
 status: normative
 audience: [implementer subagents, fix subagents, verifiers, security scans, humans]
 ---
