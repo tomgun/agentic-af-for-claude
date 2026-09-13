@@ -37,7 +37,7 @@ the session's job, via af spec evolve; you never edit the feature file.
 Code-quality lenses — apply while coding; each names docs/CODE_QUALITY.md for depth:
   - Explicit dependencies: pass config/clock/db as arguments, nothing hidden; report any implicit dependency added (docs/CODE_QUALITY.md)
   - Functional core, imperative shell: decisions pure, I/O thin; flag any conditional logic added to the shell (docs/CODE_QUALITY.md)
-  - Keep one source of truth per fact: derive, never restate (docs/CODE_QUALITY.md)
+  - Keep one source of truth per fact: derive, never restate; comments say why, never what, and never change history — git owns it (docs/CODE_QUALITY.md)
   - Prefer duplication over the wrong abstraction: extract at the third real occurrence; report a would-be abstraction with fewer than three real call sites instead of adding a flag (docs/CODE_QUALITY.md)
   - Illegal states unrepresentable: model, don't validate; before adding a null check, say why the model could not prevent the state (docs/CODE_QUALITY.md)
   - Fail fast and loud: never swallow an error or default past a missing value (docs/CODE_QUALITY.md)

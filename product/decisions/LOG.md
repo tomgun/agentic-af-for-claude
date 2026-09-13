@@ -351,3 +351,10 @@
   multi-commit build × flip-at-first wording). Promotion trigger: a third occurrence makes
   amending the router's flip-at-first wording tracked work — a dated Notes entry on the
   owning feature (F-011/F-012) — never another per-plan deviation.
+- 2026-09-13 [F-017] Code-comment policy adopted as framework default: comments explain why, not
+  what; no change-history narration in code (git blame, commit messages, this LOG and ADRs own
+  history), one-line exception for load-bearing history; a fact stated once at its owning layer;
+  1-2 lines the norm. Trigger: the human observed Opus 5 sessions narrating code evolution in
+  comments. Home: docs/CODE_QUALITY.md rules under One source of truth and Naming as compression
+  plus the one-source-of-truth lens line short form (F-012 coordinated edit) -- not an eleventh
+  concept; pinned by tests/test_code_quality_doc.py.

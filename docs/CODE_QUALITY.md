@@ -65,6 +65,14 @@ in three places will one day be updated in two.
 - Search for an existing definition before adding any rule, price, limit,
   or status value.
 - Never merge two values only coincidentally equal today.
+- Code history has one home — git blame, commit messages, LOG.md, ADRs —
+  never a comment: no 'used to be', 'previously we sent X', 'renamed from Y',
+  'moved here in the refactor'. Write every comment as if the current code is
+  the only code that ever existed. One exception, one line: load-bearing
+  history — a trap someone will re-introduce, a constraint a human raised, an
+  upstream bug being worked around.
+- Say a fact once: not repeated across handler, use-case, and client — put it
+  at the layer that owns it.
 
 ## Duplication over wrong abstraction
 
@@ -116,6 +124,9 @@ A name that will not come is a design problem announcing itself early.
 - A name needing a comment to explain it has lost the plot — rename to what
   the comment says (displayName, not name plus a clarifying comment); a
   name must not omit part of what the function actually does.
+- Comments earn their place by saying what the code cannot: explain why, not
+  what — a comment restating the line below it is deleted; 1–2 lines is the
+  norm, and a comment longer than the code it describes belongs in docs/.
 
 ## Module size vs. context window
 
