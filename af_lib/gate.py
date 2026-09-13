@@ -12,7 +12,7 @@ from pathlib import Path
 
 from af_lib import spec
 from af_lib.checks import ACTIVE, Finding, glob_hits
-from af_lib.init import MODES
+from af_lib.init import MODES, PHASES, phase_valid
 
 DEFAULT_WIP = 2
 FEATURES_DIR = "product/features/"
@@ -232,17 +232,21 @@ def _wip_limit(root, head, touched, decisions, findings) -> int:
             # caught the day it's written, not the day F-013 first reads it
             wl = data.get("wip_limit") if isinstance(data, dict) else None
             mode = data.get("mode") if isinstance(data, dict) else None
+            phase = data.get("phase") if isinstance(data, dict) else None
             ok = (isinstance(data, dict) and data
-                  and set(data) <= {"wip_limit", "mode"})
+                  and set(data) <= {"wip_limit", "mode", "phase"})
             if wl is not None and (isinstance(wl, bool)
                                    or not isinstance(wl, int) or wl < 1):
                 ok = False
             if mode is not None and mode not in MODES:
                 ok = False
+            if phase is not None and not phase_valid(phase):
+                ok = False
             if not ok:
                 findings.append(Finding("wip_limit", AF_JSON,
                                         'schema: optional "wip_limit" (int >= 1) '
-                                        'and/or "mode" (' + "|".join(MODES) + ")"))
+                                        'and/or "mode" (' + "|".join(MODES) + ') '
+                                        'and/or "phase" (' + "|".join(PHASES) + ")"))
             elif isinstance(wl, int) and not isinstance(wl, bool):
                 limit = wl
     if AF_JSON in touched and not decisions:

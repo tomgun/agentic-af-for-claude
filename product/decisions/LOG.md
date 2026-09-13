@@ -406,3 +406,22 @@
   the plan's own +330–395 lands at ≈2709–2774; ≥200 headroom is the post-v1.0 reserve, and the
   shrink order stays as written for anything above 2800.
 
+- 2026-09-13 [decision] F-020 build commit 1 — the discovery phase. (1) Phase signal = one
+  committed key, `"phase": "discovery"` in `product/af.json`, next to `mode`/`wip_limit`; an
+  absent key IS the formal phase (`"formal"` is never a value), and an unparseable file or
+  unknown value is routed as formal — the strict phase — but never silently: `af check` emits a
+  `phase` finding, `af status` suffixes its header. Rejected: absence of `product/features/` as
+  the signal (any stray file flips the phase invisibly) and a `product/DISCOVERY.md` sentinel
+  (ANTIPATTERNS 6). (2) Budgets are keyed off the phase, not a baseline: in discovery
+  `check_budgets` is silent, accepted because discovery + feature files is red regardless, so
+  the key cannot buy budget relief for real work; the framework repo never carries the key.
+  (3) This repo's recorded exception to one-feature-one-PR: a graduation PR carries every
+  harvested feature, one review+flip commit per feature, `backlog → shipped` directly (WIP is
+  untouched — nothing passes through in-progress), licensed by the gate's genuine-adoption
+  check running in that PR's CI. The line `af init --graduate` appends to an adopter's LOG.md is
+  the adopter's record; this entry is ours. (4) The one exception to "init never overwrites":
+  graduation may replace a file every byte of which init itself wrote (the discovery ci.yml
+  with its marker commands unchanged), because init-owned bytes replacing init-owned bytes is
+  not rewriting a human edit; anything else is staged as `.new`. Build note: the plan's LOC
+  estimate held only after deduplicating the workflow head (`CI_HEAD` shared by the formal,
+  discovery and graduated ci.yml) — 2798 against the 2800 trigger, shrink list untouched.

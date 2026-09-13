@@ -9,9 +9,12 @@ import re
 import subprocess
 from pathlib import Path
 
-from af_lib import backlog, checks, spec
+from af_lib import backlog, checks, init, spec
 
 GH_TIMEOUT = 3
+PROTO_GLOB = "????-??-??-proto-*.md"
+_DECISION_RE = re.compile(r"^- \d{4}-\d{2}-\d{2} ")
+_ANSWERED = ("~~", "- [x]")
 _REVIEW_RE = re.compile(r"^##\s+Review\s*$(.*?)(?=^##\s|\Z)", re.M | re.S)
 
 
@@ -32,7 +35,7 @@ def _head_line(root) -> str:
 
 
 def _gh_prs(root):
-    """The ONLY gh touchpoint. Open PRs as gh's --json dicts; None = unavailable
+    """The formal render's ONLY gh touchpoint (the discovery render has _ci_line). Open PRs as gh's --json dicts; None = unavailable
     (missing gh, nonzero exit, timeout, bad JSON). gh caps files at 100/PR."""
     try:
         proc = subprocess.run(
@@ -174,8 +177,117 @@ def _feature_line(f, p) -> str:
     return f"{f.id} {f.status} {p or '-'} owns {counts}"
 
 
+def _proto_plans(root) -> list:
+    """(date, slug, path) newest first — the ONE proto-plan grammar
+    (product/plans/YYYY-MM-DD-proto-<slug>.md); nothing else in the exempt zone counts."""
+    plans = sorted((Path(root) / "product" / "plans").glob(PROTO_GLOB),
+                   key=lambda p: p.name, reverse=True)
+    return [(p.name[:10], p.name[17:-3], p) for p in plans]
+
+
+def _uncommitted(root) -> set:
+    """Repo-relative paths under product/plans that are untracked or modified."""
+    try:
+        porcelain = _git(root, "status", "--porcelain", "--", "product/plans")
+    except Exception:
+        return set()
+    return {ln[3:].split(" -> ")[-1].strip('"') for ln in porcelain.splitlines() if ln}
+
+
+def _open_lines(path) -> list:
+    """Non-blank lines under `## Open` (to the next `## ` or EOF), skipping fenced
+    blocks and answered lines (struck `~~`, checked `- [x]`)."""
+    out, on, fenced = [], False, False
+    for ln in path.read_text(encoding="utf-8", errors="replace").splitlines():
+        if ln.startswith("## "):
+            on = ln.strip() == "## Open"
+            continue
+        if not on:
+            continue
+        if ln.lstrip().startswith("```"):
+            fenced = not fenced
+            continue
+        if fenced or not ln.strip() or ln.lstrip().startswith(_ANSWERED):
+            continue
+        out.append(ln.strip())
+    return out
+
+
+def _ci_line(root, test_cmd) -> str:
+    """The session-start PULL check on discovery's one wall — render-only, never
+    an exit code or a build-route input. Precedence: unset command, missing
+    anchor, then gh's last run for the current branch (one returncode switch)."""
+    if test_cmd is None:
+        return "CI      test command marker missing — see docs/adoption.md"
+    if test_cmd == init.PLACEHOLDER_TEST:
+        return "CI      test command unset → ./bin/af init --discovery --test CMD"
+    try:
+        branch = _git(root, "rev-parse", "--abbrev-ref", "HEAD")
+        head = _git(root, "rev-parse", "HEAD")
+    except Exception:
+        return "CI      unknown (no commits yet)"
+    branch = _line(branch)
+    try:
+        proc = subprocess.run(["gh", "run", "list", "--branch", branch, "--limit", "1",
+                               "--json", "status,conclusion,url,headSha"],
+                              cwd=str(root), capture_output=True, text=True,
+                              timeout=GH_TIMEOUT)
+    except FileNotFoundError:
+        return "CI      unknown (gh not installed)"
+    except subprocess.TimeoutExpired:
+        return "CI      unknown (gh timed out)"
+    if proc.returncode != 0:
+        return f"CI      unknown (gh exit {proc.returncode} — run gh auth status)"
+    runs = json.loads(proc.stdout)  # gh --json; garbage here degrades the dashboard, loudly
+    if not isinstance(runs, list) or not runs or not isinstance(runs[0], dict):
+        return f"CI      no runs for {branch} (workflow runs on main pushes/PRs)"
+    run = runs[0]
+    verdict = _line(run.get("conclusion") or run.get("status") or "unknown")
+    where = "HEAD" if run.get("headSha") == head else "behind: not HEAD"
+    return f"CI      last run on {branch}: {verdict} ({where}) → {_line(run.get('url', ''))}"
+
+
+def _discovery_status(root) -> str:
+    """R3: phase, recent work, WIP, open questions, trail, the one wall, how to
+    graduate — never feature counts, queue, PRs or hooks (no features exist)."""
+    plans = _proto_plans(root)
+    wip = _uncommitted(root)
+    groups = [[_head_line(root) + " — DISCOVERY phase",
+               "  no specs, no owns gates · tests-pass CI is the only wall"]]
+    if plans:
+        groups.append(["Recent work"] + [f"  {d}  {_line(slug)}" for d, slug, _ in plans[:3]])
+    building = [f"  {d}  {_line(slug):<28} (uncommitted)" for d, slug, p in plans
+                if p.relative_to(root).as_posix() in wip]
+    if building:
+        groups.append(["WIP"] + building)
+    open_for = [f"  {_line(slug)}: {_line(q)}" for _, slug, p in plans for q in _open_lines(p)]
+    if open_for:
+        groups.append(["Open for you"] + open_for)
+    log = Path(root) / "product" / "decisions" / "LOG.md"
+    decisions = sum(1 for ln in log.read_text(encoding="utf-8", errors="replace").splitlines()
+                    if _DECISION_RE.match(ln)) if log.is_file() else 0
+    test_cmd = init.discovery_test_command(root)
+    block = [f"Trail   proto-plans {len(plans)} · decisions {decisions} · ideas "
+             f"{len(backlog.parse(root).ideas)}", _ci_line(root, test_cmd)]
+    block.append("Test    " + ("marker missing — see docs/adoption.md" if test_cmd is None
+                               else "unset → ./bin/af init --discovery --test CMD"
+                               if test_cmd == init.PLACEHOLDER_TEST else _line(test_cmd)))
+    findings, _ = checks.run_checks(root, mode="fast")
+    if findings:
+        block.append(f"Checks  {len(findings)} finding(s)")
+        block += [f"  {f.check}: {checks._rel(f.path, root)}: {_line(f.message)}"
+                  for f in findings[:3]]
+    else:
+        block.append("Checks  ok")
+    groups += [block, [f"Graduate when ready: {init.GRADUATE_CMD}"]]
+    return "\n\n".join("\n".join(g) for g in groups)
+
+
 def build_status(root, verbose=False) -> str:
     root = Path(root)
+    phase = init.read_phase(root)
+    if phase == "discovery":
+        return _discovery_status(root)
     features, errors = spec.load_features(root)
     prs = _gh_prs(root)
     derived = [(f,) + _position(root, f, prs) for f in features]
@@ -183,7 +295,8 @@ def build_status(root, verbose=False) -> str:
     def ids(pos):
         return [f.id for f, p, _ in derived if p == pos]
 
-    out = [_head_line(root)]
+    # INVALID af.json is routed as formal (strict) but announced, never silent
+    out = [_head_line(root) + (" — phase: INVALID af.json" if phase is init.INVALID else "")]
     blocked = [f for f, p, _ in derived if p == "awaiting-human"]
     if blocked:
         out.append(f"blocked ({len(blocked)}):")

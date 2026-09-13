@@ -1,7 +1,7 @@
 ---
 id: "F-020"
 title: "Prototype-first lifecycle (discovery phase and graduation)"
-status: "backlog"
+status: "in-progress"
 parent: null
 blocked: null
 personas: ["solo developer or small team starting a new product (e.g. a game) as a prototype", "the same team later deciding the product is real and must stop breaking silently"]

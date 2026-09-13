@@ -2,7 +2,9 @@
 CLAUDE.md append, baseline, vendored checker — then self-verified activation
 (existence != activation). Every step is idempotent (exists -> skip:); only
 --upgrade writes updates, and only to <path>.new (originals are never touched;
-a later --upgrade may overwrite a stale .new). Contract: docs/adoption.md."""
+a later --upgrade may overwrite a stale .new). One exception, provable: graduation
+may replace a file every byte of which init itself wrote. F-020 adds the two phase
+transitions (--discovery, --graduate) and owns the phase truth. Contract: docs/adoption.md."""
 from __future__ import annotations
 
 import json
@@ -10,6 +12,7 @@ import os
 import re
 import stat
 import subprocess
+from datetime import date
 from pathlib import Path
 
 SRC_LIB = Path(__file__).resolve().parent          # the running checker's own source
@@ -22,6 +25,15 @@ MARKETPLACE = "agentic-af"                          # F-007: the plugin referenc
 PLUGIN_KEY = "af@agentic-af"
 GH_SOURCE = {"source": {"source": "github", "repo": "tomgun/agentic-af-for-claude"}}
 MODES = ("tech-lead", "visionary", "autonomous")    # ADR-002 spectrum; F-013 consumes
+PHASES = ("discovery",)                             # absent key IS the formal phase
+INVALID = object()                                  # read_phase: unparseable/unknown — routed as formal, never silent
+GRADUATE_CMD = "./bin/af init --graduate"
+DISCOVERY_TEST_MARKER = "# af-test-command"
+DISCOVERY_SETUP_MARKER = "# af-setup-command"
+PLACEHOLDER_TEST = ('echo "af: set this project\'s test command — '
+                    'af init --discovery --test CMD" && exit 1')
+PLACEHOLDER_SETUP = "true  # af: dependency install — af init --discovery --setup CMD"
+TEST_TIMEOUT = 300
 _SUMMARY_RE = re.compile(r"^af check: \d+ finding\(s\)$")
 
 LOG_HEADER = "# Decision log (append-only; entries committed with the work they belong to)\n"
@@ -42,6 +54,48 @@ means code + tests + docs all match the spec (see the framework's docs/adoption.
 Escalate via `blocked:` in the feature file; waive sync gaps with `Sync-Waived:` trailers.
 """
 
+VISION_SKEL = """\
+# Vision (discovery draft — rough is fine; graduation harvests from it)
+
+## What & why
+<one paragraph: the product idea and the problem it solves>
+
+## Who
+<named roles, never "users">
+
+## Not now
+<what this prototype deliberately ignores>
+"""
+
+# discovery: tests-only wall, no af step. Block scalars keep a command holding
+# `: `, `#` or quotes from breaking the YAML; the marker lines are the one anchor
+# discovery_test_command/discovery_setup_command resolve.
+TEST_JOB = """\
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # af: this project's tests — in discovery the ONE wall (no af check, no gate).
+      # Graduation keeps this job and adds the adopter wall above it.
+      # af-setup-command
+      - run: |
+          {setup}
+      # af-test-command
+      - run: |
+          {test}
+"""
+
+# exactly 5 lines, marker INLINE in line 1; names the /af: route on purpose —
+# the discovery phase's whole value IS that route (named deviation from F-005 A5)
+CLAUDE_DISCOVERY_BLOCK = """\
+## Agentic AF <!-- af --> — DISCOVERY phase: prototype under principles; no specs, no owns gates yet
+Run `./bin/af status` first each session — it shows the phase, recent proto-plans, open questions.
+Build every prototype task with `/af:build "<task>"`: proto-plan first, test first, one LOG line.
+Later work → `product/BACKLOG.md` Ideas; decisions → `product/decisions/LOG.md`; no feature files.
+Graduate to specs + gates: `./bin/af init --graduate`, then `/af:spec --harvest`, `/af:done --harvest`.
+"""
+DISCOVERY_BLOCK_PREFIX = CLAUDE_DISCOVERY_BLOCK.split(":")[0]
+
 HOOK_T = """\
 #!/usr/bin/env bash
 # {name} hook installed by af init — the deterministic wall (see docs/adoption.md
@@ -52,11 +106,13 @@ exec ./bin/af check --fast --changed
 """
 
 # adopter CI template: the framework repo's own ci.yml legitimately differs
-# (it also runs af's own pytest suite) — documented, never a synced mirror
-CI_YML = """\
+# (it also runs af's own pytest suite) — documented, never a synced mirror.
+# ONE head for every init-written workflow: formal = wall job, discovery =
+# project-test job, graduated = both.
+CI_HEAD = """\
 name: ci
-# Least privilege: the wall only checks out and runs checks, and requirement
-# tests execute repository code, so the token they can see stays read-only.
+# Least privilege: these jobs only check out, run checks and the project's own
+# tests, so the token they can see stays read-only.
 permissions:
   contents: read
 on:
@@ -65,6 +121,9 @@ on:
   pull_request:
     branches: [main]
 jobs:
+"""
+
+CI_YML = CI_HEAD + """\
   wall:
     runs-on: ubuntu-latest
     steps:
@@ -189,10 +248,10 @@ def _githooks(root: Path) -> None:
     _say("did: git config core.hooksPath .githooks")
 
 
-def _claude(root: Path) -> None:
+def _claude(root: Path, block: str = CLAUDE_BLOCK) -> None:
     p = root / "CLAUDE.md"
     if not p.is_file():
-        p.write_text(CLAUDE_BLOCK, encoding="utf-8")
+        p.write_text(block, encoding="utf-8")
         _say("did: CLAUDE.md (created, 5 lines)")
         return
     text = p.read_text(encoding="utf-8")
@@ -201,7 +260,7 @@ def _claude(root: Path) -> None:
         return
     if text and not text.endswith("\n"):
         text += "\n"
-    p.write_text(text + CLAUDE_BLOCK, encoding="utf-8")
+    p.write_text(text + block, encoding="utf-8")
     _say("did: CLAUDE.md (+5 lines, marker-guarded)")
 
 
@@ -213,12 +272,10 @@ def _baseline(root: Path) -> None:
     if not _pre_adoption(root):
         _say("skip: baseline (feature files exist — not a pre-adoption state)")
         return
-    proc = subprocess.run(["git", "rev-parse", "--verify", "HEAD^{commit}"],
-                          cwd=str(root), capture_output=True, text=True)
-    if proc.returncode != 0:
+    sha = _head_sha(root)
+    if sha is None:
         _say("skip: no HEAD yet (commit first, rerun af init)")
         return
-    sha = proc.stdout.strip()
     p.write_text(json.dumps({"commit": sha}) + "\n", encoding="utf-8")
     _say(f"did: product/baseline.json ({sha[:12]} — the adoption commit's parent)")
 
@@ -236,6 +293,85 @@ def _read_json_object(p: Path, label: str):
         _say(f"skip: {label} (not a JSON object — fix by hand, nothing written)")
         return False
     return data
+
+
+def phase_valid(value) -> bool:
+    """The ONE af.json phase predicate (gate._wip_limit imports it too)."""
+    return value in PHASES
+
+
+def read_phase(root):
+    """"discovery" | None (absent file/key = formal) | INVALID (unparseable, non-object,
+    unknown value) — routed as the strict formal phase by callers, never silently."""
+    p = Path(root) / "product" / "af.json"
+    if not p.exists():
+        return None
+    try:
+        data = json.loads(p.read_text(encoding="utf-8"))
+    except (ValueError, OSError):
+        return INVALID
+    if not isinstance(data, dict):
+        return INVALID
+    if "phase" not in data:
+        return None
+    return data["phase"] if phase_valid(data["phase"]) else INVALID
+
+
+def _command_index(lines: list, marker: str):
+    """First non-blank line after the `run: |` following the marker; None if absent."""
+    for i, ln in enumerate(lines):
+        if ln.strip() != marker:
+            continue
+        if i + 1 < len(lines) and lines[i + 1].strip() == "- run: |":
+            for j in range(i + 2, len(lines)):
+                if lines[j].strip():
+                    return j
+        return None
+    return None
+
+
+def _marker_command(root: Path, marker: str):
+    p = root / CI_PATH
+    if not p.is_file():
+        return None
+    lines = p.read_text(encoding="utf-8").splitlines()
+    idx = _command_index(lines, marker)
+    return lines[idx].strip() if idx is not None else None
+
+
+def discovery_test_command(root):
+    """The test command CI runs — resolved here only; status renders it. None = no anchor."""
+    return _marker_command(Path(root), DISCOVERY_TEST_MARKER)
+
+
+def discovery_setup_command(root):
+    return _marker_command(Path(root), DISCOVERY_SETUP_MARKER)
+
+
+def _set_marker_command(root: Path, marker: str, placeholder: str, cmd: str,
+                        label: str) -> None:
+    """Rerun with a flag: only the placeholder line is replaced — the flag loses to a set file."""
+    p = root / CI_PATH
+    lines = p.read_text(encoding="utf-8").splitlines()
+    idx = _command_index(lines, marker)
+    if idx is None:
+        _say(f"skip: ci.yml {label} command marker missing — edit {CI_PATH} by hand")
+    elif lines[idx].strip() != placeholder:
+        _say(f"skip: ci.yml {label} command already set ({lines[idx].strip()}) — "
+             f"--{label} not applied; edit {CI_PATH} by hand")
+    else:
+        lines[idx] = lines[idx].replace(placeholder, cmd)
+        p.write_text("\n".join(lines) + "\n", encoding="utf-8")
+        _say(f"did: ci.yml {label} command set")
+
+
+def expected_ci(root: Path) -> str:
+    """The adopter wall, plus the project-test job whenever a test anchor exists."""
+    test = discovery_test_command(root)
+    if test is None:
+        return CI_YML
+    setup = discovery_setup_command(root) or PLACEHOLDER_SETUP
+    return CI_YML + TEST_JOB.format(setup=setup, test=test)
 
 
 def _plugin_ref(root: Path) -> None:
@@ -321,11 +457,18 @@ def _vendor(root: Path) -> None:
     _say(f"{verb}: vendored checker ({copied} copied, {same} identical)")
 
 
+def _stage(root: Path, path: Path, blob: bytes) -> None:
+    """<path>.new + diff instruction — the one staging convention; the original is untouched."""
+    path.with_name(path.name + ".new").write_bytes(blob)
+    rel = path.relative_to(root).as_posix()
+    _say(f"did: staged {rel}.new — review with: diff {rel} {rel}.new")
+
+
 def _upgrade(root: Path) -> None:
     """R5: differing targets are staged as <path>.new + a diff instruction.
     Originals are NEVER touched; .new files are staging artifacts a later
     --upgrade may overwrite (C7: 'never overwrites' means the originals)."""
-    managed = [(root / CI_PATH, CI_YML.encode()),
+    managed = [(root / CI_PATH, expected_ci(root).encode()),
                (root / ".githooks" / "pre-commit", HOOK_T.format(name="pre-commit").encode()),
                (root / ".githooks" / "pre-push", HOOK_T.format(name="pre-push").encode())]
     managed += [(dst, src.read_bytes()) for src, dst in _vendor_pairs(root)]
@@ -333,12 +476,42 @@ def _upgrade(root: Path) -> None:
     for path, blob in managed:
         if not path.exists() or path.read_bytes() == blob:
             continue
-        path.with_name(path.name + ".new").write_bytes(blob)
-        rel = path.relative_to(root).as_posix()
-        _say(f"did: staged {rel}.new — review with: diff {rel} {rel}.new")
+        _stage(root, path, blob)
         staged += 1
     if not staged:
         _say("skip: upgrade (all managed files match the current templates/source)")
+
+
+def _probe_plugin(root: Path, fails: list) -> None:
+    """F-007 R5: the SPECIFIC entry, not key presence — a present-but-empty map would be
+    silent non-install. Explicit false is user intent (init never writes false): noted."""
+    try:
+        sdata = json.loads((root / SETTINGS).read_text(encoding="utf-8"))
+        val = sdata.get("enabledPlugins", {}).get(PLUGIN_KEY) \
+            if isinstance(sdata, dict) else None
+        if val is False:
+            _say(f"note: enabledPlugins[{PLUGIN_KEY}] explicitly disabled (user intent)")
+        elif val is not True:
+            fails.append(f'enabledPlugins["{PLUGIN_KEY}"] entry missing in {SETTINGS}')
+    except (OSError, ValueError, AttributeError):
+        fails.append(f"{SETTINGS} missing or unparseable")
+
+
+def _probe_bin_af(root: Path) -> list:
+    af = root / "bin" / "af"
+    if not af.is_file():
+        return ["bin/af missing"]
+    if not os.access(af, os.X_OK):
+        return ["bin/af not executable"]
+    return []
+
+
+def _report_fails(fails: list) -> bool:
+    for f in fails:
+        _say(f"self-verify: FAIL — {f}")
+    if fails:
+        _say("self-verify: partial install (existence is not activation) — exit 1")
+    return bool(fails)
 
 
 def self_verify(root) -> int:
@@ -361,29 +534,13 @@ def self_verify(root) -> int:
             fails.append(f".githooks/{name} not executable")
     if not (root / CI_PATH).is_file():
         fails.append(f"{CI_PATH} missing")
-    # F-007 R5 pull-check: the SPECIFIC entry, not mere key presence — a green
-    # self-verify over a merely-present enabledPlugins map would be silent
-    # non-install. Explicit false is user intent (init never writes false):
-    # noted, not failed.
-    try:
-        sdata = json.loads((root / SETTINGS).read_text(encoding="utf-8"))
-        val = sdata.get("enabledPlugins", {}).get(PLUGIN_KEY) \
-            if isinstance(sdata, dict) else None
-        if val is False:
-            _say(f"note: enabledPlugins[{PLUGIN_KEY}] explicitly disabled (user intent)")
-        elif val is not True:
-            fails.append(f'enabledPlugins["{PLUGIN_KEY}"] entry missing in {SETTINGS}')
-    except (OSError, ValueError, AttributeError):
-        fails.append(f"{SETTINGS} missing or unparseable")
-    af = root / "bin" / "af"
-    if not af.is_file():
-        fails.append("bin/af missing")
-    elif not os.access(af, os.X_OK):
-        fails.append("bin/af not executable")
-    if fails:
-        for f in fails:
-            _say(f"self-verify: FAIL — {f}")
-        _say("self-verify: partial install (existence is not activation) — exit 1")
+    _probe_plugin(root, fails)
+    fails += _probe_bin_af(root)
+    claude = root / "CLAUDE.md"
+    if claude.is_file() and DISCOVERY_BLOCK_PREFIX in claude.read_text(encoding="utf-8"):
+        fails.append("CLAUDE.md still carries the discovery block; replace it with "
+                     "the formal 5 lines, then rerun ./bin/af init")
+    if _report_fails(fails):
         return 1
     hook = subprocess.run([str(root / ".githooks" / "pre-commit")], cwd=str(root),
                           capture_output=True, text=True, timeout=300)
@@ -402,14 +559,159 @@ def self_verify(root) -> int:
     return 1
 
 
-def run_init(root, upgrade=False, mode=None) -> int:
-    """The 10 idempotent steps (docs/adoption.md); exit = self-verify's verdict."""
-    root = Path(root)
-    probe = subprocess.run(["git", "rev-parse", "--git-dir"], cwd=str(root),
-                           capture_output=True)
-    if probe.returncode != 0:  # guard BEFORE any writes: no scaffold-then-crash
-        raise RuntimeError("not a git repository — run `git init` first "
-                           "(af init wrote nothing)")
+def _head_sha(root: Path):
+    proc = subprocess.run(["git", "rev-parse", "--verify", "HEAD^{commit}"],
+                          cwd=str(root), capture_output=True, text=True)
+    return proc.stdout.strip() if proc.returncode == 0 else None
+
+
+def _claude_block_state(root: Path) -> str:
+    """absent | discovery (verbatim block) | other (formal or edited)."""
+    p = root / "CLAUDE.md"
+    text = p.read_text(encoding="utf-8") if p.is_file() else ""
+    if MARKER not in text:
+        return "absent"
+    return "discovery" if CLAUDE_DISCOVERY_BLOCK in text else "other"
+
+
+def _phase_key(root: Path, mode) -> None:
+    """Entry-level merge of phase (+ mode) into product/af.json; the gate validates both."""
+    p = root / "product" / "af.json"
+    data = _read_json_object(p, "product/af.json")
+    if data is False:
+        return
+    data = data or {}
+    want = dict(data, phase="discovery", **({"mode": mode} if mode else {}))
+    if want == data:
+        _say("skip: product/af.json (phase already discovery)")
+        return
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(json.dumps(want) + "\n", encoding="utf-8")
+    _say("did: product/af.json phase = discovery")
+
+
+def _run_test_once(root: Path, cmd: str) -> None:
+    """Informational, never the verdict: a shell line run BY a shell with GitHub's `run:`
+    semantics; stdin closed so a prompting suite cannot hang the session."""
+    _say(f"note: running test command once (timeout {TEST_TIMEOUT} s)")
+    try:
+        proc = subprocess.run(["bash", "-e", "-o", "pipefail", "-c", cmd], cwd=str(root),
+                              stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                              stderr=subprocess.STDOUT, text=True, timeout=TEST_TIMEOUT)
+    except subprocess.TimeoutExpired:
+        _say(f"note: test command timed out after {TEST_TIMEOUT} s")
+        return
+    for ln in proc.stdout.splitlines()[-10:]:
+        _say(f"    {ln}")
+    _say(f"note: test command exited {proc.returncode}")
+
+
+def self_verify_discovery(root: Path, ran_test: bool) -> int:
+    """Probe the scaffold, then EXECUTE the vendored checker — a 'no features found' red
+    here means it did not read the phase (existence is not activation)."""
+    fails = []
+    if read_phase(root) != "discovery":
+        fails.append("product/af.json does not record the discovery phase")
+    if not (root / CI_PATH).is_file():
+        fails.append(f"{CI_PATH} missing")
+    _probe_plugin(root, fails)
+    fails += _probe_bin_af(root)
+    if _claude_block_state(root) == "absent":
+        fails.append("CLAUDE.md lacks the af block")
+    if _report_fails(fails):
+        return 1
+    chk = subprocess.run([str(root / "bin" / "af"), "check", "--fast"], cwd=str(root),
+                         capture_output=True, text=True, timeout=TEST_TIMEOUT)
+    if chk.returncode != 0:
+        tail = (chk.stdout.strip() or chk.stderr.strip() or "no output").splitlines()[-1]
+        _say(f"self-verify: FAIL — vendored `af check --fast` exited {chk.returncode}: {tail}")
+        return 1
+    _say("did: self-verify (vendored checker reads the discovery phase)")
+    cmd = discovery_test_command(root)
+    if cmd == PLACEHOLDER_TEST:
+        _say("note: CI test command is the placeholder — CI is red until set")
+    elif cmd is not None and ran_test:
+        _run_test_once(root, cmd)
+    return 0
+
+
+def _run_discovery(root: Path, mode, test_cmd, setup_cmd) -> int:
+    """R1: gate-free artifacts + tests-only CI; no features, baseline or hooks."""
+    if _feature_files(root) or (root / "product" / "baseline.json").exists() \
+            or (root / ".githooks").exists() or _claude_block_state(root) == "other":
+        raise RuntimeError("already af-managed — discovery is for a pre-adoption "
+                           "repo (af init wrote nothing)")
+    _write(root / "product" / "VISION.md", VISION_SKEL, "product/VISION.md")
+    _write(root / "product" / "decisions" / "LOG.md", LOG_HEADER,
+           "product/decisions/LOG.md")
+    _write(root / "product" / "BACKLOG.md", BACKLOG_SKEL, "product/BACKLOG.md")
+    (root / "product" / "plans").mkdir(parents=True, exist_ok=True)
+    _write(root / ".gitignore", GITIGNORE, ".gitignore")
+    ci = CI_HEAD + TEST_JOB.format(setup=setup_cmd or PLACEHOLDER_SETUP,
+                                   test=test_cmd or PLACEHOLDER_TEST)
+    if not _write(root / CI_PATH, ci, CI_PATH):
+        if test_cmd:
+            _set_marker_command(root, DISCOVERY_TEST_MARKER, PLACEHOLDER_TEST, test_cmd, "test")
+        if setup_cmd:
+            _set_marker_command(root, DISCOVERY_SETUP_MARKER, PLACEHOLDER_SETUP, setup_cmd,
+                                "setup")
+    _claude(root, CLAUDE_DISCOVERY_BLOCK)
+    _plugin_ref(root)
+    _phase_key(root, mode)
+    _vendor(root)
+    return self_verify_discovery(root, ran_test=bool(test_cmd))
+
+
+def _run_graduate(root: Path, today: str) -> int:
+    """R5: discovery → formal, one way; every precondition refuses BEFORE the first write."""
+    phase = read_phase(root)
+    if phase is INVALID:
+        raise RuntimeError("product/af.json is unparseable or carries an unknown phase "
+                           "— fix the file; af init wrote nothing")
+    if phase != "discovery":
+        raise RuntimeError("not in discovery phase — nothing to graduate; af init wrote nothing")
+    if _feature_files(root):
+        raise RuntimeError("feature files exist in a discovery repo — remove or relocate "
+                           "them, then rerun")
+    if _claude_block_state(root) == "other":
+        raise RuntimeError("the af block in CLAUDE.md was edited — restore the 5-line "
+                           "discovery block or delete the af block, then rerun")
+    sha = _head_sha(root)
+    if sha is None:
+        raise RuntimeError("no commits yet — commit the prototype, then rerun "
+                           + GRADUATE_CMD)
+    _say("note: if interrupted after this point, finish with ./bin/af init")
+    p = root / "product" / "af.json"
+    data = json.loads(p.read_text(encoding="utf-8"))
+    del data["phase"]
+    p.write_text(json.dumps(data) + "\n", encoding="utf-8") if data else p.unlink()
+    _say("did: product/af.json (phase dropped" + (")" if data else " — file removed, no keys left)"))
+    log = root / "product" / "decisions" / "LOG.md"
+    text = log.read_text(encoding="utf-8") if log.is_file() else LOG_HEADER
+    line = (f"- {today} [graduate] discovery → formal; baseline {sha[:12]}; harvest next "
+            f"(/af:spec --harvest, then /af:done --harvest); the graduation PR carries every "
+            f"harvested feature — logged exception to one-feature-one-PR (F-020)\n")
+    log.write_text(text + ("" if text.endswith("\n") else "\n") + line, encoding="utf-8")
+    _say("did: product/decisions/LOG.md (+1 [graduate] line)")
+    claude = root / "CLAUDE.md"
+    if _claude_block_state(root) == "discovery":
+        claude.write_text(claude.read_text(encoding="utf-8")
+                          .replace(CLAUDE_DISCOVERY_BLOCK, CLAUDE_BLOCK), encoding="utf-8")
+        _say("did: CLAUDE.md (discovery block → formal block)")
+    ci = root / CI_PATH
+    if ci.is_file():
+        own = CI_HEAD + TEST_JOB.format(setup=discovery_setup_command(root),
+                                                  test=discovery_test_command(root))
+        if ci.read_text(encoding="utf-8") == own:  # every byte is init's own
+            ci.write_text(expected_ci(root), encoding="utf-8")
+            _say("did: ci.yml (discovery → adopter wall + project tests)")
+        else:
+            _stage(root, ci, expected_ci(root).encode())
+            _say("todo: apply ci.yml.new before /af:done --harvest")
+    return _run_formal(root, upgrade=False, mode=None)
+
+
+def _run_formal(root: Path, upgrade: bool, mode) -> int:
     _scaffold(root)
     _githooks(root)
     _write(root / CI_PATH, CI_YML, CI_PATH)
@@ -421,3 +723,23 @@ def run_init(root, upgrade=False, mode=None) -> int:
     if upgrade:
         _upgrade(root)
     return self_verify(root)
+
+
+def run_init(root, upgrade=False, mode=None, discovery=False, graduate=False,
+             test_cmd=None, setup_cmd=None) -> int:
+    """The idempotent steps (docs/adoption.md); exit = self-verify's verdict.
+    Deliberate refusals raise RuntimeError with nothing written."""
+    root = Path(root)
+    probe = subprocess.run(["git", "rev-parse", "--git-dir"], cwd=str(root),
+                           capture_output=True)
+    if probe.returncode != 0:  # guard BEFORE any writes: no scaffold-then-crash
+        raise RuntimeError("not a git repository — run `git init` first "
+                           "(af init wrote nothing)")
+    if discovery:
+        return _run_discovery(root, mode, test_cmd, setup_cmd)
+    if graduate:
+        return _run_graduate(root, date.today().isoformat())
+    if read_phase(root) == "discovery":  # a formal init here would strand the repo
+        raise RuntimeError(f"repo is in the discovery phase — graduate with {GRADUATE_CMD} "
+                           "(af init wrote nothing)")
+    return _run_formal(root, upgrade, mode)
