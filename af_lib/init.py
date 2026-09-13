@@ -123,13 +123,22 @@ on:
 jobs:
 """
 
-CI_YML = CI_HEAD + """\
+# The wall runs `af check`, which executes the project's own test: nodes, so the
+# wall installs the project's test deps too — {setup} filled per repo (the
+# af-setup-command line). Split from the gate steps because those carry GitHub
+# ${{ }} expressions that must not pass through str.format.
+WALL_SETUP = """\
   wall:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+      - run: |
+          {setup}
+"""
+
+WALL_GATE = """\
       # PR wall: ./bin/af check --all --strict + the diff gate on the explicit PR head sha
       - if: github.event_name == 'pull_request'
         run: ./bin/af check --all --strict --gate "origin/${{ github.base_ref }}...${{ github.event.pull_request.head.sha }}"
@@ -149,6 +158,19 @@ CI_YML = CI_HEAD + """\
           printf '%s\\n' "$OUT"
           case "$OUT" in "status: degraded"*) exit 1 ;; esac
 """
+
+
+def _adopter_ci(setup: str, test=None) -> str:
+    """The adopter wall (with the project's dep-install), plus the project-test
+    job when a test command exists. WALL_GATE is concatenated raw so its GitHub
+    ${{ }} expressions survive; only WALL_SETUP and TEST_JOB take str.format."""
+    ci = CI_HEAD + WALL_SETUP.format(setup=setup) + WALL_GATE
+    if test is not None:
+        ci += TEST_JOB.format(setup=setup, test=test)
+    return ci
+
+
+CI_YML = _adopter_ci(PLACEHOLDER_SETUP)
 
 # worked example of the spec format AND the structural fix for the anti-vacuous
 # zero-features check: the adoption commit passes it honestly (C2)
@@ -371,7 +393,7 @@ def expected_ci(root: Path) -> str:
     if test is None:
         return CI_YML
     setup = discovery_setup_command(root) or PLACEHOLDER_SETUP
-    return CI_YML + TEST_JOB.format(setup=setup, test=test)
+    return _adopter_ci(setup, test)
 
 
 def _plugin_ref(root: Path) -> None:

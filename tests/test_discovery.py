@@ -362,6 +362,23 @@ def test_status_discovery(tmp_path, monkeypatch):
 # ---------------------------------------------------------------- R5
 
 
+
+def _assert_workflow_shape(ci: str) -> None:
+    """Every generated ci.yml: only name/permissions/on/jobs sit at column 0."""
+    for line in ci.splitlines():
+        if line and not line.startswith((" ", "#")):
+            assert line.split(":")[0] in {"name", "permissions", "on", "jobs"}, line
+
+
+def test_generated_ci_parses_as_yaml():
+    """Full parse when PyYAML is present; the shape guard is the CI-side wall."""
+    yaml = pytest.importorskip("yaml")
+    setup, test = "pip install pytest", "python3 -m pytest -q || [ $? -eq 5 ]"
+    for doc in (init.CI_YML, init._adopter_ci(setup, test),
+                init.CI_HEAD + init.TEST_JOB.format(setup=setup, test=test)):
+        _assert_workflow_shape(doc)
+        yaml.safe_load(doc)
+
 def test_init_graduate(tmp_path, capsys):
     """Break seen: precondition 2 removed — a repo with feature files graduated."""
     root = discovery(tmp_path / "g", test_cmd=TEST, setup_cmd=SETUP)
@@ -378,17 +395,16 @@ def test_init_graduate(tmp_path, capsys):
         assert os.access(root / ".githooks" / name, os.X_OK)
     assert out(root, "config", "core.hooksPath") == ".githooks"
     ci = (root / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
-    assert ci == init.CI_YML + init.TEST_JOB.format(setup=SETUP, test=TEST)
-    # Break seen: the status step's printf carried a real newline (non-raw '\n'
-    # in CI_HEAD) that ended the run:| block scalar early, so GitHub refused the
-    # whole workflow. The escape must survive onto one line in the emitted file,
-    # and every generated ci.yml must parse as YAML.
+    assert ci == init._adopter_ci(SETUP, TEST)
+    # Break seen: a real newline inside the status step's printf ended the run:|
+    # block scalar early and GitHub refused the whole workflow. Dependency-free
+    # guard (CI has no PyYAML): the escape stays on one line, and no line may
+    # start at column 0 except the four workflow keys.
     assert "printf '%s\\n' \"$OUT\"" in ci
-    assert "\n' \"$OUT\"" not in ci
-    yaml = pytest.importorskip("yaml")
-    yaml.safe_load(ci)
-    yaml.safe_load(init.CI_YML)
-    yaml.safe_load(init.CI_HEAD + init.TEST_JOB.format(setup=SETUP, test=TEST))
+    _assert_workflow_shape(ci)
+    # the wall runs af check, which runs the project test: nodes, so its dep
+    # install belongs in the wall too, not only in the tests job
+    assert SETUP in ci.split("  tests:")[0]
     assert "--gate" in ci and not (root / ".github" / "workflows" / "ci.yml.new").exists()
     assert "did: ci.yml (discovery → adopter wall + project tests)" in got
     assert init.discovery_test_command(root) == TEST
