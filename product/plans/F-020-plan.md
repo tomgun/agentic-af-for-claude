@@ -120,6 +120,10 @@ all skip-on-exists via `_write`:
    graduation (round-2 C14/A13 — the job must survive the transition):
    ```
    name: ci
+   # Least privilege: this job runs the project's own tests, so the token they
+   # can see stays read-only.
+   permissions:
+     contents: read
    on:
      push:
        branches: [main]
@@ -132,9 +136,8 @@ all skip-on-exists via `_write`:
        runs-on: ubuntu-latest
        steps:
          - uses: actions/checkout@v4
-         # af: this project's tests. In discovery they are the ONE wall — no
-         # af check, no gate, no budgets (content is light, enforcement is
-         # not). Graduation keeps this job and adds the adopter wall above it.
+         # af: this project's tests — in discovery the ONE wall (no af check, no gate).
+         # Graduation keeps this job and adds the adopter wall above it.
          # af-setup-command
          - run: |
              {setup}
@@ -197,7 +200,9 @@ all skip-on-exists via `_write`:
    convention for all of init — advocate A26), then `subprocess.run(["bash",
    "-e", "-o", "pipefail", "-c", cmd], stdin=DEVNULL, capture_output=True,
    timeout=300)` — a shell line run BY a shell with the semantics GitHub's
-   default `run:` uses, never argv-split (A28), so `a; b` cannot read
+   default `run:` uses, never argv-split (A28; the human's own flag, never repo
+   content — the argument-array rule's boundary is repo-derived `test:`,
+   F-002 2026-09-13), so `a; b` cannot read
    `exited 0` locally yet stop red at `a` in CI; stdin closed so a prompting
    suite cannot hang a TTY session; the last 10 lines of combined output
    relayed indented; `TimeoutExpired` caught → `note: test command timed
@@ -422,6 +427,11 @@ Graduate when ready: ./bin/af init --graduate
 - Never rendered in discovery: the status-counts line, `queue:`, `prs:`,
   `hooks:`, blocked/building/awaiting-merge (no `gh pr list` call).
   `--verbose` adds nothing. The degraded marker path is unchanged.
+- Every repo- or gh-derived fragment in this render — slug, `Open` line, `Test`
+  command, `CI` conclusion/url — passes through `status._line` (F-004's
+  sanitizer, 2026-09-13: one line, control characters stripped) because the
+  SessionStart hook injects this render as agent context; the hook's
+  data-not-instructions delimiter wraps it unchanged. Zero LOC.
 
 ### `af_lib/retro.py` — `unwatched(root)` (R8)
 
@@ -530,8 +540,10 @@ handoffs (the skill's existing JSON shape, no `id`), one per observed
 capability — proto-plans are the first candidate boundaries, merged or split
 by behaviour. Content bar (skill text): `must` = observed behaviour in the
 present tense a stranger could verify; `test` = a command that exists and
-passes NOW (the subagent RUNS it; anything else is `"manual": true` — never a
-fabricated node); `owns` globs name paths present in `git ls-files`; `why`
+passes NOW the way `check_tests` runs it — `checks._argv` split, no shell
+(F-002, 2026-09-13); a command `_argv` refuses (`;` `|` `||` `$(…)`, e.g. the
+project's `a || b` CI line) or that exits non-zero becomes `"manual": true`
+— never a fabricated node; `owns` globs name paths present in `git ls-files`; `why`
 quotes the proto-plans/LOG; nothing the code does not do. Session: present
 each proposal; the human confirms, edits, or strikes; per confirmed entry
 `python3 -c 'import json,sys; print(json.dumps(json.load(open(sys.argv[1]))[int(sys.argv[2])]))' <file> <i> | ./bin/af spec new --json -`
@@ -588,7 +600,7 @@ harvest-specific, so /af:retro's list and each feature's own review agree
 |---|---|---|
 | F-002 | af_lib/checks.py, af_lib/cli.py | tests/test_checks.py (phase-aware nonempty/budgets), docs/checks.md |
 | F-003 | af_lib/gate.py | tests/test_gate.py (phase key accepted / bad value refused), docs/gates.md |
-| F-004 | af_lib/status.py | tests/test_status.py (formal render byte-identical when no phase key), docs/status.md |
+| F-004 | af_lib/status.py | tests/test_status.py (formal render byte-identical when no phase key), docs/status.md (discovery rows state the same one-line rule) |
 | F-005 | af_lib/init.py | tests/test_init.py (formal `run_init` unchanged; `_stage` factoring), docs/adoption.md |
 | F-008 | commands/spec.md, skills/spec-writing/ | tests/test_spec_command.py (`--harvest` tripwire), docs/workflow.md |
 | F-011 | commands/done.md, skills/completing/, agents/verifier.md | tests/test_done_command.py (`--harvest`, `unwatched` tripwires), docs/workflow.md |
@@ -640,11 +652,19 @@ agents/verifier edited as coordinated edits with their owners' tripwires).
 in-process (capsys), the vendored `bin/af` via subprocess against the
 fixture only.
 
+Every node is mutation-probed before it is trusted (F-017 rule, LOG
+2026-09-13): the implementer's summary names the break each test went red
+against — R1: `run_init(discovery=True)` writing `features/`; R2:
+`check_discovery` returning `[]` with a stray feature file present; R3: the
+`Open` parser not skipping fenced blocks; R5: precondition 2 removed (a repo
+with feature files graduates); R8: `unwatched` ignoring status — and the
+verifier repeats one probe per requirement at `/af:done`.
+
 - **R1** `test_init_discovery_scaffold`: `run_init(root, discovery=True,
   test_cmd="python3 -m pytest -q") == 0`; asserts present: VISION.md with
   the three headings, LOG.md, BACKLOG.md, `product/plans/` dir, .gitignore,
-  ci.yml containing the marker line immediately followed by the given
-  `run:`, CLAUDE.md with the 5-line block (marker in line 1; exactly 5
+  ci.yml containing `permissions:` + `contents: read` and the marker line
+  immediately followed by the given `run:`, CLAUDE.md with the 5-line block (marker in line 1; exactly 5
   lines appended), `.claude/settings.json` plugin entry, af.json ==
   `{"phase": "discovery"}`, `bin/af` executable; asserts ABSENT:
   `product/features/`, `product/baseline.json`, `.githooks/`, and the
@@ -681,7 +701,8 @@ fixture only.
   `headSha` ≠ HEAD → `(behind: not HEAD)` in the line (C19/A17). Open
   parser fixture (C20): a `~~struck~~` line, a `- [x]` line, and a fenced
   block under `## Open` are NOT rendered; the STOP one-liner above the
-  fence IS. A fixture with no `## Open` lines and nothing uncommitted
+  fence IS. An `## Open` line carrying a tab and `\x1b` renders as one clean
+  line (`_line`). A fixture with no `## Open` lines and nothing uncommitted
   asserts the `WIP` and `Open for you` headers are ABSENT. Asserts
   `backlog ` / `queue` / `prs` / `hooks:` absent. Formal fixture (no key) →
   output byte-identical to pre-F-020 (delta assertion in
@@ -777,14 +798,23 @@ fixture only.
   add ≈35 LOC (init.py ≈20: INVALID sentinel + `phase_valid`, precondition
   0, two refusal probes, the pinned test-command run, two notes; cli.py
   ≈5; status.py ≈6; checks.py ≈2; gate.py ≈2) → **+330–395**, landing at
-  ≈2640–2705. This exceeds the advocate's ≤2-LOC envelope (A34) by
+  ≈2640–2705 against the 2309 base at review; the base moved to 2379 on main
+  (F-002/F-004/F-006 fixes, 2026-09-13), so the same delta lands at
+  ≈2709–2774. This exceeds the advocate's ≤2-LOC envelope (A34) by
   design and is named as such: C25, C28 and C30 are fail-closed
   correctness defects the cli-tool doc surfaced, not domain polish; the
-  shrink order below is unchanged and its 2700 trigger now bites earlier. If the build lands above 2700,
+  shrink order below is unchanged; the trigger moves 2700 → 2800 by the
+  human's decision (2026-09-13, LOG entry) — ≥200 headroom is the
+  post-v1.0 reserve. If the build lands above 2800,
   what shrinks — in this order, none load-bearing (A12): the `--test`
   re-run replacement (the human edits ci.yml by hand; the `CI` hint text
   changes to say so), then the informational init-time test-command run
   (C3's note), never the wall, the phase signal, or a route.
+
+Review IDs (C-/A-numbers) and "replaces X" narration live in this plan and
+LOG.md, never in code or template comments; comments say why, 1–2 lines
+(docs/CODE_QUALITY.md; F-019's verifier flagged the opposite pattern on
+2026-09-13).
 
 ## Commits
 
@@ -1006,7 +1036,7 @@ rules (C37 = A32/A33), which were applied to the doc before commit.
 | A25 | Config precedence honoured fail-closed; no env/flag override, no XDG, no second validator | **Accepted into the protect set**; C25's fix reuses the one predicate. |
 | A26 | Per-feature stdout/stderr split = accretion; no `--json` for status | **Accepted.** Shaped C30's disposition. |
 | A27 | No timing/hyperfine nodes; the one `note:` before the run is fine | **Accepted.** Note line in C30; timing nodes refused. |
-| A28 | Shell execution of the test command is by contract | **Accepted.** One clause in the cli.py section; C30's argv form keeps the shell. |
+| A28 | Shell execution of the test command is by contract | **Accepted.** One clause in the cli.py section; C30's argv form keeps the shell. Scope (re-review 2026-09-13): the `--test` CI command only — harvested `test:` nodes follow `check_tests`'s argv rule. |
 | A29 | Zero-LOC reorder of the phase drop (optional) | **Declined** in favour of C34's note: `self_verify` depends on the formal phase (critic's reasoning verified against the graduate steps). |
 | A30 | Black-box testing already exceeds the doc's bar | Noted; C26 adds the binary-level refusal cases the plan lacked. |
 | A31 | Secrets, XDG files, flag deprecation: nothing to reopen | Noted. |
@@ -1022,8 +1052,10 @@ safety; one phase truth in af.json, fail-closed to strict, no env-var or
 flag override, no user-level/XDG config, no second af.json validator;
 F-020's output lines keep init's and status's existing stream convention,
 no `--json` for status; no timing, hyperfine, throughput, or
-dependency-ceiling test nodes, no CI performance assertion; the test
-command runs as a shell line by contract, never argv-split; no
+dependency-ceiling test nodes, no CI performance assertion; the discovery
+CI test command (`--test`, run by GitHub's `run:` and by init's one
+informational run) is a shell line by contract, never argv-split — feature
+`test:` nodes are argv (F-002, 2026-09-13) and the harvest respects that; no
 transactional or rollback write machinery — sequencing and git are the
 recovery path; the domain doc adds no requirement, test node, owns entry,
 or commit, and F-018's checkpoint evidence lives in F-018's file; the

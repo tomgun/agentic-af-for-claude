@@ -395,4 +395,14 @@
   (the scan's second Low, sink side; the status.py one-line sanitization is F-004's fix).
   Accepted noise floor named in docs/hooks.md: a line beginning with a tampering verb that
   also names `.githooks` is denied even inside heredoc text.
+- 2026-09-13 [decision] F-020 plan re-reviewed against main dc4abf4 after the security-scan fix
+  round (F-002/F-004/F-005/F-006, same day): five amendments landed in the plan — the discovery
+  ci.yml carries `permissions: contents: read` like every other init-written workflow; harvested
+  `test:` nodes must pass `checks._argv` (no shell) or become `manual: true`, with the
+  shell-line protect clause scoped to the `--test` CI command; the discovery dashboard routes
+  every repo- or gh-derived fragment through `status._line`; the Tests section commits to
+  mutation probes and names each break; comment policy restated for template comments. LOC
+  trigger moved 2700 → 2800 (human decision): the base rose 2309 → 2379 with the fix round, so
+  the plan's own +330–395 lands at ≈2709–2774; ≥200 headroom is the post-v1.0 reserve, and the
+  shrink order stays as written for anything above 2800.
 
