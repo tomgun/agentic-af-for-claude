@@ -5,10 +5,7 @@ stale entries. (F-001 is in-progress, so not queued.)
 
 ## Queue
 
-1. F-016 — Architecture-time principles for plan review (code-quality initiative)
-2. F-017 — Code-time principles for build and verification (code-quality initiative)
-3. F-019 — Security principles and scheduled scan (code-quality initiative)
-4. F-018 — Domain-knowledge system for platform-specific conventions (code-quality initiative; blocked: platform seeding, decided at /af:plan)
+1. F-020 — Prototype-first lifecycle (discovery phase and graduation; blocked: graduation-PR shape, decided at /af:plan)
 
 ## Ideas
 
