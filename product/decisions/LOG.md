@@ -372,3 +372,15 @@
   local headless `claude -p` with the workflow's own prompt, caps and allowlist (F-019 R5
   checkpoint, 2026-09-13). R4's must amended to match; an adopter with a credential may add a
   cron by their own decision.
+- 2026-09-13 [decision] F-002 fix from the first security scan (F-019 R5, 2026-09-13): `test:`
+  runs as an argument vector (punctuation-aware shlex, no shell, operators refused as a
+  finding) and `ci.yml` declares `permissions: contents: read`. Re-assessment, recorded so the
+  intake severity is not taken at face value: the scan's High called `shell=True` remote code
+  execution via a PR-supplied `test:`; but CI already runs `pytest tests/` on PR content, so a
+  PR executes its own code on the runner regardless — the argv change is compliance with
+  SECURITY_PRINCIPLES' argument-array rule and removes a footgun, not an RCE fix. The real
+  blast-radius control is the read-only token (the scan's Medium), now in place; the adopter
+  template gets the same in its own F-005 fix. Gate-before-tests reordering rejected: it would
+  hide test findings on a gate-red diff and change nothing about what runs. Built via the
+  manual route (shipped feature), fix(F-003) PR #27 precedent.
+

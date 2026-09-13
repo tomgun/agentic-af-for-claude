@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import json
 import re
+import shlex
 import subprocess
 from dataclasses import dataclass
 from functools import lru_cache
@@ -102,10 +103,32 @@ def check_refs(root, features) -> list:
     return out
 
 
+_SHELL_OPS = {";", "&&", "||", "|", ">", ">>", "<", "<<", "&", "(", ")"}
+
+
+def _argv(cmd: str):
+    """test: is one command, never a shell script — the argument-array rule
+    applied to the checker itself. Returns (argv, None) or (None, reason)."""
+    lex = shlex.shlex(cmd, posix=True, punctuation_chars=True)
+    lex.whitespace_split = True
+    try:
+        toks = list(lex)
+    except ValueError as e:
+        return None, f"unparseable: {e}"
+    if not toks:
+        return None, "empty command"
+    bad = [t for t in toks if t in _SHELL_OPS or t.startswith("`")]
+    if bad:
+        return None, "shell operators not allowed: " + " ".join(bad)
+    return toks, None
+
+
 def check_tests(root, features, timeout=300) -> list:
     """--all only: execute requirement test commands of shipped and in-progress
     features (never backlog/retired); manual: true requirements are skipped.
-    Nonzero exit or timeout = finding naming the requirement id + command."""
+    Each command runs as an argv from repo root with no shell; a command that
+    needs one is a finding and never runs. Nonzero exit, timeout, or an
+    unrunnable command = finding naming the requirement id + command."""
     out = []
     for f in features:
         if f.status not in ACTIVE or not isinstance(f.requirements, list):
@@ -117,12 +140,20 @@ def check_tests(root, features, timeout=300) -> list:
             if not isinstance(cmd, str) or not cmd.strip():
                 continue
             rid = r.get("id")
+            argv, why = _argv(cmd)
+            if argv is None:
+                out.append(Finding("tests", f.path, f"{f.id} {rid}: {why}: {cmd}"))
+                continue
             try:
-                proc = subprocess.run(cmd, shell=True, cwd=str(root),
-                                      capture_output=True, timeout=timeout)
+                proc = subprocess.run(argv, cwd=str(root), capture_output=True,
+                                      timeout=timeout)
             except subprocess.TimeoutExpired:
                 out.append(Finding("tests", f.path,
                                    f"{f.id} {rid}: timeout after {timeout}s: {cmd}"))
+                continue
+            except OSError as e:
+                out.append(Finding("tests", f.path,
+                                   f"{f.id} {rid}: cannot run ({e.strerror}): {cmd}"))
                 continue
             if proc.returncode != 0:
                 out.append(Finding("tests", f.path,

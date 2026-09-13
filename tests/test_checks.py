@@ -143,6 +143,25 @@ def test_status_scoped_refs(tmp_path):
     fnds = checks.check_tests(r5, feats, timeout=1)
     assert len(fnds) == 1 and "timeout" in fnds[0].message and "F-105" in fnds[0].message
 
+    # test: is an argv, never a shell script — operators are a finding and
+    # nothing runs; a quoted literal containing ';' is just an argument
+    r7 = mini_repo(tmp_path / "argv", {
+        "src/w.py": "w = 1\n",
+        "product/features/F-107-a.md": feature(
+            "F-107", "shipped", code="[src/w.py]",
+            reqs=[("R1", "chain", "true; touch pwned"),
+                  ("R2", "pipe", "true | true"),
+                  ("R3", "subst", "echo $(id)"),
+                  ("R4", "literal", "true 'a; b'"),
+                  ("R5", "missing", "no-such-command-af-test")])})
+    feats, _ = spec.load_features(r7)
+    fnds = checks.check_tests(r7, feats)
+    hit = {rid for f in fnds for rid in ("R1", "R2", "R3", "R4", "R5") if f" {rid}:" in f.message}
+    assert hit == {"R1", "R2", "R3", "R5"}, [f.message for f in fnds]
+    assert sum("shell operators" in f.message for f in fnds) == 3
+    assert any("cannot run" in f.message and "R5" in f.message for f in fnds)
+    assert not (r7 / "pwned").exists()
+
 
 def test_duplicate_id_and_fail_closed(tmp_path, monkeypatch, capsys):
     # duplicate id anywhere under product/features/ is a blocking finding
