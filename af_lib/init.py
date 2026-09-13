@@ -146,7 +146,7 @@ CI_YML = CI_HEAD + """\
       # degraded marker so a permanent regression cannot hide
       - run: |
           OUT="$(./bin/af status)"
-          printf '%s\n' "$OUT"
+          printf '%s\\n' "$OUT"
           case "$OUT" in "status: degraded"*) exit 1 ;; esac
 """
 

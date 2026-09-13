@@ -379,6 +379,16 @@ def test_init_graduate(tmp_path, capsys):
     assert out(root, "config", "core.hooksPath") == ".githooks"
     ci = (root / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
     assert ci == init.CI_YML + init.TEST_JOB.format(setup=SETUP, test=TEST)
+    # Break seen: the status step's printf carried a real newline (non-raw '\n'
+    # in CI_HEAD) that ended the run:| block scalar early, so GitHub refused the
+    # whole workflow. The escape must survive onto one line in the emitted file,
+    # and every generated ci.yml must parse as YAML.
+    assert "printf '%s\\n' \"$OUT\"" in ci
+    assert "\n' \"$OUT\"" not in ci
+    yaml = pytest.importorskip("yaml")
+    yaml.safe_load(ci)
+    yaml.safe_load(init.CI_YML)
+    yaml.safe_load(init.CI_HEAD + init.TEST_JOB.format(setup=SETUP, test=TEST))
     assert "--gate" in ci and not (root / ".github" / "workflows" / "ci.yml.new").exists()
     assert "did: ci.yml (discovery → adopter wall + project tests)" in got
     assert init.discovery_test_command(root) == TEST
