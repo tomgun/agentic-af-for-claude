@@ -1,7 +1,7 @@
 ---
 id: "F-017"
 title: "Code-time principles for build and verification"
-status: "in-progress"
+status: "shipped"
 parent: null
 blocked: null
 owns:
@@ -41,74 +41,88 @@ The implementer subagent writing code and the verifier checking it afterward hav
 
 ## Acceptance review
 
-- verdict: mismatch
-- reviewed-sha: ed2d957b5b89dfcfed97d54294ccce14a17cc760
+- verdict: match
+- reviewed-sha: 5b545dfc1a6556e4eba84c3349fbda4c7bc3cb03
 - date: 2026-09-13
-- R1: test_doc_covers_ten_concepts genuinely asserts the must — mutation
-  probes in a scratch copy went red on a demoted heading, a deleted
-  section-scoped pin ("clock as an argument" removed from Explicit
-  dependencies), the Fail-fast reconciliation cross-reference removed, and
-  the doc padded past 10240 bytes; pins are scoped per section, so a pin
-  drifting to the wrong section also fails. Doc is 6575 bytes, all ten
-  headings present, every Notes rule (both 2026-08-31 batches, the five
-  self-report habits, the test-quality litmus, the naming-completeness rule)
-  is present in its section; the fail-fast/define-errors tension is
-  reconciled in BOTH sections with an explicit order, not two independent
-  rules. Honest label: fidelity to the external course beyond the pins is
-  not checkable from this repo (no source text) — the Notes are the carrier
-  and the doc matches them. Code quality (named, non-breaking): the owned
-  test restates the ten headings twice (HEADINGS tuple and PINS keys) —
-  One source of truth; mitigated because a drift raises KeyError loudly —
-  and the helper `ws` needs its docstring to be understood — Naming as
-  compression. Security: no applicable surface (owns.code empty; doc + test
-  only). Clean.
-- R2: test_verifier_names_doc asserts the bullet sits inside the `Per
-  requirement:` region (index-ordered before "Then: docs truthfulness") and
-  carries the citation phrase, the mismatch clause, and "never silently
-  dropped"; probes moving the bullet below the Then-paragraph and deleting
-  it both went red (deletion fails loud via ValueError). agents/verifier.md
-  lines 33–36 match the plan's pinned text. Clean.
+- R1: test_doc_covers_ten_concepts genuinely asserts the must for the
+  closed list and nine of ten sections — fresh mutation probes in a scratch
+  copy went red on: a pin moved to the wrong section ("clock as an
+  argument" relocated out of Explicit dependencies), the Fail-fast
+  reconciliation cross-reference stripped (the two rules made independent),
+  a heading renamed (Pull complexity downward → Push complexity down), and
+  an emptied file. Doc is 6575 bytes under the 10240 cap; all ten pinned
+  headings present; every Notes rule (both 2026-08-31 batches, five
+  self-report habits, the test-quality litmus, the naming-completeness
+  rule) is present in its section, verified by reading; the
+  fail-fast/define-errors tension is reconciled in BOTH sections with the
+  pinned order, not presented both-and. Named test-coverage gap (NOT a
+  mismatch — behavior matches the must and the pin set is the plan's
+  panel-ratified enumeration, rC6/rA5): the plan's list assigns One source
+  of truth ZERO content pins although its own wording says "one or two per
+  section" and R1's must says "pinned rule substrings per section"; probe
+  E gutted that section's four rules to a placeholder and the test stayed
+  green. Fix is one pin (e.g. "how many places would I edit") added as an
+  F-017 follow-up under Notes, not a review side effect. Code quality
+  (named, non-breaking): One source of truth — the test restates the ten
+  headings in HEADINGS and again as PINS keys (a drift raises KeyError
+  loudly, so it fails fast); Naming as compression — helper `ws` needs its
+  docstring to be read. Security: no applicable surface (owns.code empty;
+  the test reads repo files only). Clean.
+- R2: test_verifier_names_doc asserts position (inside `Per requirement:`,
+  index-ordered before "Then: docs truthfulness") plus the citation phrase,
+  the mismatch clause, and "never silently dropped"; probes moving the
+  bullet below the Then-paragraph and softening "never silently dropped"
+  to "may be omitted" both went red. agents/verifier.md lines 33–36 carry
+  the plan's pinned bullet verbatim; test_done_command.py:77–85 co-pins it
+  (count == 2 with the F-019 Security twin). Clean.
 - R3: test_implementing_skill_carries_instructions extracts the template
   with the same regex test_build_command.py uses, so the lenses must be in
-  what is actually sent; probes went red on the block moved outside the
-  closing fence, one lens line deleted (count 10 enforced), two lens lines
-  swapped (order enforced), and a self-report habit stripped from Illegal
-  states. Ten indented `- ` lines, each naming docs/CODE_QUALITY.md, five
-  carrying the Notes habits; the five-inputs assertion stays true. Clean.
-- R4 (manual): UNCONFIRMED — the human's only words, relayed verbatim from
-  the spawn prompt, were "run af done for f17"; that is an instruction to
-  proceed, not a stated outcome for R4, and this verifier never
-  auto-confirms. Evidence re-verified firsthand so the fix is one sentence
-  from the human: session a074dc17 line 119 (2026-09-08T05:51:34Z) is the
-  Task-tool result of implementer a5d94bbc2f8c920d6 (F-019, its prompt
-  carried the lens block) and reads "one source of truth kept (…)" —
-  authored in the subagent's own transcript at its line 60; session
-  95626fd8 line 60 (2026-09-12T20:09:57Z) is the result of implementer
-  a674dca1d9933af91 (F-018, prompt carried the block), whose own line 65
-  names fail-fast-and-loud and one-source-of-truth against concrete code
-  decisions that exist at 520775f (`assert docs, "docs/domain/ holds no
-  platform docs"` and the shared `assert_pinned_shape`); line 91 is
-  implementer ab93091f2e4a21993's negative explicit-dependencies report.
-  Per-altitude: implementer = EVIDENCE in both bounded loops; verifier = NO
-  EVIDENCE (F-018/F-019 both still `blocked:` with reviews pending, as the
-  Notes state) — the named open observation stands; this review's own
-  concept citations are not admissible per the Notes' rule. The committed
-  evidence satisfies the spec's OR; only the human's confirmation is
-  missing. Fix: the human states R4's outcome in words (e.g. "R4 confirmed
-  on the implementer altitude, verifier altitude carried open") and /af:done
-  is re-run at an unchanged head.
-- docs: docs/CODE_QUALITY.md claims match — cap asserted at
-  tests/test_code_quality_doc.py:79; ten lens lines in the template
-  (SKILL.md 37–47); verifier per-requirement input (verifier.md 33–36);
-  on-demand not always-on (test_build_command.py still pins exactly five
-  inputs); the ARCHITECTURE_PRINCIPLES contrast matches that doc's own
-  preamble. Plan co-change claims all hold: F-011 Notes 2026-09-07, F-012
-  Notes 2026-09-07 with the interpretation sentence verbatim, LOG.md:320,
-  workflow.md rows 149/191, companion pins in test_build_command.py and
-  test_done_command.py.
-- notes: existence ≠ activation — the lens block shows firing evidence
-  (two real implementer spawns received it and self-reported concepts by
-  name); the verifier bullet has no non-self-referential firing evidence
-  yet, carried as the Notes' open observation for the first real /af:done
-  on F-019/F-018/F-020. Branch is one commit over main (ed2d957); earlier
-  F-017 work merged via PR #28. Wall green at this head.
+  what is sent; probes went red on one lens line deleted (count 10
+  enforced), the illegal-states habit phrase stripped from its line, two
+  lens lines swapped (order enforced), and the whole block moved outside
+  the closing fence (present in the file, absent from the template). Ten
+  indented `- ` lines at SKILL.md 37–47, each naming docs/CODE_QUALITY.md,
+  five carrying the Notes habits; test_build_command.py:53's EXACTLY-five
+  inputs assertion (unindented `- ` lines) stays true, so the doc is not a
+  sixth input. Clean.
+- R4 (manual): human confirmed — "R4 confirmed on the implementer altitude;
+  verifier altitude carried as an open observation." (selected over the
+  offered alternative "R4 not confirmed — you do not accept implementer
+  self-reports alone as R4 evidence"). Evidence re-verified firsthand, not
+  copied: the three cited orchestrator lines are task-notification relays
+  (a074dc17:119 → agent a5d94bbc2f8c920d6, 2026-09-08T05:51Z; 95626fd8:60 →
+  a674dca1d9933af91 and :91 → ab93091f2e4a21993, 2026-09-12T20:09Z/20:19Z),
+  and each phrase is assistant-authored in the subagent's OWN transcript
+  (agent-a5d94bbc…:60 "one source of truth kept (…)"; agent-a674dca1…:65
+  "Reported deviations / lens notes" naming fail-fast-and-loud and One
+  source of truth against `assert docs, "docs/domain/ holds no platform
+  docs"` and the shared `assert_pinned_shape`, both present at 520775f and
+  at HEAD, tests/test_domain_knowledge.py:89/:51; agent-ab93091f…:97 "No
+  implicit dependencies, no new abstractions"). All three received the lens
+  block in their prompt (line 1 of each subagent transcript; the
+  orchestrators' `Agent` tool_use blocks at a074dc17:50/91/109 and
+  95626fd8:50/84 carry it). Per-altitude: implementer = EVIDENCE in both
+  bounded loops; verifier = NO EVIDENCE — no committed `## Acceptance
+  review` outside F-017's own cites a CODE_QUALITY.md concept (F-018 and
+  F-019 reviews still "pending", both `blocked:` on their own checkpoints),
+  and this review's citations are inadmissible per the Notes' rule. The
+  open observation stands exactly as the human's outcome states it.
+- docs: docs/CODE_QUALITY.md claims match behavior as implemented — byte
+  cap asserted at tests/test_code_quality_doc.py:79; "ten one-line lenses"
+  in the spawn template (SKILL.md 37–47; heading + ten = 11 lines, the
+  "~12" is honest); per-requirement verifier input (verifier.md 33–36);
+  "never a sixth context input" held by test_build_command.py:53; the
+  ARCHITECTURE_PRINCIPLES contrast matches that doc's own preamble
+  ("loads always-on … panel's always-on input budget"). workflow.md rows
+  149/191 name both altitudes. Plan co-change claims hold: F-011 Notes
+  2026-09-07, F-012 Notes 2026-09-07 with the interpretation sentence
+  verbatim, LOG.md:322.
+- notes: existence ≠ activation — the template altitude has firing
+  evidence (three real implementer spawns received the block and
+  self-reported concepts by name against committed code); the verifier
+  altitude has none yet and is carried as the Notes' named open
+  observation for the first real /af:done on F-019/F-018/F-020 — record it
+  there when it lands. R1's One-source-of-truth zero-pin gap is the one
+  actionable follow-up. Branch head equals main (5b545df, PR #32 merged);
+  `af check --all --strict` and the three requirement tests green at this
+  head.
