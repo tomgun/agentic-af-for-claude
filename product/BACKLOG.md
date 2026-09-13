@@ -5,7 +5,6 @@ stale entries. (F-001 is in-progress, so not queued.)
 
 ## Queue
 
-1. F-020 — Prototype-first lifecycle (discovery phase and graduation; blocked: graduation-PR shape, decided at /af:plan)
 
 ## Ideas
 
@@ -21,3 +20,4 @@ stale entries. (F-001 is in-progress, so not queued.)
 - [bug] F-014 deletion/reference scan accuracy cluster: _unreferenced_elsewhere excludes the entire features dir instead of only the candidate's owning feature file (plan said 'excluding the file's own path' -- cross-feature prose references silently discarded, concrete instance in F-014's own Notes naming af_lib/backlog.py); docs/retro.md's 'anywhere else in tracked content' is inaccurate given that carve-out; no two-feature cross-reference regression test; _reference_name's /af:<name> mapping branch has zero test coverage; _trailers counts rebased duplicates or quoted trailer text toward the 3-occurrence threshold. Fable re-review 2026-08-31, F-014 Notes.
 - [bug] F-013 never-merges guarantee is text-tier only in reality: the branch-protection backstop commands/auto.md and docs/autonomy.md cite does not exist and cannot be enabled on this private repo (GitHub plan limit) -- ANTIPATTERNS #5 drift in the docs' claim; free structural fix available: narrow CI mode's unscoped Bash(gh *) --allowedTools to the subcommands the router actually uses (pr create/comment/ready/list, auth status), closing gh pr merge at the permission tier. Fable re-review 2026-08-31, F-013 Notes.
 - [bug] F-015 test strengthening: test_gitignore_scaffolded's git status --porcelain assertions are vacuous (af_lib/ untracked collapses to '?? af_lib/'; causal proof rests solely on git check-ignore -q), and no fixture exercises the documented adopted-repo-rerun guarantee (delete .gitignore from an adopted repo, rerun af init, assert it reappears). Fable re-review 2026-08-31, F-015 Notes.
+- [idea] Re-queue F-020 (prototype-first lifecycle) once its feature file lands on main — spec + reviewed plan exist only on branch f-020-prototype-first-lifecycle (3 commits: 5901c4a spec, 893d139 + e375c0a plan; 12 behind main, no PR); PR #31 queued it before the file reached main, so the Queue line went dead
