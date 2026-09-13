@@ -37,19 +37,24 @@ from stdin. The wrapper is the fail direction: rc 0 → allow, rc 2 → deny
 
 ### Deny/allow grammar
 
-Categories a–d are **git-scoped**: they fire only when the command has a `git`
-word token — prose, `echo`, `grep` mentioning the strings pass. Category e
-fires on `rm`/`mv`/`chmod` directly (they are the tampering vector; no git
-involved). Category e is also the named **first-deletion candidate** if it
-proves noisy in dogfooding (A1: the grammar is right-sized, not grown).
+The command is split into **simple commands** (on `;` `&&` `||` `|` `&` and
+newlines; quotes keep their contents one token) and each is judged on its own,
+after any `sudo`/`env`/`exec`-style prefix. Categories a–d are **git-scoped**:
+they fire only in a simple command that has a token whose basename is `git`
+(`git`, `/usr/bin/git`) — prose, `echo`, `grep` segments pass, and a flag in a
+neighbouring command (`grep -n x && git commit`) is never read as that
+command's flag. Category e fires without git: a tampering verb at command
+position, or a `>`/`>>` redirect, aimed at a token containing `.githooks`.
+Category e remains the named **first-deletion candidate** if it proves noisy in
+dogfooding (A1: the grammar is right-sized, not grown).
 
 | # | Denied | Examples |
 |---|---|---|
-| a | `--no-verify` word in a git command | `git commit --no-verify`, `git push --no-verify` |
-| b | standalone `-n` token on `git commit` (short form; `git push -n` = dry-run, allowed) | `git commit -n -m x` |
+| a | `--no-verify` word in a git simple command | `git commit --no-verify`, `/usr/bin/git push --no-verify` |
+| b | standalone `-n` token in the same simple command as `git commit` (short form; `git push -n` = dry-run, allowed) | `git commit -n -m x` |
 | c | force-push to main: force flag + ref naming `main`/`HEAD:main`; a `+main`/`+HEAD:main` plus-refspec; or a force flag with NO refspec at all ("name the branch explicitly") | `git push -f origin HEAD:main`, `git push origin +main`, `git push --force` |
 | d | `core.hookspath` case-insensitive substring in a git command — config keys are case-insensitive | `git config --unset core.hooksPath`, `git -c core.hookspath=/dev/null commit` |
-| e | `rm`/`mv`/`chmod` touching a token containing `.githooks` | `rm -rf .githooks`, `chmod -x .githooks/pre-commit` |
+| e | `rm` `mv` `chmod` `cp` `install` `truncate` `sed` `tee` `ln` at command position, or a `>`/`>>` redirect, with a token containing `.githooks` in that simple command | `rm -rf .githooks`, `chmod -x .githooks/pre-commit`, `: > .githooks/pre-commit`, `echo x && rm -rf .githooks` |
 
 **Allowlist (R3)**: the exact command `git config core.hooksPath .githooks`
 (whitespace-normalized) is always allowed — installing the hooks is never
@@ -70,8 +75,13 @@ corruption). Everything else → allow.
 
 - Write/Edit tools can touch `.githooks`/settings unguarded — the guard covers
   Bash only. **CI is the wall**; the guard just raises the cost of casual bypass.
-- Determined shell obfuscation (variables, base64, `sh -c` strings) is out of
-  scope by design — chasing it grows the grammar without bound.
+- Determined shell obfuscation (variables, base64, `sh -c` strings, `xargs`,
+  `find -exec`) is out of scope by design — chasing it grows the grammar
+  without bound.
+- Noise floor, accepted: a heredoc or multi-line message whose LINE begins with
+  a tampering verb and also names `.githooks` is denied (newlines separate
+  commands; the guard cannot tell a heredoc body from a command). Verbs later
+  in a line, or inside quotes, pass.
 - Self-referential demo caveat: a git-invoking command that merely quotes the
   deny patterns (e.g. piping test JSON inline through the guard) gets denied —
   write demo payloads to a file first.
