@@ -5,6 +5,7 @@ status: "backlog"
 parent: null
 blocked: null
 personas: ["solo developer or small team starting a new product (e.g. a game) as a prototype", "the same team later deciding the product is real and must stop breaking silently"]
+platforms: ["cli-tool"]
 owns:
   code: ["af_lib/init.py", "af_lib/checks.py", "af_lib/status.py", "af_lib/retro.py", "af_lib/cli.py", "commands/build.md", "commands/init.md", "commands/spec.md", "skills/implementing/SKILL.md", "skills/spec-writing/SKILL.md"]
   tests: ["tests/test_discovery.py"]
@@ -46,6 +47,7 @@ Products rarely start as products; they start as a prototype whose design pivots
 - 2026-09-13 [Discovered] R7 as specced (reviewed-sha = the graduation base commit) is gate-infeasible: gate._freshness refuses a reviewed-sha at which the feature file is absent, and no harvested file exists at the base; amended to the per-feature head recorded before its flip commit, unwatched as a note in that feature's own review (plan round 1 C2)
 - 2026-09-13 [Discovered] R5 as specced (always stage ci.yml.new) left the graduation PR without the gate that licenses its backlog-to-shipped flips, and the bare adopter ci.yml carries no project-test step; amended: an init-owned discovery ci.yml is overwritten with the adopter wall plus the carried project-test job, a human-edited one is staged as .new; three refuse-before-write preconditions (plan rounds 1-2: C1, C13, C14, C15)
 - 2026-09-13 [Discovered] R1 'no-op (skip: lines only)' was too strong: a rerun writes nothing but still prints the self-verify report, and the informational test-command run happens only when --test is passed on that invocation (plan round 2 C23)
+- 2026-09-13 [Discovered] Retagged platforms: ["cli-tool"] at the human's decision (2026-09-13, after plan approval at 893d139): af is honestly a developer CLI tool, and F-018's R4 checkpoint leg A needs a real /af:plan run against an unseeded platform -- with features at 20/20 no other plan run remains in this repo. Consequence: a JIT research pass writes docs/domain/cli-tool.md and a panel re-plan round (six inputs) re-reads the approved plan against it; the doc and the round land in this branch's plan commit, human-reviewed in F-020's PR. The plan's Commits and protect set are not reopened by the retag itself; only what the panel round finds changes them.
 
 ## Acceptance review
 

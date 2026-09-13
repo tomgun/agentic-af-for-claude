@@ -68,18 +68,35 @@ Covers R1–R8 of F-020.
 
 **A.** `PHASES = ("discovery",)` lives in `af_lib/init.py` next to `MODES`
 (af.json is init's file; gate already imports `MODES` from there). One
-reader: `init.read_phase(root) -> "discovery" | None` — `None` for absent
-file, unparseable JSON, non-dict, or any other value (fail-closed: anything
-odd is the STRICT phase). `"formal"` is never a valid value: absent IS formal.
+reader: `init.read_phase(root) -> "discovery" | None | INVALID` — `None` for
+an absent file (absent IS formal; `"formal"` is never a valid value), the
+sentinel `INVALID` for unparseable JSON, a non-dict, or an unknown `phase`
+value. Every caller ROUTES `INVALID` as formal (still the STRICT phase: no
+discovery relief), but it is never silent (re-plan C25, cli-tool
+Correctness "refuse to run on an invalid config — never fall back
+silently"): `run_checks` emits `Finding("phase", "product/af.json",
+"unparseable or unknown phase — fix the file")` in EVERY phase (exit 1);
+`build_status` renders that finding under `Checks` and suffixes the header
+`— phase: INVALID af.json` instead of switching to the formal render
+unannounced (which R3's must forbids); `_run_graduate` precondition 1's
+message names the parse failure instead of "not in discovery phase" while
+the file visibly says discovery. ONE predicate: `init.phase_valid(value)`
+(the `phase in PHASES` set test) imported by `gate._wip_limit` and
+`read_phase` alike — no second af.json validator (advocate protect set).
 
 ### `af_lib/init.py` — `--discovery`, `--graduate`, `--test`
 
 `run_init(root, upgrade=False, mode=None, discovery=False, graduate=False,
-test_cmd=None)`. Git-probe first, as today.
+test_cmd=None, setup_cmd=None)` (re-plan C27: the `--setup` slot arrived in
+round 2 and the signature had not followed). Git-probe first, as today.
 
 **Discovery path (`_run_discovery`)** — refuses (RuntimeError, nothing
 written) when any `product/features/**/*.md` or `product/baseline.json`
-exists: "already af-managed — discovery is for a pre-adoption repo". Steps,
+exists, or `CLAUDE.md` already carries the af `MARKER`, or `.githooks/`
+exists: "already af-managed — discovery is for a pre-adoption repo"
+(re-plan C35: a copied formal CLAUDE.md would otherwise leave a discovery
+repo whose agent instructions run the formal loop, and graduation
+precondition 3 would later demand a discovery block that never existed). Steps,
 all skip-on-exists via `_write`:
 
 1. `product/VISION.md` ← `VISION_SKEL` (rough by design):
@@ -139,11 +156,17 @@ all skip-on-exists via `_write`:
    line after the `run: |` that follows the `# af-test-command` marker
    (`discovery_setup_command` likewise for `# af-setup-command`). The
    marker line `DISCOVERY_TEST_MARKER = "# af-test-command"` is the ONE
-   anchor status and the build router (prose, tripwired to equal the
-   constant) both resolve. Re-run with `--test`/`--setup` on an existing
+   anchor, resolved by `discovery_test_command` alone: status prints the
+   result as the dashboard's `Test` line and the build router READS that
+   line — one grammar, in Python, tripwired once; never re-parsed from
+   ci.yml by eye (re-plan C33). Re-run with `--test`/`--setup` on an existing
    ci.yml: the corresponding placeholder command line is replaced
    byte-exactly when present (`did: ci.yml test command set`), otherwise
-   `skip:` — init never rewrites a human-edited file.
+   `skip: ci.yml test command already set (<current command>) — --test not
+   applied; edit .github/workflows/ci.yml by hand` (same shape for
+   `--setup`; re-plan C32: the flag lost to the file by rule, so the line
+   says so AND what CI actually runs) — init never rewrites a human-edited
+   file.
 3. `CLAUDE.md` ← `CLAUDE_DISCOVERY_BLOCK`, exactly 5 lines, `MARKER` inline
    in line 1 (same marker-guard as `_claude`):
    ```
@@ -169,8 +192,19 @@ all skip-on-exists via `_write`:
    phase (a "no features found" red here is a wiring failure). When
    `--test` was passed ON THIS INVOCATION (round-2 C23: an idempotent rerun
    must not spend 300 s running the suite), it runs that command ONCE
-   (`subprocess`, shell, 300 s timeout) and prints `note: test command
-   exited N` — informational, never the verdict (round-1 C3: the human
+   — pinned (re-plan C30): first `note: running test command once (timeout
+   300 s)` on the same stream as the `did:`/`skip:` lines (one stream
+   convention for all of init — advocate A26), then `subprocess.run(["bash",
+   "-e", "-o", "pipefail", "-c", cmd], stdin=DEVNULL, capture_output=True,
+   timeout=300)` — a shell line run BY a shell with the semantics GitHub's
+   default `run:` uses, never argv-split (A28), so `a; b` cannot read
+   `exited 0` locally yet stop red at `a` in CI; stdin closed so a prompting
+   suite cannot hang a TTY session; the last 10 lines of combined output
+   relayed indented; `TimeoutExpired` caught → `note: test command timed
+   out after 300 s`, still exit 0 — and prints `note: test command
+   exited N` — informational, never the verdict (the wording never says
+   FAIL or error; docs/adoption.md states that init's exit code is the
+   scaffold's verdict, never the suite's — C30/A23) (round-1 C3: the human
    learns at init time whether the command is green on an empty repo —
    pytest exits 5 with nothing collected, so a first prototype typically
    needs `python3 -m pytest -q || [ $? -eq 5 ]` or an equivalent). The
@@ -196,9 +230,18 @@ verbatim block is replaced in step 4; an absent block gets the formal one
 from `_claude`; nothing else is a state graduation can leave consistent).
 Steps:
 
-1. `sha = HEAD` (must exist; else the same `skip: no HEAD yet` stop as
-   `_baseline`, before any write).
-2. `product/af.json`: drop `phase`; an af.json left `{}` is DELETED (the gate
+1. `sha = HEAD` — precondition 0, checked with the other three before any
+   write: no HEAD → RuntimeError "no commits yet — commit the prototype,
+   then rerun ./bin/af init --graduate" (re-plan C28: a `skip:` + exit 0
+   here is the cli-tool doc's green-exit-on-failure — the repo stays in
+   discovery while a script reads success).
+2. `product/af.json`: drop `phase` — immediately preceded by `note: if
+   interrupted after this point, finish with ./bin/af init` (re-plan C34:
+   once the key is gone `--graduate` refuses by precondition 1 and the
+   recovery is the formal, idempotent init — named here and in
+   docs/adoption.md; no reorder, `self_verify` depends on the formal
+   phase; no rollback machinery — git is the undo, A29); an af.json left
+   `{}` is DELETED (the gate
    refuses an empty object — `ok` requires a non-empty dict).
 3. `product/decisions/LOG.md` += one line (the gate's decisions-line rule
    for af.json/baseline.json changes, satisfied structurally):
@@ -261,18 +304,36 @@ range" finding — surfaced, not special-cased.
 `parser.error` when either is given without `--discovery`). `--mode` stays
 combinable with `--discovery`.
 `cmd_init` passes the new kwargs through. Help text names docs/adoption.md.
+`cmd_init` catches `RuntimeError` from the two new paths: `error: <message>`
+on stderr, return 1 — a deliberate refusal is never labelled `af: internal
+error` by `main()`'s catch-all and never a traceback (re-plan C26; proven
+through the vendored binary, Tests below). Validation at the writer
+(re-plan C29): `parser.error` when `--test`/`--setup` is empty,
+whitespace-only, or contains a newline or carriage return — the block
+scalar carries exactly one line, so the ONE anchor cannot diverge from the
+wall (an empty body is also an invalid workflow on GitHub). Constitution
+line (re-plan C37/A24/A25, adopted into the protect set): no env or
+user-config tier, no prompt, no `--yes`/`--force`/`--dry-run` on any init
+path — phase and mode are read from `product/af.json` only;
+refuse-before-write plus the human's commit is the safety. Exit codes stay
+af's own: 0/1 plus argparse's 2 for usage errors — no sysexits table (A22).
 
 ### `af_lib/checks.py` — the phase-aware wall (R2)
 
 `run_checks`: `phase = init.read_phase(root)` (new import: checks → init;
-init imports nothing from checks — no cycle). When `phase == "discovery"`:
+init imports nothing from checks — no cycle; pinned by a test, not prose:
+a fresh interpreter importing `af_lib.init` loads exactly the `af_lib`
+module set it loads today, stdlib only, no import-time subprocess —
+re-plan C36, hooks and SessionStart pay every import). When `phase == "discovery"`:
 `check_nonempty` is replaced by `check_discovery(features, errors)` — every
 feature file or parse error becomes `Finding("phase", <path>, "feature file
 present in discovery phase — graduate first: ./bin/af init --graduate")`;
 `check_budgets` returns `[]` (the discovery analog of adopter mode; the
 framework repo never carries a phase key, and discovery + feature files is
 red anyway, so the key cannot buy budget relief for real work). Everything
-else runs as today and is a no-op over zero features. `docs/checks.md`
+else runs as today and is a no-op over zero features. When `phase is
+INVALID`: the `phase` finding named in Design A, then the formal checks
+unchanged (re-plan C25). `docs/checks.md`
 `schema` row gains the phase clause.
 
 ### `af_lib/gate.py`
@@ -345,9 +406,17 @@ Graduate when ready: ./bin/af init --graduate
   compares `headSha` with local HEAD so a green run over three unpushed
   commits cannot read as current (round-2 C19); an empty list → `CI
   no runs for <branch> (workflow runs on main pushes/PRs)` (C19/A17); gh
-  missing/failing → `CI      unknown (gh unavailable)`. Never omitted;
+  missing/failing → three renders, one `returncode` switch, no state
+  machine (re-plan C31): `CI      unknown (gh not installed)`, `CI
+  unknown (gh exit N — run gh auth status)`, `CI      unknown (gh timed
+  out)` — an expired `gh auth` must not read as permanent silence
+  (ANTIPATTERNS 7). Never omitted;
   render-only, never an exit code or a build-route input (A18). This is
   the second and last gh touchpoint in status.py; it shares `GH_TIMEOUT`.
+- `Test` = `discovery_test_command(root)` verbatim (`Test    python3 -m
+  pytest -q`) or `Test    unset → ./bin/af init --discovery --test CMD` —
+  the one grammar, in Python; the build router takes this line instead of
+  re-parsing ci.yml by eye (re-plan C33). Render-only, like `CI`.
 - `Checks` = `run_checks` (phase-aware), `ok` or `N finding(s)` + first 3
   indented, exactly the formal semantics under a different label.
 - Never rendered in discovery: the status-counts line, `queue:`, `prs:`,
@@ -374,10 +443,10 @@ on state (`product/af.json` has `"phase": "discovery"`), never on position:
   C16/A16): `git status --porcelain` empty EXCEPT an uncommitted proto-plan
   matching `product/plans/????-??-??-proto-*.md` whose slug equals this
   task's, plus the paths its `## Touches` names — that is the resume state;
-  any other dirty path → stop. The test command = the first non-blank line
-  after the `run: |` that follows the `# af-test-command` marker in
-  `.github/workflows/ci.yml`; the placeholder → stop and ask the human to
-  set it (never invent a test command). Green baseline = that command exits
+  any other dirty path → stop. The test command = the `Test` line of `./bin/af
+  status` (which resolves `discovery_test_command` — one grammar, in
+  Python, never re-parsed from ci.yml by eye; re-plan C33); `unset` → stop
+  and ask the human to set it (never invent a test command). Green baseline = that command exits
   0 ONCE before any spawn (a red baseline stops, as in the formal route) —
   EXCEPT when `product/plans/` holds zero committed proto-plans (round-1
   C3, state-based, runner-agnostic): the very first task has nothing to
@@ -668,6 +737,31 @@ fixture only.
 - **R8** `test_retro_unwatched`: three features — shipped with
   `tests: []`, shipped with a test glob, in-progress with `tests: []` →
   exactly the first ID. Router text names `unwatched` (test_retro.py).
+- **Re-plan round additions (2026-09-13, cli-tool doc; each maps to a
+  finding above, none adds a node)**: R1 — refusal cases for a CLAUDE.md
+  carrying `MARKER` and for an existing `.githooks/` (C35); a two-line
+  `--test` value and `--test ""` → argparse exit 2 with usage on stderr,
+  snapshot unchanged (C29); the `skip: … --test not applied` text when the
+  command is already set (C32); the `note: running test command once` line
+  precedes the `exited N` line, and a monkeypatched `TimeoutExpired` → the
+  `timed out` note, exit 0 (C30). R2 — `product/af.json` with a trailing
+  comma → exit 1 naming `product/af.json` and `unparseable or unknown
+  phase`; same for `{"phase": "beta"}` (C25). R3 — the `Test` line in both
+  states (C33); the `gh` stub gains an exit-4 case → `gh exit 4 — run gh
+  auth status`, and a missing-binary case → `gh not installed` (C31); an
+  INVALID af.json fixture renders the header suffix and the finding under
+  `Checks` (C25). R5 — an uncommitted fixture → RuntimeError naming `no
+  commits yet`, snapshot unchanged (C28); the interrupt `note:` precedes
+  the `did: af.json` line (C34). Black-box through the vendored `bin/af`
+  (C26/C27): `init --graduate` on a formal fixture → exit 1, `error:` on
+  stderr, no `Traceback`, snapshot unchanged; `init --discovery` with a
+  feature file → same; `init --discovery` happy path → exit 0; `init
+  --test x` without `--discovery` and `init --discovery --graduate` → exit
+  2 (usage). `--help` exits 0 and names the three flags and
+  docs/adoption.md — an assertion on presence, NOT a golden (argparse
+  wraps at terminal width; the critic's golden is declined). Import pin
+  (C36): a fresh `python3 -c` importing `af_lib.init` and printing the
+  loaded `af_lib*` module names equals the set pinned at build time.
 - Budget delta (F-011–F-015 precedent, never exact counts): no new command,
   skill, hook, or agent; features 20 of 20 (this IS the last v1.0 slot —
   raising the cap is a checks.py edit + LOG entry, not this feature's
@@ -679,7 +773,14 @@ fixture only.
   (six groups, Open parser with fence/strike exclusion, gh run line with
   four states), checks.py +15, gate.py +5, cli.py +20, retro.py +10 →
   **+295–360**, landing at ≈2605–2670 of 3000 (headroom ≈330–395 for
-  post-v1.0 work). If the build lands above 2700,
+  post-v1.0 work). Re-plan round (2026-09-13): the accepted C25–C36 fixes
+  add ≈35 LOC (init.py ≈20: INVALID sentinel + `phase_valid`, precondition
+  0, two refusal probes, the pinned test-command run, two notes; cli.py
+  ≈5; status.py ≈6; checks.py ≈2; gate.py ≈2) → **+330–395**, landing at
+  ≈2640–2705. This exceeds the advocate's ≤2-LOC envelope (A34) by
+  design and is named as such: C25, C28 and C30 are fail-closed
+  correctness defects the cli-tool doc surfaced, not domain polish; the
+  shrink order below is unchanged and its 2700 trigger now bites earlier. If the build lands above 2700,
   what shrinks — in this order, none load-bearing (A12): the `--test`
   re-run replacement (the human edits ci.yml by hand; the `CI` hint text
   changes to say so), then the informational init-time test-command run
@@ -863,4 +964,69 @@ nodes run before minting, `manual: true` over any fabricated node; no new
 command, skill, hook, agent or sentinel; commit 1 unsplit; the ordered
 shrink list is the only permitted LOC relief.
 
-verdict: approved for build (critic shippable-once-fixed ×2 with every fix applied; advocate qualified yes ×2)
+### Re-plan round — 2026-09-13 (platform retag `cli-tool`; F-018 leg A; six inputs)
+
+Trigger: the human retagged F-020 `platforms: ["cli-tool"]` after plan
+approval (feature Notes, 2026-09-13) — `af` is honestly a developer CLI
+tool, and F-018's R4 checkpoint leg A needs a real `/af:plan` run against
+an unseeded platform with no other plan run left at 20/20 features. The
+planning skill's JIT rule ran as written: `docs/domain/` listed (six seeds,
+no near-match to `cli-tool`), slug confirmed by the human, one bounded
+research subagent whose only write was `docs/domain/cli-tool.md` (clig.dev
+and POSIX XBD 12 fetched; GNU standards and sysexits recorded as model
+knowledge after rate-limiting), on-template under F-018's directory-wide
+shape test. Critic and advocate spawned fresh, in parallel, with the five
+pinned inputs PLUS the doc, scoped to the doc's concerns only. **Critic**
+(verdict: shippable-once-fixed — C25–C28 major, C29–C36 minor, C37 the
+doc-as-first-reader list). **Advocate** (verdict: qualified yes — A21–A34,
+with a protect set adopted below). One round by the F-016/F-018 re-plan
+precedent: no round 2; fixes are planner judgment, self-attested, applied to
+the sections above. The two reviewers converged on the doc's misleading
+rules (C37 = A32/A33), which were applied to the doc before commit.
+
+| # | Finding (severity) | Disposition |
+|---|---|---|
+| C25 | Invalid af.json collapses to formal silently: dashboard switches render, graduation refuses with a false reason, only the wall is red (major) | **Accepted.** `read_phase` distinguishes absent from `INVALID`; a `phase` finding in every phase, header suffix, precondition-1 message; ONE predicate `phase_valid` shared with `gate._wip_limit` (A25's "no second validator" honoured). Replaces the `None`-for-everything collapse. +~10 LOC. |
+| C26 | RuntimeError refusals reach the user as `af: internal error` (or a traceback); no new init flag is tested through `bin/af` (major) | **Accepted.** `cmd_init` catches `RuntimeError` → `error:` + exit 1; five subprocess assertions through the vendored binary. Judged fix: the `--help` golden is DECLINED (argparse wraps at terminal width — a flaky pin) and replaced by a presence assertion. |
+| C27 | `setup_cmd` missing from the pinned `run_init` signature; usage errors untested (major) | **Accepted.** Signature fixed; `--test` without `--discovery` and `--discovery --graduate` → exit 2 tests (= A22's suggestion). |
+| C28 | `--graduate` before the first commit prints `skip:` and exits 0 — green exit on failure (major) | **Accepted.** Precondition 0, RuntimeError, R5 case. Replaces the `_baseline`-style skip. |
+| C29 | Multi-line or empty `--test` writes a body the marker reader cannot round-trip / GitHub rejects (minor) | **Accepted.** `parser.error` at the writer; R1 cases. |
+| C30 | Informational test-command run unpinned: silent 300 s, inherited stdin, uncaught timeout, `/bin/sh` vs CI's `bash -e` semantics (minor) | **Accepted, one judgment.** All five points pinned; the note goes to init's EXISTING stream, not stderr (A26: one stream convention; capsys tests). `["bash","-e","-o","pipefail","-c",cmd]` keeps the human's shell line intact (A28). |
+| C31 | `unknown (gh unavailable)` hides four states; an expired auth reads as permanent silence (minor) | **Accepted.** Three renders, one returncode switch; fixture cases. |
+| C32 | `skip:` on a set command hides that `--test` was ignored (minor) | **Accepted.** Pinned text names the current command and the hand-edit path. |
+| C33 | Router re-implements the marker grammar in prose (minor) | **Accepted.** `Test` dashboard line; router reads it. Replaces the prose grammar (the constant stays the one anchor). |
+| C34 | Interrupted graduation after the key drop has no named recovery (minor) | **Accepted.** One `note:` before step 2 + one docs sentence; no reorder (self_verify needs the formal phase), no rollback code (A29). |
+| C35 | Discovery refusal misses a copied formal CLAUDE.md / existing `.githooks/` (minor) | **Accepted.** Two more probes, same message; R1 case. |
+| C36 | "no cycle / stdlib only" is prose (minor) | **Accepted.** Import-set assertion in `tests/test_discovery.py`. |
+| C37 / A32 / A33 | Doc rules that would mislead an `af` implementer: user/env config tier, TTY confirmation on `--graduate`, `shell=True` ban applied to the human's own CI line, XDG-written files, dual exit-code tables, hyperfine asserted in CI; missing the agent-context consumer | **Accepted — applied to `docs/domain/cli-tool.md` before commit** (qualifiers, not deletions: the rules stay true for CLIs with user-level state). Plus the constitution line in the cli.py section. The human reviews the doc in this PR. |
+| A21 | Retag adds no scope, enforcement, component, or LOC; dual motive disclosed | Noted on the record. F-018's checkpoint evidence lives in F-018's file. |
+| A22 | Exit codes already honoured; sysexits table = accretion | **Accepted.** Test-only usage-error case (with C27); af stays 0/1/2. |
+| A23 | `note: test command exited N` + exit 0 is not green-exit-on-failure; protect it | **Accepted into the protect set.** No language-specific exemptions in init. |
+| A24 | TTY gating, `--yes`, `--dry-run`, confirmations = accretion | **Accepted into the protect set.** |
+| A25 | Config precedence honoured fail-closed; no env/flag override, no XDG, no second validator | **Accepted into the protect set**; C25's fix reuses the one predicate. |
+| A26 | Per-feature stdout/stderr split = accretion; no `--json` for status | **Accepted.** Shaped C30's disposition. |
+| A27 | No timing/hyperfine nodes; the one `note:` before the run is fine | **Accepted.** Note line in C30; timing nodes refused. |
+| A28 | Shell execution of the test command is by contract | **Accepted.** One clause in the cli.py section; C30's argv form keeps the shell. |
+| A29 | Zero-LOC reorder of the phase drop (optional) | **Declined** in favour of C34's note: `self_verify` depends on the formal phase (critic's reasoning verified against the graduate steps). |
+| A30 | Black-box testing already exceeds the doc's bar | Noted; C26 adds the binary-level refusal cases the plan lacked. |
+| A31 | Secrets, XDG files, flag deprecation: nothing to reopen | Noted. |
+| A34 | ≤2-LOC envelope for doc-driven changes | **Deviation, named.** ≈35 LOC accepted (Budget delta): C25/C28/C30 are correctness, not polish; shrink order unchanged. |
+
+**Protect set extension (advocate, adopted verbatim in substance; additive
+to rounds 1+2):** af's exit codes stay 0/1 (+argparse 2) on every F-020
+path — no sysexits, no redesign; `note: test command exited N` stays
+informational, never the verdict, no language-specific exemptions; no
+prompts, confirmations, `--yes`/`--force`/`--dry-run`, or isatty machinery
+on any init path — refuse-before-write plus the human's commit is the
+safety; one phase truth in af.json, fail-closed to strict, no env-var or
+flag override, no user-level/XDG config, no second af.json validator;
+F-020's output lines keep init's and status's existing stream convention,
+no `--json` for status; no timing, hyperfine, throughput, or
+dependency-ceiling test nodes, no CI performance assertion; the test
+command runs as a shell line by contract, never argv-split; no
+transactional or rollback write machinery — sequencing and git are the
+recovery path; the domain doc adds no requirement, test node, owns entry,
+or commit, and F-018's checkpoint evidence lives in F-018's file; the
+ordered shrink list is the only permitted LOC relief.
+
+verdict: approved for build (rounds 1+2: critic shippable-once-fixed ×2, advocate qualified yes ×2, every fix applied; re-plan round 2026-09-13: critic shippable-once-fixed with every accepted fix applied, advocate qualified yes, protect set extended)
