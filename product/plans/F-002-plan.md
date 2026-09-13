@@ -204,3 +204,22 @@ amendment; round 2 not spent.
 Load-bearing set protected (advocate): fail-closed tested behavior; lying-spec reality
 proof incl. activation; status-scoped test execution; `fetch-depth: 0`; built-in-counter
 substitution; backlog-dead-refs-stay-green; zero-dependency parser.
+
+## Design (amendment, 2026-09-13)
+
+Trigger: F-019's first security scan (R5 checkpoint, 2026-09-13) — High: `check_tests`
+ran each `test:` through `shell=True`; Medium: `ci.yml` declared no `permissions:` block.
+
+- `test:` is an argument vector, not a shell script: punctuation-aware `shlex`, shell
+  operators (`;` `|` `&&` `||` `&` redirects, parentheses, backticks) refused as a `tests`
+  finding before anything runs, `subprocess.run(argv)` with no shell. An unrunnable command
+  is a finding too. The docs' argument-array rule applied to the checker itself.
+- Honest re-assessment (LOG.md): the scan's remote-code-execution premise is moot because CI
+  already runs `pytest tests/` on PR content — a PR executes its own code on the runner in
+  every CI. The argv change is principle compliance and removes a footgun; the blast-radius
+  control is the read-only token, `permissions: contents: read`, now declared.
+- Gate-before-tests reordering considered and rejected: it would drop test findings on a
+  gate-red diff while changing nothing about what executes.
+- Tests: R2's node gains operator refusal, `$(…)`, a quoted literal that must pass, and an
+  unrunnable command; R5's node pins the permissions block. Adopter template: F-005's fix.
+

@@ -25,7 +25,8 @@ There is no separate feature index — the frontmatter of `product/features/**/*
 | `requirements[]` | yes, ≥1 | see below |
 
 Each requirement: `id` (`R1`, `R2`, …), `must` (one testable sentence), and either
-`test` (ANY shell command run from repo root; exit 0 = requirement holds) or `manual: true`
+`test` (one command run from repo root as an argument vector — no shell, so no pipes,
+chaining or redirects; exit 0 = requirement holds) or `manual: true`
 (human-verified at `/af:done`, recorded in the Acceptance review).
 
 ## Frontmatter YAML subset (the contract `af_lib/spec.py` parses)

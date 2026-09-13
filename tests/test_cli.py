@@ -112,6 +112,8 @@ def test_modes_and_ci_workflow(tmp_path):
     assert 'BASE="${{ github.event.before }}"' in ci
     assert '--gate "${BASE}...HEAD"' in ci
     assert "fetch-depth: 0" in ci
+    # read-only token: requirement tests and pytest execute repo code (2026-09-13 scan)
+    assert "permissions:" in ci and "contents: read" in ci
     assert "wall:" in ci
 
     # --strict semantics disclosed in --help (direct exec: bin/af is executable)

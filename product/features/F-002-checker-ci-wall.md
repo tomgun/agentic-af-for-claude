@@ -50,6 +50,7 @@ Phase 1's proof is that CI goes red when F-001's own spec lies.
   evidence is the requirement; merge-blocking protection has a named re-entry path
   (repo public or plan upgrade). Status flipped to shipped; humans accept by merging.
 - 2026-08-30 [Discovered] /af:retro's first real run (2026-08-30) found R4's must: text listed only bin/ af_lib/ .githooks/ for the LOC-counted dirs, but F-006 added hooks/ to LOC_DIRS (af_lib/checks.py) and docs/checks.md already documented it — the must: text was never updated to match. Corrected here; code/tests/docs were already right.
+- 2026-09-13 [Discovered] Fix from the first security scan (F-019 R5 checkpoint, 2026-09-13): check_tests runs each test: as an argument vector -- punctuation-aware shlex, no shell, operators (; | && || & redirects parentheses backticks) refused as a tests finding before anything runs, unrunnable commands a finding -- and ci.yml declares permissions: contents: read. Re-assessment recorded in LOG.md: the scan's RCE premise is moot since CI runs pytest on PR content by design; the argv change is argument-array-rule compliance and the read-only token is the real blast-radius control. Plan carries a dated Design amendment; R2's and R5's test nodes pin the new behavior.
 
 ## Acceptance review
 

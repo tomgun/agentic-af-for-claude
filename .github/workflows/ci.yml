@@ -1,4 +1,8 @@
 name: ci
+# Least privilege: the wall only checks out and runs checks. Requirement tests
+# and pytest execute repository code, so the token they can see stays read-only.
+permissions:
+  contents: read
 on:
   push:
     branches: [main]
