@@ -383,4 +383,16 @@
   template gets the same in its own F-005 fix. Gate-before-tests reordering rejected: it would
   hide test findings on a gate-red diff and change nothing about what runs. Built via the
   manual route (shipped feature), fix(F-003) PR #27 precedent.
+- 2026-09-13 [decision] F-006 guard grammar re-scoped after the first security scan (F-019 R5):
+  the command is split into simple commands (operators and newlines; quotes preserved) and
+  each judged alone after sudo/env-style prefixes; git categories fire on a basename match
+  (`/usr/bin/git` counts) inside that simple command only; hooks-directory tampering widens
+  to cp/install/truncate/sed/tee/ln at command position plus `>`/`>>` redirects. Trigger, both
+  halves observed the same day: the scan's Low (absolute-path git skipped every category;
+  truncation passed) and two live false positives on ordinary session commands (a heredoc
+  mentioning the verbs and the directory; `grep -n` on the same line as `git commit`). The
+  SessionStart hook now delimits the dashboard as repository-derived data, not instructions
+  (the scan's second Low, sink side; the status.py one-line sanitization is F-004's fix).
+  Accepted noise floor named in docs/hooks.md: a line beginning with a tampering verb that
+  also names `.githooks` is denied even inside heredoc text.
 

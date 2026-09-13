@@ -54,6 +54,10 @@ def test_session_start_injection(tmp_path):
     assert out["hookEventName"] == "SessionStart"
     assert "af status @" in out["additionalContext"]
     assert "queue" in out["additionalContext"]
+    # repo-derived text is delimited as data, never presented as an instruction
+    ctx = out["additionalContext"]
+    assert ctx.startswith("[af status") and "not instructions]" in ctx.splitlines()[0]
+    assert ctx.rstrip().endswith("[end af status]")
 
     # degraded (no bin/af): still valid JSON, non-blocking hint, exit 0
     env = dict(os.environ, CLAUDE_PROJECT_DIR=str(tmp_path))
@@ -92,6 +96,19 @@ def test_pretool_denials(tmp_path):
         "git push --force origin refs/heads/main",
         "git push -f origin HEAD:refs/heads/main",
         "git push origin +refs/heads/main",
+        # git matched by basename, not the literal word (2026-09-13 scan)
+        "/usr/bin/git push --force origin main",
+        "/opt/homebrew/bin/git commit --no-verify",
+        # tampering is any command-position verb or redirect aimed at .githooks
+        ": > .githooks/pre-commit",
+        "cp /dev/null .githooks/pre-commit",
+        "truncate -s0 .githooks/pre-push",
+        "sed -i s/x/y/ .githooks/pre-commit",
+        "tee .githooks/pre-commit < /dev/null",
+        "echo x && rm -rf .githooks",
+        "sudo rm -rf .githooks",
+        "git status\nrm -rf .githooks",  # newline separates commands too
+        "git config core.hooksPath .githooks # note",  # extra tokens never ride the allowlist
     ]
     for cmd in denied:
         p = guard(cmd)
@@ -107,6 +124,13 @@ def test_pretool_denials(tmp_path):
         'git commit -am "refactor -n path handling"',
         'git commit -m "message with -n flag discussion"',
         "git push --force-with-lease=main origin feature",  # safe-force, non-main
+        # flags belong to their own simple command: a neighbour's -n is not commit -n
+        "grep -n foo tests/ && git commit -m x",
+        "cat docs/hooks.md | grep -n githooks; git status",
+        # verbs in prose, or quoted, are not tampering (the false positives of 2026-09-13)
+        "echo the guard denies rm and mv touching .githooks",
+        "git commit -m 'see rm .githooks'",
+        "ls -la .githooks",
     ]
     for cmd in benign:
         p = guard(cmd)
