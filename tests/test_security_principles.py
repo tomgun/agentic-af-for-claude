@@ -1,7 +1,7 @@
 """F-019 R1-R4: docs/SECURITY_PRINCIPLES.md and its three wiring altitudes —
 write-time (five lens lines inside the implementing skill's pinned spawn
 template), review-time (the verifier's Security bullet), and calendar-time
-(the weekly scheduled scan workflow). Every node is a labeled content
+(the dispatchable scan workflow). Every node is a labeled content
 TRIPWIRE (the F-016/F-017 pattern): substring presence only — structural,
 never prose-quality grading. Rule fidelity beyond the pins, whether an
 implementer or verifier actually APPLIES a lens, and whether GitHub actually
@@ -140,23 +140,30 @@ def test_implementing_skill_carries_security_lines():
     assert len(quality) == 10, quality
 
 
-def test_scan_workflow_scheduled():
+def test_scan_workflow_dispatchable():
     # R4: the calendar-time altitude — text assertions only on the workflow
-    # YAML (no YAML parser dependency, the test_auto.py precedent). Needles
-    # pin the cron + dispatch triggers, the skill invocation, the doc, the
-    # report path and its step-summary publish, least-privilege permissions,
-    # the cost guardrails that keep a weekly FULL scan sustainable (rC6),
-    # and one representative scanned-surface entry so the fixed list cannot
-    # quietly shrink (rC10). Honest label, named tripwire: pytest asserts
-    # the workflow TEXT; that GitHub fires it and the skill resolves
-    # headlessly is R5's job — existence is not activation.
-    y = (REPO / ".github" / "workflows" /
-         "security-scan.yml").read_text(encoding="utf-8")
-    for needle in ("schedule:", "cron:", "workflow_dispatch",
-                   "/security-review", "docs/SECURITY_PRINCIPLES.md",
-                   "scan-report.md", "$GITHUB_STEP_SUMMARY",
-                   "contents: read", ".claude-plugin/"):
+    # YAML (no YAML parser dependency, the test_auto.py precedent), searched
+    # with comment lines stripped so a needle surviving only inside a comment
+    # cannot keep this green. Needles pin the dispatch trigger, the skill
+    # invocation, the doc, the report path, its step-summary publish and the
+    # red-when-absent exit, least-privilege permissions, the cost guardrails
+    # that keep a FULL scan sustainable (rC6), and one representative
+    # scanned-surface entry so the fixed list cannot quietly shrink (rC10).
+    # Honest label, named tripwire: pytest asserts the workflow TEXT; that a
+    # dispatch completes and the skill resolves headlessly is R5's job —
+    # existence is not activation.
+    raw = (REPO / ".github" / "workflows" /
+           "security-scan.yml").read_text(encoding="utf-8")
+    y = "\n".join(l for l in raw.splitlines() if not l.lstrip().startswith("#"))
+    for needle in ("workflow_dispatch:", "/security-review",
+                   "docs/SECURITY_PRINCIPLES.md", "scan-report.md",
+                   "$GITHUB_STEP_SUMMARY", "exit 1", "contents: read",
+                   ".claude-plugin/"):
         assert needle in y, needle
+    # The must says "no cron": a schedule trigger here can only ever go red in
+    # a repo that places no Claude credential in GitHub (F-019 Notes).
+    for absent in ("schedule:", "cron:"):
+        assert absent not in y, absent
     assert re.search(r"timeout-minutes:\s*\d+", y)
     assert re.search(r"--max-budget-usd\s+\d+", y)
     # The vendor pin is duplicated across two workflows by necessity

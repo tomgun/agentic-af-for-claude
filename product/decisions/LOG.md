@@ -365,3 +365,10 @@
   today improvised exactly this and found a zero-pin section (F-017 One source of truth) the
   wall could not see. Content-only (no tool, no dependency, no mutation score); pinned by
   tests/test_code_quality_doc.py; the human notes most developers never learn this technique.
+- 2026-09-13 [decision] F-019 scan is dispatch-only: the 2026-09-08 entry's "scheduled full scan
+  ... weekly over daily" is superseded. This repo places no Claude credential in GitHub, so a
+  cron could only ever produce a red run and a failure email every Monday; an always-red signal
+  is no signal. The workflow keeps workflow_dispatch, and the recorded way to fire it here is a
+  local headless `claude -p` with the workflow's own prompt, caps and allowlist (F-019 R5
+  checkpoint, 2026-09-13). R4's must amended to match; an adopter with a credential may add a
+  cron by their own decision.
