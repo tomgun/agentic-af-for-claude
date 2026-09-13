@@ -1,6 +1,6 @@
 ---
 name: implementing
-description: Build one feature between /af:plan and /af:done — per-task context assembly, a fresh implementer subagent per work unit returning results as files, and a bounded verify-fix loop with stop-on-red — the implementing knowledge behind /af:build
+description: Build one feature between /af:plan and /af:done — per-task context assembly, a fresh implementer subagent per work unit returning results as files, and a bounded verify-fix loop with stop-on-red — the implementing knowledge behind /af:build (formal route and the spec-less discovery substitution)
 ---
 
 # Implementing — small batches with essential context
@@ -67,6 +67,28 @@ of owned files during the work is reading reality, not context assembly.
 /af:done's verifier reads R1 as satisfied by design when the template is
 intact.
 
+## Discovery substitution (F-020)
+
+In a discovery-phase repo (`product/af.json` carries `"phase": "discovery"`)
+`/af:build "<task>"` has no feature file, plan or owns to name, so the
+session sends the SAME pinned template with these substitutions and nothing
+else changed:
+
+- `<ID>` = the task's slug; `<branch>` = the current branch.
+- The five context inputs become `product/plans/<YYYY-MM-DD>-proto-<slug>.md`
+  (the proto-plan, written before this spawn), `product/VISION.md`,
+  `product/decisions/LOG.md`, and the files the proto-plan's `## Touches`
+  names — nothing else up front.
+- "Work unit" = the proto-plan's `## Task`, verbatim.
+- Rules gain exactly one line:
+
+Test first: write the failing test, run it red, then make it green — report the red run in your summary; a unit touching none of the proto-plan's "Tests to write" paths is refused.
+
+- The lens lists are unchanged and not repeated here — the template above
+  is their one source. The fix-subagent prompt is unchanged except its
+  verify command is the project test command (the `Test` line of
+  `./bin/af status`).
+
 ## The loop contract (pinned lines full-line identical to the router)
 
 Per unfinished plan batch: spawn ONE fresh implementer subagent, verify,
@@ -107,6 +129,10 @@ never commits; the session never commits without human approval.
 - **Prose + checkpoint + evidence (session-side)**: context minimalism, the
   fresh-subagent discipline, the max-3 count. pytest pins these as content
   tripwires; the activation checkpoint proves a fresh session fires them.
+- **Discovery phase**: the structural tier is the tests-pass CI alone — no
+  hook, no gate, nothing for `af check` to judge. Proto-plan-first,
+  test-first and the "Tests to write" refusal are prose + checkpoint
+  evidence, never a wall (docs/adoption.md).
 - **Named residual**: a session that lies about having spawned a subagent
   leaves no file evidence either way — accepted, bounded by the gate (red
   work cannot merge) and human merge review. Closing it with bookkeeping

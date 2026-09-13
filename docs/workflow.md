@@ -1,5 +1,5 @@
 ---
-summary: "The loop's user-facing doc — /af:spec (F-008): interview + evolve modes, the JSON handoff, honest enforcement splits; /af:plan (F-009): the dialectical review panel, synthesis rule, round cap; /af:build (F-012): per-task context assembly, fresh implementer subagents, the bounded verify-fix loop; /af:done (F-011): checks-first, the verifier as sole verdict writer, the guarded one-commit flip; the self-hosting ratchet"
+summary: "The loop's user-facing doc — /af:spec (F-008): interview + evolve modes, the JSON handoff, honest enforcement splits; /af:plan (F-009): the dialectical review panel, synthesis rule, round cap; /af:build (F-012): per-task context assembly, fresh implementer subagents, the bounded verify-fix loop, the spec-less discovery route (F-020); /af:done (F-011): checks-first, the verifier as sole verdict writer, the guarded one-commit flip; the self-hosting ratchet"
 ---
 
 # The workflow loop
@@ -148,6 +148,7 @@ code; the platform's subagents do the looping.
 |---|---|
 | `/af:build F-NNN` | The `implementing` skill runs the sequence: state-based preconditions (backlog/in-progress status, `blocked:` null, a reviewed plan with a `## Review` round on file — no reviewed plan, no build — clean tree, and a green baseline `./bin/af check --all --strict`) → branch → per work unit (the plan's file-naming `## Commits` entries, resume derived from git): one fresh implementer subagent spawned with EXACTLY five context inputs (the feature file, its plan, its owns globs, VISION.md, ANTIPATTERNS.md — nothing else), returning results as files — the implementer template carries ten code-quality lenses (docs/CODE_QUALITY.md) and five security lenses (docs/SECURITY_PRINCIPLES.md), read on demand, never a sixth input → verify with `./bin/af check --all --strict` → on red, a fresh fix subagent from the verbatim failure output, re-run, at most 3 iterations, then stop and report with red work never committed |
 | `/af:build` (no argument) | `./bin/af backlog next` picks the queue top; the rest is identical. Honest label: no requirement covers no-arg mode — best-effort until first real use, which is its activation proof |
+| `/af:build "<task>"` (discovery phase — `product/af.json` carries `"phase": "discovery"`, see [adoption](adoption.md)) | The spec-less route, keyed on that state: preconditions are a state-based clean tree (an uncommitted same-slug proto-plan plus its `## Touches` paths is the resume state), the test command read from the `Test` line of `./bin/af status` (`unset` → stop and ask; never invented), and a green baseline of that command — skipped only while zero committed proto-plans exist → the SESSION writes the dated proto-plan `product/plans/YYYY-MM-DD-proto-<slug>.md` (Task, Approach, Tests to write, Touches, Open) BEFORE any spawn; an uncommitted same-slug plan is resumed in place → one fresh implementer with the same pinned template under the skill's `## Discovery substitution` (inputs: the proto-plan, VISION.md, LOG.md, the Touches files; the unreduced lens set; plus the test-first rule) → verify with the test command and the same max-3 fix loop; a unit touching none of the "Tests to write" paths is refused; a max-3 STOP lands one line plus the fenced failure tail under `## Open`, so the dashboard shows one open item → exactly one `- <date> [proto] <slug>: <decision>` LOG line → one proposed commit (plan + tests + code + LOG). `/af:build F-NNN` in discovery refuses, naming `./bin/af init --graduate` |
 
 The boundaries, stated plainly: R1's five-input rule governs UP-FRONT
 context assembly — following direct references out of owned files during
@@ -163,15 +164,28 @@ After the last unit it enumerates every skipped `## Commits` entry; an
 unrun ACTIVATION CHECKPOINT is the pinned next step, and /af:done is
 recommended only when no checkpoint entry remains.
 
+The discovery route changes the content, never the enforcement: in a
+discovery-phase repo ONLY the tests-pass CI enforces — no hook, no gate,
+nothing for `af check` to judge — so proto-plan-first, test-first and the
+"Tests to write" refusal are best-effort session behaviour observed at the
+activation checkpoint, exactly the tier the formal route's context
+minimalism already occupies. An open question is a line under the
+proto-plan's `## Open`, answered by removing or striking it in the commit
+that resolves it.
+
 ### What pytest proves here — and what it doesn't
 
 Same split as the other loop commands: /af:build ships zero backend code,
 so pytest pins the instructions as content tripwires (the five-input spawn
 template, the branch literals, the verify command, the max-3 bound and its
 stop consequence, the never-flips-shipped line — the load-bearing lines
-asserted full-line identical across router and skill). It never claims a
-session obeys them: firing is the activation checkpoint's (green /
-constructed-red fix loop / max-3 stop / /clear scenarios), the merge-time
+asserted full-line identical across router and skill; the discovery route's
+pins — the F-NNN refusal, proto-plan before spawn, the `[proto]` grammar, the
+test-first rule identical in router and skill, the substitution section
+outside the five-input template — live in tests/test_discovery.py). It never
+claims a session obeys them: firing is the activation checkpoint's (green /
+constructed-red fix loop / max-3 stop / /clear scenarios; for discovery, the
+plan-before-code diff, the red-then-green run and a constructed refusal), the merge-time
 enforcement is structural (F-003 gate + CI re-running requirement tests),
 and content truth stays with /af:done's verifier and the human merge. The
 named residual: a session that lies about having spawned a subagent leaves

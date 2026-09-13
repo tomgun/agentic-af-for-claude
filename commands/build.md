@@ -1,5 +1,5 @@
 ---
-description: Build a feature between /af:plan and /af:done — per-task context assembly, a fresh implementer subagent per work unit on the feature's own branch, and a bounded verify-fix loop (max 3 iterations) that never flips shipped
+description: Build a feature between /af:plan and /af:done — per-task context assembly, a fresh implementer subagent per work unit on the feature's own branch, and a bounded verify-fix loop (max 3 iterations) that never flips shipped; in a discovery-phase repo, /af:build "<task>" builds a prototype task spec-less with the same implementer, lenses and loop
 ---
 
 Route by argument: `F-NNN`/`NFR-NNN` selects the feature; unknown ID → stop
@@ -7,6 +7,86 @@ and ask, never mint a feature. NO argument → `./bin/af backlog next` picks
 the queue top (read-only; honest label: no Rn covers no-arg mode — it is
 best-effort until first real use). Load the `implementing` skill and follow
 it — the skill carries the full contract.
+
+Discovery route — keyed on state, never on position: `product/af.json`
+carries `"phase": "discovery"` (`./bin/af status` renders `— DISCOVERY
+phase`). The argument is free text — `/af:build "<task>"`. An
+`F-NNN`/`NFR-NNN` argument → stop: "discovery phase has no features —
+graduate first: ./bin/af init --graduate". Formal preconditions 1–3 and the
+branch/status-flip steps have no feature to act on and do not apply; the
+fresh implementer, the fix loop and the hard lines apply unchanged. Honest
+label: in discovery ONLY the tests-pass CI enforces — proto-plan-first,
+test-first and the "Tests to write" refusal below are best-effort session
+behaviour observed at the activation checkpoint.
+
+Discovery preconditions:
+
+- Clean tree, state-based: `git status --porcelain` empty EXCEPT an
+  uncommitted proto-plan matching `product/plans/????-??-??-proto-*.md`
+  whose slug equals this task's, plus the paths its `## Touches` names —
+  that is the resume state; any other dirty path → stop.
+- The test command is the `Test` line of `./bin/af status` — it resolves
+  `af_lib.init.discovery_test_command`, the `# af-test-command` anchor in
+  ci.yml: one grammar, in Python, never re-parsed from ci.yml by eye.
+  `Test    unset → …` → stop and ask the human to run
+  `./bin/af init --discovery --test CMD`; never invent a test command.
+- Green baseline: that command exits 0 ONCE before any spawn; red → relay
+  verbatim and STOP. EXCEPT when `product/plans/` holds zero committed
+  proto-plans: the very first task has nothing to baseline, so the baseline
+  run is skipped and the unit's own red-then-green run becomes the first
+  baseline; from the second task on the command must exit 0 on the landed
+  repo.
+- Precondition 4 below (prior work in this session → RECOMMEND `/clear`)
+  applies as written.
+
+Discovery sequence:
+
+1. Proto-plan first — the SESSION writes
+   `product/plans/<YYYY-MM-DD>-proto-<slug>.md` (slug = kebab-case of the
+   task, ≤5 words) BEFORE any spawn, from this template; the `## Open` body
+   stays empty unless a question exists:
+   ```
+   # Proto-plan: <slug> — <YYYY-MM-DD>
+   ## Task
+   <the human's task, one paragraph, their words>
+   ## Approach
+   <3–7 bullets>
+   ## Tests to write
+   <the failing tests, by behaviour — written before the code>
+   ## Touches
+   <files created or changed>
+   ## Open
+   ```
+   Resume: an UNCOMMITTED proto-plan with the same slug is resumed —
+   `## Approach` / `## Tests to write` updated in place, never a second
+   file; a committed one with the same slug is a landed task, so a new task
+   gets a new date-prefixed file. A plan written after the code is the
+   refused retroactive plan (ANTIPATTERNS 10).
+2. Spawn ONE fresh implementer subagent with the pinned template under the
+   skill's `## Discovery substitution` — the same lens set, the proto-plan's
+   `## Task` as the work unit, and one added rule:
+
+Test first: write the failing test, run it red, then make it green — report the red run in your summary; a unit touching none of the proto-plan's "Tests to write" paths is refused.
+
+3. Verify = the test command. Red → the fix loop of step 6 below, unchanged
+   (fresh fix subagent, failure tail verbatim, the same max-3 line and its
+   stop consequence), its verify command being the test command. A unit
+   whose diff touches NO path named in the proto-plan's `## Tests to write`
+   (written before the spawn — the state-based definition of "no test
+   change") is a red of its own kind: stop and report, never accept. On a
+   max-3 STOP the session appends under the proto-plan's `## Open` one line
+   — `STOP after 3 fix iterations — see tail below` — followed by the
+   failure tail (last 20 lines) in a fenced block, so the next session's
+   dashboard shows ONE open item; the red code stays in the tree as
+   evidence. Resuming that state: the fix loop restarts from the current
+   tree with a fresh fix subagent and a fresh 3-iteration budget, OR the
+   human discards — the session proposes the exact
+   `git checkout -- <the Touches paths>` line and never runs it.
+4. The session appends exactly one line to `product/decisions/LOG.md`:
+   `- <YYYY-MM-DD> [proto] <slug>: <the one decision this task made>`.
+5. Propose ONE commit (proto-plan + tests + code + LOG line) to the human;
+   nothing is committed without approval. It lands on the current branch —
+   there is no feature branch to switch to.
 
 Preconditions — all state-based (actual state, never workflow position):
 

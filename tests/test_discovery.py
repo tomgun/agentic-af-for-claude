@@ -1,4 +1,5 @@
-"""F-020 R1/R2/R3/R5/R8 + the af.json phase-key cases. Fixtures are tmp_path git
+"""F-020 R1/R2/R3/R5/R8 + the af.json phase-key cases, plus the R4 and R8
+router-text tripwires (content pins — a session obeying them is checkpoint evidence). Fixtures are tmp_path git
 repos (tests/test_init.py helpers); run_init/build_status/run_checks in-process,
 the vendored bin/af via subprocess against the fixture only. Every node was
 mutation-probed against the break named in its docstring before being trusted."""
@@ -15,6 +16,7 @@ REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO))
 
 from af_lib import checks, gate, init, retro, status  # noqa: E402
+from tests.test_build_command import pinned, template, ws  # noqa: E402
 from tests.test_checks import feature, mini_repo, write  # noqa: E402
 from tests.test_init import brownfield, commit_all, git, out, snapshot  # noqa: E402
 
@@ -471,3 +473,64 @@ def test_retro_unwatched(tmp_path):
     write(root, "product/features/F-304.md", "---\nid: [\n---\n")
     with pytest.raises(RuntimeError, match="unparseable"):
         retro.unwatched(root)
+
+
+# ---------------------------------------------------------------- R4 (router + skill text)
+
+
+def discovery_block(router):
+    """The router's discovery route: its heading up to the formal preconditions."""
+    start, end = router.index("Discovery route"), router.index("Preconditions — all state-based")
+    assert start < end
+    return router[start:end]
+
+
+def test_build_discovery_route_text():
+    """Break seen: a router without the route (no F-NNN refusal, no [proto] grammar) and
+    the skill's Test-first rule reworded in one file only. Whether a session writes the
+    plan first and the test first is the activation checkpoint's evidence, never pytest's."""
+    router = (REPO / "commands" / "build.md").read_text(encoding="utf-8")
+    skill = (REPO / "skills" / "implementing" / "SKILL.md").read_text(encoding="utf-8")
+    d = ws(discovery_block(router))
+    assert '`"phase": "discovery"`' in d and "never on position" in d
+    assert f"discovery phase has no features — graduate first: {init.GRADUATE_CMD}" in d
+    # the test command is the dashboard's Test line, which resolves the ONE anchor
+    assert "`Test` line of `./bin/af status`" in d and init.DISCOVERY_TEST_MARKER in d
+    assert "never invent a test command" in d
+    assert "zero committed proto-plans" in d
+    # proto-plan before the spawn, the resume rule, the STOP grammar the dashboard renders
+    assert d.index("Proto-plan first") < d.index("Spawn ONE fresh implementer")
+    assert "BEFORE any spawn" in d
+    assert "product/plans/<YYYY-MM-DD>-proto-<slug>.md" in d
+    assert "same slug" in d and "never a second file" in d
+    assert "STOP after 3 fix iterations — see tail below" in d
+    assert "git checkout -- <the Touches paths>" in d and "never runs it" in d
+    assert "- <YYYY-MM-DD> [proto] <slug>: <the one decision this task made>" in d
+    assert "ONE commit (proto-plan + tests + code + LOG line)" in d
+    # the test-first rule: one full line, identical in router and skill
+    assert pinned(router, "Test first:") == pinned(skill, "Test first:")
+    assert '"Tests to write" paths is refused' in pinned(skill, "Test first:")
+    # the substitution sits outside the pinned template, which still names five inputs
+    t = template()
+    assert "Discovery substitution" not in t
+    assert len([ln for ln in t.splitlines() if ln.startswith("- ")]) == 5
+    sub = ws(skill[skill.index("## Discovery substitution"):])
+    for needle in ("product/plans/<YYYY-MM-DD>-proto-<slug>.md", "product/VISION.md",
+                   "product/decisions/LOG.md", "## Touches", "nothing else up front",
+                   "## Task", "lens lists are unchanged"):
+        assert needle in sub, needle
+
+
+# ---------------------------------------------------------------- R8 (router text)
+
+
+def test_retro_command_names_unwatched():
+    """Break seen: commands/retro.md without the unwatched step (the report grammar lived
+    only in docs/retro.md, so a session had no instruction to print it)."""
+    router = ws((REPO / "commands" / "retro.md").read_text(encoding="utf-8"))
+    doc = ws((REPO / "docs" / "retro.md").read_text(encoding="utf-8"))
+    assert "af_lib.retro.unwatched(root)" in router
+    assert "unwatched (N): F-00X, ..." in router and "unwatched: none" in router
+    sentence = ("co-change is silent for these — owns.tests is empty, so a code change "
+                "never demands a test change; fill owns.tests or accept the silence knowingly")
+    assert sentence in router and sentence in doc
