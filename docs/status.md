@@ -15,7 +15,7 @@ session log to go stale. Unlike `af check` it is fail-soft: it always exits 0
 | Line | Format | When |
 |---|---|---|
 | header | `af status @ <branch> <short-sha>` (`af status @ (no git)` if git fails) | always |
-| blocked | `blocked (N):` then one `  F-NNN: <question verbatim>` per feature | any `blocked:` set — always first |
+| blocked | `blocked (N):` then one `  F-NNN: <question>` per feature — the question collapsed to one line, control characters stripped (the dashboard is injected into the agent's context by the SessionStart hook; repo text must not be able to imitate its structure) | any `blocked:` set — always first |
 | building | `building (N): F-NNN, ...` | any |
 | awaiting-merge | `awaiting-merge (N): F-NNN (#PR), ...` | any |
 | plans | `planned: F-NNN, ... · plan-approved: F-NNN, ...` (an empty half is omitted) | any |
@@ -31,7 +31,7 @@ session log to go stale. Unlike `af check` it is fail-soft: it always exits 0
 
 **awaiting-human > awaiting-merge > building > plan-approved > planned > counts-only**
 
-- `blocked:` set → **awaiting-human** (surfaced first, question verbatim, any status)
+- `blocked:` set → **awaiting-human** (surfaced first, question on one line, any status)
 - `shipped` / `retired` → by-status counts only (never awaiting-merge)
 - open PR whose changed files include the feature's file or hit its `owns` globs
   → **awaiting-merge** (with the PR number)
