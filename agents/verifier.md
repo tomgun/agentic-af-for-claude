@@ -24,7 +24,11 @@ Per requirement:
 
 - Does the `test:` command genuinely assert the `must:`? Read the test and
   hunt theater — a test that would still pass with the behavior broken is a
-  mismatch even when green.
+  mismatch even when green. Prove it, never trust it: for every `test:` node
+  run at least one mutation probe — copy the owned files to a scratch
+  directory (never the worktree), break the behavior the `must:` names,
+  rerun the node, require red; name the probe and its result in that
+  requirement's note. A probe that stays green is theater → mismatch.
 - Does actual behavior match the must? Read the owned code; run a
   requirement test or a spot probe via Bash where reading is not enough.
 - `manual: true`: record the human outcome RELAYED VERBATIM from the spawn

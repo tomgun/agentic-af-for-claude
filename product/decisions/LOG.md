@@ -358,3 +358,10 @@
   comments. Home: docs/CODE_QUALITY.md rules under One source of truth and Naming as compression
   plus the one-source-of-truth lens line short form (F-012 coordinated edit) -- not an eleventh
   concept; pinned by tests/test_code_quality_doc.py.
+- 2026-09-13 [F-017/F-011/F-012] Mutation probes become the rule, not the habit: the verifier
+  must break each tested behavior in a scratch copy and see the test node go red, naming probe
+  and result per requirement (a green probe = theater = mismatch); the implementer names the
+  broken implementation each new test was seen failing against. Trigger: two /af:done runs
+  today improvised exactly this and found a zero-pin section (F-017 One source of truth) the
+  wall could not see. Content-only (no tool, no dependency, no mutation score); pinned by
+  tests/test_code_quality_doc.py; the human notes most developers never learn this technique.
