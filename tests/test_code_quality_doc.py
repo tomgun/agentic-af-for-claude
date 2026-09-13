@@ -40,14 +40,15 @@ PINS = {
     "## Functional core, imperative shell": (
         "roughly fifteen lines",
         "could this test pass with a broken implementation"),
-    "## One source of truth": (),
+    "## One source of truth": ("only code that ever existed",
+                              "at the layer that owns it"),
     "## Duplication over wrong abstraction": ("third real occurrence",
                                               "two flags"),
     "## Illegal states unrepresentable": ("tagged unions",),
     "## Fail fast and loud": (
         "plausible wrong answer", "refuses to start",
         "after define-errors-out-of-existence has had its pass"),
-    "## Naming as compression": ("without 'and'", "getUser"),
+    "## Naming as compression": ("without 'and'", "getUser", "why, not what"),
     "## Module size vs. context window": ("load and reason about in full",),
     "## Pull complexity downward": ("genuinely different abstraction",),
     "## Define errors out of existence": (
@@ -119,6 +120,11 @@ HABITS = {
     7: "fragments of a file",
 }
 
+# Short forms pinned on a lens line beyond its keyword (2026-09-13: the
+# code-comment rule rides the one-source-of-truth lens so every implementer
+# spawn carries it; depth in the doc).
+SHORT_FORMS = {2: "never change history"}
+
 LENS_HEADING = ("Code-quality lenses — apply while coding; "
                 "each names docs/CODE_QUALITY.md for depth:")
 
@@ -149,3 +155,5 @@ def test_implementing_skill_carries_instructions():
         assert "docs/CODE_QUALITY.md" in line, keyword
         if i in HABITS:
             assert HABITS[i] in line, (keyword, HABITS[i])
+        if i in SHORT_FORMS:
+            assert SHORT_FORMS[i] in line, (keyword, SHORT_FORMS[i])
