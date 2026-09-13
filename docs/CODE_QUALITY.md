@@ -51,7 +51,9 @@ result — roughly fifteen lines.
 - The first if appearing in the shell is where erosion starts.
 - Test the core exhaustively and the shell only lightly. Test-quality
   litmus: could this test pass with a broken implementation? If yes, the
-  test is too weak.
+  test is too weak — and the answer is measured, not guessed: break the
+  implementation on purpose (a mutation probe) and watch the test fail
+  before trusting it; the verifier repeats the probe at /af:done.
 - Self-report habit: flag any conditional logic added to the shell.
 
 ## One source of truth

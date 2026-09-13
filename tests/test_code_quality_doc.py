@@ -39,7 +39,8 @@ PINS = {
     "## Explicit dependencies": ("no globals", "clock as an argument"),
     "## Functional core, imperative shell": (
         "roughly fifteen lines",
-        "could this test pass with a broken implementation"),
+        "could this test pass with a broken implementation",
+        "break the implementation on purpose"),
     "## One source of truth": ("only code that ever existed",
                               "at the layer that owns it"),
     "## Duplication over wrong abstraction": ("third real occurrence",
@@ -101,6 +102,11 @@ def test_verifier_names_doc():
     assert per_at < bullet_at < then_at
     assert "cite any violated concept by name" in v
     assert "A violation that breaks the `must:` is a mismatch" in v
+    # 2026-09-13: theater-hunting is evidence-bearing — a mutation probe per
+    # test node, named in the note, inside the Per requirement region.
+    probe_at = v.index("run at least one mutation probe")
+    assert per_at < probe_at < then_at
+    assert "A probe that stays green is theater" in v
     assert "never silently dropped" in v
 
 
@@ -123,7 +129,7 @@ HABITS = {
 # Short forms pinned on a lens line beyond its keyword (2026-09-13: the
 # code-comment rule rides the one-source-of-truth lens so every implementer
 # spawn carries it; depth in the doc).
-SHORT_FORMS = {2: "never change history"}
+SHORT_FORMS = {1: "seen failing against", 2: "never change history"}
 
 LENS_HEADING = ("Code-quality lenses — apply while coding; "
                 "each names docs/CODE_QUALITY.md for depth:")
