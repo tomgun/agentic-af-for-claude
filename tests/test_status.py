@@ -323,3 +323,27 @@ def test_area_grouped_features(tmp_path, monkeypatch):
         "    F-101 backlog - owns 0/0/0",
         "  (no area) (1):",
         "    F-100 backlog - owns 0/0/0"]
+
+
+def test_formal_render_phase_unaware(tmp_path, monkeypatch):
+    # F-020: the formal render is byte-identical without a phase key — a
+    # mode-only af.json changes nothing; "phase": "discovery" swaps the whole
+    # render (grouped, no feature-shaped lines, --verbose adds nothing); the
+    # file is read live, so removing it restores the formal bytes
+    no_gh(monkeypatch)
+    root = repo(tmp_path, {
+        "src/app.py": "app = 1\n",
+        "product/features/F-100.md": feat("F-100", "in-progress", code="[src/app.py]"),
+        "product/BACKLOG.md": "# Backlog\n\n## Queue\n\n## Ideas\n"})
+    formal = status.build_status(root)
+    assert "phase" not in formal
+    af = root / "product" / "af.json"
+    af.write_text('{"mode": "visionary", "wip_limit": 3}\n', encoding="utf-8")
+    assert status.build_status(root) == formal
+    af.write_text('{"phase": "discovery"}\n', encoding="utf-8")
+    disc = status.build_status(root)
+    assert disc.splitlines()[0] == formal.splitlines()[0] + " — DISCOVERY phase"
+    assert not (set(formal.splitlines()[1:]) & set(disc.splitlines()))
+    assert status.build_status(root, verbose=True) == disc
+    af.unlink()
+    assert status.build_status(root) == formal

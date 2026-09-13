@@ -22,7 +22,7 @@ and reverse ownership; a rename with edits is a delete+add and gets gated.
 | `reverse_ownership` | file added/modified outside the exempt set `product/**`, `.claude/**`, `.gitignore` | must be owned by an **in-progress or shipped** feature (backlog ownership does not satisfy) or by a feature retiring in this diff; unowned code blocks always, unowned `tests/**`, `docs/**`, `*.md` block in `--strict` | files existing at the `product/baseline.json` commit are grandfathered — the baseline commit must be an **ancestor of the gated base** (never minted inside the range), and touching baseline.json needs a decisions-line addition; **adopter mode** (a valid baseline in effect) additionally exempts the af-init-installed framework footprint `bin/af`, `af_lib/`, `.githooks/`, `.github/workflows/ci.yml`, `CLAUDE.md` — installed infrastructure, like `product/**` (this is what lets the adoption commit pass the very gate it installs). **Adopter mode is not self-grantable**: the exemption applies only when the baseline existed at the gated base OR the range is a genuine adoption (zero feature files at base); introducing baseline.json into an af-managed repo is itself a finding — no single PR can downgrade a strict repo (F-005 amendment 3a + diff-critic D1) |
 | `shipped_requirements` | parsed `requirements:` **or `owns:`** of a feature **shipped at base** differ base→head | the same diff must add non-whitespace content to that file's `## Notes / decisions` section (parsed-section comparison, not hunks) | — |
 | `status_flip` | `status:` differs base→head (same file, same id) | the diff must touch ≥1 owned file — the feature's own file subtracted and **exempt-zone paths ineligible** (`product/**` listed in owns is not a flip ticket) | flips to `retired` (check `shipped_flip`); new files have no flip — but new-at-shipped routes to `shipped_flip`; **a flip to `shipped` that passes R5's full freshness evidence** (verdict: match, ancestor reviewed-sha, requirements and owns parsed-identical, zero owned-file drift) **needs no owned-file touch** — R5 already ties that flip to reviewed, landed content (merge-first-done-after flow); **any** freshness finding restores the owned-file-touch demand fail-closed. `shipped_flip` still runs independently and unconditionally on every flip to shipped regardless of this check's outcome. The exemption rests on the constitution interpretation pinned in `product/decisions/LOG.md` (2026-09-06): a single-feature close-out PR carrying the verifier's acceptance review IS the feature's own PR — the forbidden shape is the state-flush |
-| `wip_limit` | every gated range | in-progress count **on the head tree** ≤ `wip_limit` (default 2; `product/af.json`, allowed keys — both optional, at least one — `"wip_limit"` (int ≥ 1) and `"mode"` (`tech-lead`\|`visionary`\|`autonomous`, the F-007 involvement preset F-013 consumes; validated here so a typo is caught the day it's written) — anything else is a finding); any diff touching af.json needs a decisions-line addition (LOG.md or a feature's Notes) in the same diff | — |
+| `wip_limit` | every gated range | in-progress count **on the head tree** ≤ `wip_limit` (default 2; `product/af.json`, allowed keys — all optional, at least one — `"wip_limit"` (int ≥ 1), `"mode"` (`tech-lead`\|`visionary`\|`autonomous`, the F-007 involvement preset F-013 consumes) and `"phase"` (`discovery` only — an absent key IS the formal phase, so `"formal"` spelled out is a finding; the F-020 lifecycle phase `af check` and `af status` route on, validated with the same predicate `af_lib.init.phase_valid`); each validated here so a typo is caught the day it's written — anything else is a finding, and the default limit stays enforced under it); any diff touching af.json needs a decisions-line addition (LOG.md or a feature's Notes) in the same diff. No other gate leg is phase-aware: in discovery no hook or CI step invokes the gate, and a formal repo carries no key | — |
 | `shipped_flip` | a feature is `shipped` at head and wasn't at base (including a new file entering at shipped), or flips to `retired` | shipped: `verdict: match` + two-part freshness (below); retired: a decisions entry in the same diff; owns released; requirement-test deletion allowed | — |
 
 ## Waiver grammar (pinned)
@@ -56,6 +56,23 @@ A flip to shipped requires an `## Acceptance review` with `verdict: match` whose
    and review section may change, guaranteed by 1).
 
 So the review/flip commits sit on top of the reviewed sha and change nothing owned.
+
+### Harvested features (the graduation PR, F-020)
+
+A repo leaving the discovery phase lands every harvested feature as `shipped` in one
+graduation PR over a base with **zero feature files** — a genuine adoption range, so
+the adopter footprint exemption applies and `product/baseline.json` (= the graduation
+base, minted with its decisions line in the same PR) grandfathers the prototype.
+Each feature takes two commits: one adds its file at `backlog` (X), the next flips it
+to `shipped` carrying the verifier's review (Y). The range shows the file as **new at
+shipped**, so `status_flip` has nothing to compare and `shipped_flip` runs the
+freshness rule above with `reviewed-sha` = X, that feature's own head before its
+review+flip commit: the file exists there, requirements and owns are identical, and
+`git diff X..Y` touches nothing owned. Citing the graduation base instead is refused
+— `feature file absent at reviewed-sha` — because no harvested file exists at the
+base; omitting the review is the plain `shipped_flip` finding. The license for a
+`backlog → shipped` flip that never passed `in-progress` is therefore the gate's
+evidence, not prose in a command file (`tests/test_gate.py::test_graduation_harvest_round_trip`).
 
 ## Retire semantics
 

@@ -6,7 +6,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO))
 
-from af_lib import checks, cli, spec  # noqa: E402
+from af_lib import checks, cli, init, spec  # noqa: E402
 
 GREEN_CLAUDE = "# CLAUDE.md\nrules\n"
 
@@ -253,3 +253,41 @@ def test_budget_checks(tmp_path):
     r7 = mini_repo(tmp_path / "green", {
         "product/features/F-100-g.md": feature("F-100", "backlog")})
     assert checks.check_budgets(r7) == []
+
+
+def test_phase_aware_pipeline(tmp_path):
+    # F-020: the repo phase (product/af.json, read by af_lib.init) reshapes the
+    # pipeline, not the checks. Discovery: zero feature files is the healthy
+    # state and budgets do not run at all — check_budgets itself is unchanged
+    disc = tmp_path / "disc"
+    write(disc, "CLAUDE.md", "x\n" * 61)
+    write(disc, "product/af.json", '{"phase": "discovery"}\n')
+    assert checks.run_checks(disc, mode="all") == ([], 0)
+    assert any("lines" in f.message for f in checks.check_budgets(disc))
+    assert checks.check_discovery([], []) == []
+    # any feature file — parsed or not — is a `phase` finding naming its path
+    # and the graduation command; the vacuous-gate finding never appears
+    write(disc, "product/features/F-100-x.md", feature("F-100", "backlog"))
+    write(disc, "product/features/F-101-y.md", "---\nid: [unclosed\n---\nbody\n")
+    fnds, n = checks.run_checks(disc, mode="fast")
+    assert n == 1
+    phase = [(f.check, Path(f.path).name) for f in fnds if f.check == "phase"]
+    assert phase == [("phase", "F-100-x.md"), ("phase", "F-101-y.md")]
+    assert fnds[:2] == [f for f in fnds if f.check == "phase"]
+    assert all("graduate first" in f.message and init.GRADUATE_CMD in f.message
+               for f in fnds[:2])
+    assert not any("no features found" in f.message for f in fnds)
+
+    # formal (no file, or a mode-only key): the vacuous-gate finding stands
+    formal = mini_repo(tmp_path / "formal", {})
+    write(formal, "product/af.json", '{"mode": "visionary"}\n')
+    fnds, _ = checks.run_checks(formal, mode="fast")
+    assert any("no features found" in f.message for f in fnds)
+    assert not any(f.check == "phase" for f in fnds)
+    # INVALID af.json ("formal" is never a value): the phase finding leads,
+    # then the formal checks run unchanged — routed strict, never silently
+    write(formal, "product/af.json", '{"phase": "formal"}\n')
+    fnds, _ = checks.run_checks(formal, mode="fast")
+    assert (fnds[0].check, fnds[0].path) == ("phase", "product/af.json")
+    assert "unparseable or unknown phase" in fnds[0].message
+    assert any("no features found" in f.message for f in fnds[1:])
