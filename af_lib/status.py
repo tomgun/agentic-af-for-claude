@@ -104,7 +104,7 @@ def _queue_line(doc, kinds):
         return "queue: no ## Queue section in BACKLOG.md"
     for e, k in zip(doc.queue, kinds):
         if k == "live":
-            return f"queue top: {e.id} — {e.title}"
+            return f"queue top: {e.id} — {_line(e.title)}"
     return "queue: empty (all stale, malformed, or none)"
 
 
@@ -157,6 +157,16 @@ def _hooks_line(root, features):
     return "hooks: not wired" + ("" if f6 == "shipped" else " (F-006 pending)")
 
 
+_CTRL = re.compile(r"[\x00-\x08\x0b-\x1f\x7f]")
+
+
+def _line(text) -> str:
+    """Repository-derived text (blocked:, queue titles, finding messages) reaches
+    the agent as session context via the SessionStart hook: one line, no control
+    characters, so file content cannot imitate the dashboard's own structure."""
+    return _CTRL.sub("", " ".join(str(text).split()))
+
+
 def _feature_line(f, p) -> str:
     o = f.owns if isinstance(f.owns, dict) else {}
     counts = "/".join(str(len(o[k])) if isinstance(o.get(k), list) else "0"
@@ -177,7 +187,7 @@ def build_status(root, verbose=False) -> str:
     blocked = [f for f, p, _ in derived if p == "awaiting-human"]
     if blocked:
         out.append(f"blocked ({len(blocked)}):")
-        out += [f"  {f.id}: {f.blocked}" for f in blocked]
+        out += [f"  {f.id}: {_line(f.blocked)}" for f in blocked]
     building = ids("building")
     if building:
         out.append(f"building ({len(building)}): " + ", ".join(building))
@@ -200,7 +210,7 @@ def build_status(root, verbose=False) -> str:
     findings, _ = checks.run_checks(root, mode="fast")
     if findings:
         out.append(f"checks: {len(findings)} finding(s)")
-        out += [f"  {f.check}: {checks._rel(f.path, root)}: {f.message}"
+        out += [f"  {f.check}: {checks._rel(f.path, root)}: {_line(f.message)}"
                 for f in (findings if verbose else findings[:3])]
     else:
         out.append("checks: ok")
@@ -209,7 +219,7 @@ def build_status(root, verbose=False) -> str:
         out.append("prs: unavailable")
     if errors:
         out.append(f"unparseable ({len(errors)}):")
-        out += [f"  {checks._rel(e.path, root)}: {e.message}" for e in errors]
+        out += [f"  {checks._rel(e.path, root)}: {_line(e.message)}" for e in errors]
     if verbose:
         out.append(f"features ({len(features)}):")
         pos = {id(f): p for f, p, _ in derived}
