@@ -1,5 +1,5 @@
 ---
-description: Ship a feature — deterministic checks first with stop-on-red, a fresh-context verifier writes the ## Acceptance review the gate consumes, then a guarded shipped flip riding the feature's own PR
+description: Ship a feature — deterministic checks first with stop-on-red, a fresh-context verifier writes the ## Acceptance review the gate consumes, then a guarded shipped flip riding the feature's own PR; `--harvest` ships every harvested feature of a freshly graduated repo the same way, one review+flip commit per feature in the graduation PR
 ---
 
 Route by argument: `F-NNN`/`NFR-NNN` required; unknown ID → stop and ask.
@@ -33,6 +33,47 @@ empty) — a dirty tree makes reviewed-sha a lie.
    `./bin/af check --fast --changed`; relay findings VERBATIM — any finding
    here means the flip is UNSOUND: amend or revert the flip commit and
    re-run from step 1.
+
+Harvest route — `/af:done --harvest` (F-020, the graduation PR): every
+harvested `backlog` feature lands `shipped` with its own verifier review,
+ONE review+flip commit per feature — the logged exception to
+one-feature-one-PR (product/decisions/LOG.md), licensed by the gate's
+genuine-adoption check running in the PR's CI; the `completing` skill's
+`## Harvest variant` carries the license. Preconditions, all state-based:
+(a) the wall is gate-bearing — `.github/workflows/ci.yml` contains
+`af check --all --strict --gate` AND no `.github/workflows/ci.yml.new`
+exists, else stop: "apply ci.yml.new first — the graduation PR must run the
+gate"; (b) `product/baseline.json` exists; (c) `BASE` = `origin/main` when
+an `origin` remote exists, else `main`, and the range is a genuine adoption:
+`git ls-tree -r --name-only "$(git merge-base BASE HEAD)" -- product/features`
+prints nothing (the gate's own adopter test, checked up front so a mid-PR
+surprise cannot happen); (d) the working tree is CLEAN (`git status
+--porcelain` empty); (e) every feature other than the starter
+`F-001-adopt-af.md` is `backlog` or `shipped` — shipped ones are skipped
+(re-entry after a partial run), any `in-progress` → stop naming it.
+
+Per `backlog` feature in ID order: (1) `./bin/af check --all --strict`, ANY
+finding → relay VERBATIM and STOP (this feature's own `test:` nodes ran at
+harvest time; `check_tests` skips backlog features, so they run again as
+the verifier's probes and after the flip). (2) Re-verify its `manual: true`
+requirements with the human, outcomes verbatim. (3) Record
+`head=$(git rev-parse HEAD)`, spawn the `verifier` (fresh context; no plan
+file exists — the prompt says so) — this per-feature head IS the
+reviewed-sha: the graduation base cannot be, because the gate refuses a
+reviewed-sha at which the feature file is absent. (4) ABORTED → relay, re-run
+that feature from (1); `verdict: mismatch` → commit the review as evidence
+(`chore(F-00N): harvest acceptance review (mismatch)`), the feature STAYS
+backlog, continue with the next ID; `verdict: match` → the step-5 freshness
+guard, then flip `backlog → shipped` + review as ONE commit
+`chore(F-00N): harvest acceptance review (verifier: match @ <sha>) + shipped
+flip`, then `./bin/af check --all --strict` (the newly shipped feature's
+`test:` nodes now execute) — any finding means the flip is UNSOUND: amend or
+revert it and re-run from (1). After the last feature: retire the starter —
+`status: retired` plus a dated `## Notes / decisions` line — as
+`chore(F-001): retire starter — harvest shipped`. Finally
+`./bin/af check --all --strict --gate BASE...HEAD`, relayed VERBATIM — a local
+preview; the wall is the PR's CI run, which precondition (a) guarantees
+carries the gate.
 
 Hard lines:
 - The session NEVER writes or edits `verdict:` or `reviewed-sha:` — the

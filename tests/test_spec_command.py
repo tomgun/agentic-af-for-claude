@@ -262,3 +262,30 @@ def test_no_backlog_edit_and_budgets(tmp_path):
     fnds = checks.check_budgets(REPO)
     assert not [f for f in fnds if "commands" in f.message
                 or "skills" in f.message or "LOC" in f.message], fnds
+
+
+def test_harvest_route_text():
+    """F-020 R6 co-change TRIPWIRE (R6 is manual — pytest pins the TEXT only; proposal
+    quality is the checkpoint's and the human's). Break seen: the router without route 3
+    (no `--harvest`, no state preconditions) and the skill's harvest bar without the argv
+    rule, so a shell-line `test:` could be minted and fail as a `tests` finding later."""
+    router = re.sub(r"\s+", " ", (REPO / "commands" / "spec.md").read_text(encoding="utf-8"))
+    assert "`--harvest`" in router
+    # the three state preconditions — graduated, baseline minted, nothing shipped yet
+    assert "carries no `phase` key" in router
+    assert "`product/baseline.json` exists" in router
+    assert "other than the starter `F-001-adopt-af.md` is `backlog`" in router
+    # one subagent, one write, in the exempt zone; the human gates every mint
+    assert "ONLY write is `product/plans/harvest-<YYYY-MM-DD>.json`" in router
+    assert "confirms, edits, or strikes" in router
+    assert "./bin/af spec new --json -" in router
+    assert "./bin/af check --fast --changed" in router
+    skill = re.sub(r"\s+", " ", (REPO / "skills" / "spec-writing" / "SKILL.md")
+                   .read_text(encoding="utf-8"))
+    h = skill[skill.index("## Harvest mode"):]
+    assert "checks._argv" in h and "no shell" in h
+    assert '`"manual": true`' in h and "never a fabricated node" in h
+    assert "git ls-files" in h
+    # the skill's example of a refused line IS refused by the real argv rule
+    argv, why = checks._argv("python3 -m pytest -q || [ $? -eq 5 ]")
+    assert argv is None and "||" in why

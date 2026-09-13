@@ -1,6 +1,6 @@
 ---
 name: spec-writing
-description: Interview a human from a rough idea to an acceptance-shaped feature spec and hand the structured result to the deterministic `af spec` backend — the elicitation knowledge behind /af:spec's interview and evolve modes
+description: Interview a human from a rough idea to an acceptance-shaped feature spec and hand the structured result to the deterministic `af spec` backend — the elicitation knowledge behind /af:spec's interview, evolve and harvest modes
 ---
 
 # Spec writing — the elicitation contract
@@ -85,3 +85,34 @@ file by hand.
   entry in the same diff (gate rule).
 - Never a second file for the same ID; on unknown-ID refusal, stop and ask —
   don't work around the backend.
+
+## Harvest mode (`/af:spec --harvest`, F-020)
+
+The interview in reverse: the prototype already exists, so the subagent
+reads what was built and proposes the specs it implies — one `af spec new`
+handoff (the JSON shape above, no `id`) per observed capability, as a JSON
+array in `product/plans/harvest-<YYYY-MM-DD>.json`, its ONLY write. The
+proto-plans are the first candidate boundaries, merged or split by behaviour;
+a feature ID already present is never re-proposed. The content bar:
+
+- `must` = observed behaviour, present tense, phrased so a stranger could
+  verify it against the running code — never a plan or a wish.
+- `test` = a command that exists and passes NOW the way `check_tests` runs
+  it: split by `checks._argv`, no shell. Run each candidate from repo root
+  exactly that way before writing it —
+  `python3 -c 'import subprocess,sys; from af_lib import checks; argv, why = checks._argv(sys.argv[1]); sys.exit(why or subprocess.run(argv).returncode)' "<command>"`
+  — and a command `_argv` refuses (`;` `|` `||` `&&` `$(…)` backticks; the
+  project's own CI line `python3 -m pytest -q || [ $? -eq 5 ]` is one) or that
+  exits non-zero becomes `"manual": true` — never a fabricated node: `manual`
+  is honest, a node that does not pass is a lie the wall catches at the flip.
+- `owns` globs name paths present in `git ls-files`. An empty `owns.tests` is
+  legal and honest — that feature is then `unwatched`: `af retro` lists it
+  and the verifier notes it in the feature's own review.
+- `why` quotes the proto-plans and `product/decisions/LOG.md` — the trail
+  discovery kept is what makes the harvest cheap; nothing the code does not
+  do, no `#`-leading line.
+
+The session presents each proposal; the human confirms, edits, or strikes it
+before any mint. Hard lines unchanged: never hand-write frontmatter, never
+edit BACKLOG.md — an Idea the harvest turned into a feature leaves the Ideas
+list only in a groom commit.
