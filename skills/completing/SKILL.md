@@ -74,3 +74,34 @@ constitution; the flip commit is never made without it.
   gate's mirror of it — accepted residual, owned by human merge review.
   Closing it with enforcement code would be the accretion pattern
   (ANTIPATTERNS 9); refused.
+
+## Harvest variant (F-020)
+
+`/af:done --harvest` runs the sequence above once per harvested `backlog`
+feature of a freshly graduated repo, in ID order, with ONE relaxation: the
+flip is `backlog → shipped` directly — nothing passes through in-progress,
+so WIP is untouched. Its license is the gate's, not this text's: the flip is
+permitted only in a genuine-adoption range (zero feature files at the gated
+base — `af init --graduate` as the first commit of a branch off main), where
+gate check 6 (`new-at-shipped`) demands the verifier's full freshness
+evidence per feature — `verdict: match`, a `reviewed-sha` that resolves, is
+an ancestor of the head, holds the feature file with identical requirements
+and owns, and has zero owned-file drift since — AND the PR's CI runs that
+gate (router precondition (a): `--gate` in ci.yml, no `ci.yml.new`). A range
+the gate never sees has no license. Every harvested feature's review+flip
+is its own commit inside the one graduation PR — this repo's logged
+exception to one-feature-one-PR (product/decisions/LOG.md).
+
+What differs per feature, honestly labelled: the reviewed-sha is that
+feature's own head recorded before its review+flip commit (the graduation
+base cannot be it — no harvested file exists there, and the gate refuses a
+reviewed-sha at which the feature file is absent); no plan file exists and
+the verifier is told so; `check_tests` runs only in-progress/shipped nodes,
+so step 2's `af check --all --strict` does not execute a backlog feature's
+own `test:` nodes — they ran at harvest time, run as the verifier's
+mutation probes, and execute under the wall from the flip commit on, which
+is why the post-flip check is the full `./bin/af check --all --strict`. A
+`mismatch` leaves the feature `backlog`, its review committed as evidence,
+and the run continues with the next ID. After the last feature the starter
+is retired (a dated Notes line satisfies the gate's retire rule) and the
+gate is previewed locally over `BASE...HEAD`.

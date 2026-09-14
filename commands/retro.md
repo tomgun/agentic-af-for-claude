@@ -1,5 +1,5 @@
 ---
-description: Retro & promotion rule — count Sync-Waived/Rule-Skipped trailers, surface promotion/demotion and deletion candidates, audit shipped features for drift, and propose one LOG.md trace line for human approval
+description: Retro & promotion rule — count Sync-Waived/Rule-Skipped trailers, surface promotion/demotion and deletion candidates, list unwatched shipped features (empty owns.tests), audit shipped features for drift, and propose one LOG.md trace line for human approval
 ---
 
 Route: `--since <ref>` is optional and should default to the previous
@@ -25,6 +25,13 @@ guess a window.
    'unused' (dormant + unreferenced), not a proof of non-use — a file could
    be invoked without ever being named in another file's text (e.g. picked
    up by a directory-glob convention)."
+2b. Call `af_lib.retro.unwatched(root)` — the sorted IDs of every
+   `status: shipped` feature whose `owns.tests` is empty (F-020 R8). Print
+   `unwatched (N): F-00X, ...` followed by this sentence verbatim:
+   "co-change is silent for these — owns.tests is empty, so a code change
+   never demands a test change; fill owns.tests or accept the silence
+   knowingly". Zero candidates → print `unwatched: none`. An unparseable
+   feature file raises — relay the error verbatim and STOP, as in step 1.
 3. **Drift audit (R3, content-truth, not backend-computable)**: for every
    `status: shipped` feature, spawn ONE fresh-context subagent per feature
    (small-batch precedent, the same shape as `/af:build`'s per-unit
@@ -39,7 +46,7 @@ guess a window.
    itself — a human, or a follow-up `af spec evolve` after this session,
    addresses a drift finding.
 4. Print the run's summary — counts, promotion/demotion candidates,
-   deletion candidates, drift findings — THEN propose ONE commit for human
+   deletion candidates, unwatched features, drift findings — THEN propose ONE commit for human
    approval (never an auto-commit — the same "propose to the human"
    discipline every other commit in this repo already uses): a single
    `product/decisions/LOG.md` line,

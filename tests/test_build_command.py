@@ -188,3 +188,25 @@ def test_never_done_on_red():
                 or "LOC" in f.message], fnds
     assert (REPO / "commands" / "build.md").is_file()
     assert (REPO / "skills" / "implementing" / "SKILL.md").is_file()
+
+
+def test_discovery_route_outside_pinned_contract():
+    # F-020 co-change: the spec-less discovery route is a block keyed on
+    # af.json state, placed BEFORE the formal preconditions, that reuses the
+    # three pinned loop lines BY REFERENCE — restating any of them would
+    # break pinned()'s exactly-one rule above — and the skill's substitution
+    # section lives OUTSIDE the fenced template, so the EXACTLY-five inputs
+    # assertion stays true and the lens lists are not repeated (one source
+    # of truth: the `- ` CODE_QUALITY lines in the whole file are the
+    # template's ten). The route's content pins live in tests/test_discovery.py.
+    start = ROUTER.index("Discovery route")
+    end = ROUTER.index("Preconditions — all state-based")
+    assert start < end
+    block = ROUTER[start:end]
+    for marker in ("Verify command: `", "At most 3 fix iterations",
+                   "NEVER writes `status: shipped`"):
+        assert marker not in block, marker
+    assert "## Discovery substitution" in SKILL
+    assert "Discovery substitution" not in template()
+    assert len([ln for ln in SKILL.splitlines()
+                if ln.lstrip().startswith("- ") and "docs/CODE_QUALITY.md" in ln]) == 10

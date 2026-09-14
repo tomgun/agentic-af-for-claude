@@ -395,4 +395,36 @@
   (the scan's second Low, sink side; the status.py one-line sanitization is F-004's fix).
   Accepted noise floor named in docs/hooks.md: a line beginning with a tampering verb that
   also names `.githooks` is denied even inside heredoc text.
+- 2026-09-13 [decision] F-020 plan re-reviewed against main dc4abf4 after the security-scan fix
+  round (F-002/F-004/F-005/F-006, same day): five amendments landed in the plan — the discovery
+  ci.yml carries `permissions: contents: read` like every other init-written workflow; harvested
+  `test:` nodes must pass `checks._argv` (no shell) or become `manual: true`, with the
+  shell-line protect clause scoped to the `--test` CI command; the discovery dashboard routes
+  every repo- or gh-derived fragment through `status._line`; the Tests section commits to
+  mutation probes and names each break; comment policy restated for template comments. LOC
+  trigger moved 2700 → 2800 (human decision): the base rose 2309 → 2379 with the fix round, so
+  the plan's own +330–395 lands at ≈2709–2774; ≥200 headroom is the post-v1.0 reserve, and the
+  shrink order stays as written for anything above 2800.
 
+- 2026-09-13 [decision] F-020 build commit 1 — the discovery phase. (1) Phase signal = one
+  committed key, `"phase": "discovery"` in `product/af.json`, next to `mode`/`wip_limit`; an
+  absent key IS the formal phase (`"formal"` is never a value), and an unparseable file or
+  unknown value is routed as formal — the strict phase — but never silently: `af check` emits a
+  `phase` finding, `af status` suffixes its header. Rejected: absence of `product/features/` as
+  the signal (any stray file flips the phase invisibly) and a `product/DISCOVERY.md` sentinel
+  (ANTIPATTERNS 6). (2) Budgets are keyed off the phase, not a baseline: in discovery
+  `check_budgets` is silent, accepted because discovery + feature files is red regardless, so
+  the key cannot buy budget relief for real work; the framework repo never carries the key.
+  (3) This repo's recorded exception to one-feature-one-PR: a graduation PR carries every
+  harvested feature, one review+flip commit per feature, `backlog → shipped` directly (WIP is
+  untouched — nothing passes through in-progress), licensed by the gate's genuine-adoption
+  check running in that PR's CI. The line `af init --graduate` appends to an adopter's LOG.md is
+  the adopter's record; this entry is ours. (4) The one exception to "init never overwrites":
+  graduation may replace a file every byte of which init itself wrote (the discovery ci.yml
+  with its marker commands unchanged), because init-owned bytes replacing init-owned bytes is
+  not rewriting a human edit; anything else is staged as `.new`. Build note: the plan's LOC
+  estimate held only after deduplicating the workflow head (`CI_HEAD` shared by the formal,
+  discovery and graduated ci.yml) — 2798 against the 2800 trigger, shrink list untouched.
+- 2026-09-14 [decision] F-020 build: fixed a pre-existing bug the activation checkpoint surfaced — the adopter CI template printed the status line with `printf '%s\n'` inside a NON-raw triple-quoted `CI_HEAD`, so Python emitted a real newline that ended the `run: |` block scalar early and made every generated ci.yml invalid YAML (GitHub refused the workflow; the gate never ran). Introduced by F-005 (148e259), inherited by F-020's CI_HEAD dedup; the framework's own hand-maintained ci.yml was unaffected, and no test parsed a generated workflow. Fix: escape the newline (`%s\\n`) so the emitted shell keeps a literal `\n`; regression guard added in test_discovery.py (bug signature + yaml.safe_load of every generated ci.yml, importorskip since the framework is zero-dep). Fixed under F-020 because it owns init.py and the checkpoint cannot complete without a parseable generated workflow.
+- 2026-09-14 [decision] F-020 build: second template bug from the activation checkpoint — the generated adopter WALL job ran `af check --all --strict` (which executes every feature's test: node) without installing the project's test dependencies; only the separate tests job carried the setup command, so all 14 harvested nodes exited 1 in CI while the tests job was green. This is the plan's named signature "install line missing — a template bug, not the wall". Decision (human, 2026-09-14): install deps in the wall — the wall runs the project's setup command before af check, mirroring the framework's own hand-maintained wall; rejected: a check mode that skips test execution in the gate job (changes checker semantics). Template split into WALL_SETUP (str.format, {setup}) + WALL_GATE (raw, carries GitHub ${{ }}); CI_YML = _adopter_ci(PLACEHOLDER_SETUP). Known limit, pre-existing: a formal (non-discovery) adopter has no flag to set the wall's setup command; the framework hand-maintains its own ci.yml.
+- 2026-09-14 [decision] F-020 build: custom LOC lands at 2814, 14 over the plan's 2800 shrink trigger; the human accepted it by decision rather than applying shrink item 1 (the --test/--setup re-run path — proven by checkpoint leg (a2) and described by R1's CLI help). Cause of the overage: two pre-existing F-005 adopter-CI template bugs fixed here (+13) and the ## Open render fix (+3). The 2800 trigger stays as the target; the post-v1.0 reserve is 186 against the 3000 hard budget, which is untouched.

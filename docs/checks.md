@@ -10,11 +10,19 @@ Its fail-soft counterpart, the derived `af status` dashboard, is specified in [s
 `bin/af` also carries the `af spec` subcommand group — the deterministic backend for
 spec elicitation (ID minting, feature-file rendering, dated `[Discovered]` appends; F-008-owned).
 
+The wall is **phase-aware** (F-020). The repo's lifecycle phase is the optional `"phase"`
+key of `product/af.json`, read by the one reader `af_lib.init.read_phase`: an absent file
+or key is the formal phase (`"formal"` is never a valid value), `"discovery"` is the
+prototype phase described in [adoption](adoption.md), and anything else — unparseable
+JSON, a non-object, an unknown value — is INVALID. The phase reshapes which checks run,
+never how a check judges.
+
 ## Checks and status scoping
 
 | Check | What it verifies | Scoping |
 |---|---|---|
-| `schema` | every `product/features/**/*.md` parses (parse errors are findings) and validates against [spec-format](spec-format.md); errors name path + field. Zero feature files / missing `product/features` is itself a finding — the gate never passes vacuously | all files; the vacuous-gate check is repo-global |
+| `phase` | `product/af.json`, when present, parses as an object whose `phase` (if any) is `discovery`; an INVALID file is the finding `product/af.json: unparseable or unknown phase — fix the file` in **every** phase, after which the formal checks run unchanged — routed as the strict phase, never silently. In the **discovery phase** every `product/features/**/*.md`, parsed or not, is a finding naming that file and `./bin/af init --graduate` (specs begin at graduation); zero feature files is the healthy state and reports `ok (0 features, …)` | repo-global; replaces the vacuous-gate half of `schema` in discovery |
+| `schema` | every `product/features/**/*.md` parses (parse errors are findings) and validates against [spec-format](spec-format.md); errors name path + field. In the formal phase zero feature files / missing `product/features` is itself a finding — the gate never passes vacuously | all files; the vacuous-gate check is repo-global |
 | `duplicate_id` | feature IDs unique repo-wide | repo-global |
 | `refs` | every `owns` glob matches ≥1 existing file (trailing `/` = the directory subtree); `owns.code+tests+docs` all empty is a finding | `in-progress` + `shipped` only; `backlog`/`retired` fully exempt (dead refs stay green — planning precedes code) |
 | `tests` | each requirement's `test:` command exits 0 — run from repo root as one argument vector (shlex-split, no shell, 300s timeout; timeout or an unrunnable command = failure). Shell operators (`;` `|` `&&` `||` `&` redirects, `$(…)`) are a finding and never execute. Honest label: requirement tests execute repository code by design, the same trust CI extends to `pytest tests/`; CI's token is read-only for that reason | `--all` mode only; `shipped` + `in-progress` features; never `backlog`/`retired`; `manual: true` requirements skipped |
@@ -41,6 +49,11 @@ the budgets are this framework's own anti-accretion immune system, not limits im
 on adopting repos. The framework repo has no baseline and keeps full strictness
 (F-005 amendment 3b). Adoption wiring — hooks, CI, vendored `af` — is installed by
 `af init`; see [adoption](adoption.md).
+
+**Discovery phase:** `budgets` does not run at all — `run_checks` skips it while
+`check_budgets` itself is unchanged. The framework repo never carries a phase key, and
+discovery plus any feature file is red already (`phase` above), so the key cannot buy
+budget relief for real work.
 
 | Budget | Limit | Definition |
 |---|---|---|

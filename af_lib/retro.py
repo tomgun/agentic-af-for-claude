@@ -157,3 +157,16 @@ def deletion_candidates(root, since_ref) -> list:
                     and _unreferenced_elsewhere(root, rel):
                 candidates.add(rel)
     return sorted(candidates)
+
+
+def unwatched(root) -> list:
+    """F-020 R8: shipped features whose owns.tests is empty — co-change is silent
+    for them (a code change never demands a test change), so the retro names
+    them instead of assuming coverage. Sorted IDs; unparseable files raise."""
+    features, errors = spec.load_features(root)
+    if errors:
+        raise RuntimeError("unparseable feature file(s): " + "; ".join(
+            f"{e.path}: {e.message}" for e in errors))
+    return sorted(f.id for f in features
+                  if f.status == "shipped" and isinstance(f.id, str)
+                  and not gate._owns(f, "tests"))

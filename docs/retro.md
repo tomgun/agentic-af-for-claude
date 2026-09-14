@@ -64,7 +64,9 @@ post-v1.0 successor) as closed, a human runs `/af:retro --since <the
 previous phase-closing ref>`. **This is explicitly a documented PROCESS
 CONVENTION, not a structural gate** — no `phase:` field exists on any
 feature file to key a check off of, so there is nothing for a gate to
-enforce against. Enforcement is human discipline plus this sentence
+enforce against. (The repo-level `"phase"` key in `product/af.json`, F-020,
+is the whole repo's lifecycle phase — discovery or formal — not a
+founding-plan phase, and no check keys off it here either.) Enforcement is human discipline plus this sentence
 existing in `commands/retro.md` and here — the same honest-limit class as
 `/af:done`'s "shipped ≠ accepted."
 
@@ -155,3 +157,30 @@ new gate infers automatically from trailer counts alone.
   depend on being loaded correctly — its own pytest tripwires plus the
   `/af:done` verifier's read-the-actual-files pass are the proof, the same
   class as F-010's own build.
+
+## Unwatched shipped features (F-020 R8)
+
+`unwatched(root)` in `af_lib/retro.py` returns the sorted IDs of every
+`status: shipped` feature whose `owns.tests` is empty after the gate's own
+entry filtering (blank or non-string entries do not count as a test glob —
+the same `_owns` reading `af check --gate` uses, so retro and gate agree on
+"empty"). Only `shipped` qualifies; `in-progress` and `backlog` features are
+never listed. An unparseable feature file raises rather than silently
+narrowing the list. Zero candidates is an empty list.
+
+Why it exists: co-change is silent for such a feature — with no `owns.tests`
+glob a code change never demands a test change, and after a graduation
+harvest (`/af:done --harvest`) a feature can legitimately land shipped with
+empty `owns.tests` when the prototype had no tests for that capability. The
+report names them so the silence is visible rather than assumed:
+`unwatched (N): F-00X, ...` followed by the sentence "co-change is silent for
+these — owns.tests is empty, so a code change never demands a test change;
+fill owns.tests or accept the silence knowingly"; with zero candidates the
+section reads `unwatched: none`. Like every other retro output it is a
+report — filling `owns.tests` is that feature's own PR (a shipped feature's
+`owns:` change needs a decisions line, see `docs/gates.md`).
+
+Pytest (`tests/test_retro.py::test_unwatched`, `tests/test_discovery.py::
+test_retro_unwatched`) asserts the backend: the status filter, the blank-entry
+filtering, sorted output, the empty case, and the raise on an unparseable
+file.

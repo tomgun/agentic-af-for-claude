@@ -1,5 +1,5 @@
 ---
-summary: "af status — the derived fail-soft dashboard: output contract, position precedence, queue grammar + backlog health, area grouping, wiring probe, gh degrade, degraded marker"
+summary: "af status — the derived fail-soft dashboard: output contract, position precedence, queue grammar + backlog health, area grouping, wiring probe, gh degrade, degraded marker, the discovery-phase render"
 ---
 
 # af status
@@ -10,11 +10,17 @@ everything is computed live from feature frontmatter, plan files, git, and
 session log to go stale. Unlike `af check` it is fail-soft: it always exits 0
 (degraded marker below). The dashboard reports; it never blocks.
 
+The render is chosen by the repo's phase (`product/af.json`, one reader:
+`af_lib.init.read_phase`): no file or no `phase` key → the formal render below;
+`"phase": "discovery"` → the [discovery render](#discovery-phase-render) at the end
+of this page; an INVALID file (unparseable, non-object, unknown value) → the formal
+render, announced in the header — never a silent switch.
+
 ## Output contract (quiet default — structured lines, no prose, no logs)
 
 | Line | Format | When |
 |---|---|---|
-| header | `af status @ <branch> <short-sha>` (`af status @ (no git)` if git fails) | always |
+| header | `af status @ <branch> <short-sha>` (`af status @ (no git)` if git fails), suffixed ` — phase: INVALID af.json` when `product/af.json` is INVALID (the matching `phase` finding also shows under `checks`) | always |
 | blocked | `blocked (N):` then one `  F-NNN: <question>` per feature — the question collapsed to one line, control characters stripped (the dashboard is injected into the agent's context by the SessionStart hook; repo text must not be able to imitate its structure) | any `blocked:` set — always first |
 | building | `building (N): F-NNN, ...` | any |
 | awaiting-merge | `awaiting-merge (N): F-NNN (#PR), ...` | any |
@@ -91,9 +97,10 @@ injects the dashboard (that check gated F-007's own acceptance).
 ## PRs (gh, optional-degrade)
 
 `gh pr list --json number,headRefName,files --limit 20` with a 3-second
-subprocess timeout is the ONLY gh touchpoint (`_gh_prs`). Missing gh, nonzero
-exit, or timeout → `prs: unavailable`, and the dashboard is complete minus the
-PR-derived positions. Caveat: gh caps `files` at 100 per PR, so a mega-PR's
+subprocess timeout is the formal render's ONLY gh touchpoint (`_gh_prs`; the
+discovery render's `CI` line is the second and last one, sharing the timeout).
+Missing gh, nonzero exit, or timeout → `prs: unavailable`, and the dashboard is
+complete minus the PR-derived positions. Caveat: gh caps `files` at 100 per PR, so a mega-PR's
 changes beyond the first 100 files can miss awaiting-merge attribution.
 
 ## Degraded marker (fail-soft is dashboard-only; gates stay fail-closed)
@@ -116,3 +123,39 @@ Area grouping (F-010 R5): when at least one feature carries `area:`, the
 `  <area> (N):` header per area (sorted, `(no area)` last) with the
 per-feature lines indented beneath it. With zero areas the flat view stays
 byte-identical to pre-F-010.
+
+## Discovery phase render
+
+When `product/af.json` carries `"phase": "discovery"` (F-020) no feature exists, so
+the formal contract has nothing to count. `build_status` returns a grouped render
+instead — same fail-soft handler, same exit 0, same zero-state rule (nothing is
+written). Groups are separated by one blank line; a group with nothing to show
+vanishes entirely, header included, so the common quiet state is header, `Recent
+work`, the `Trail`/`CI`/`Test`/`Checks` block, and the graduate line.
+
+| Group | Format | When |
+|---|---|---|
+| header | `af status @ <branch> <short-sha> — DISCOVERY phase`, then `  no specs, no owns gates · tests-pass CI is the only wall` | always |
+| `Recent work` | up to three proto-plans, newest first by filename date then name, `  <date>  <slug>` | any proto-plan |
+| `WIP` | `  <date>  <slug>` padded to a column, then `(uncommitted)`, for every proto-plan untracked or modified per `git status --porcelain -- product/plans` — a task commits plan + tests + code together, so an uncommitted plan is a task started and not landed | any |
+| `Open for you` | `  <slug>: <line>` for every non-blank line under a proto-plan's `## Open` heading (to the next `## ` or EOF) — lines starting `~~` (struck) or `- [x]` (checked) are answered and skipped, and everything inside a fenced ``` block is skipped, so a STOP's one-line failure summary renders as one item, not its tail. This is the discovery-phase `blocked:`; answering = striking, checking, or removing the line in the commit that resolves it | any |
+| `Trail` | `Trail   proto-plans N · decisions N · ideas N` — proto-plan count, `product/decisions/LOG.md` lines matching `- YYYY-MM-DD `, and `## Ideas` entries via the shared `af_lib/backlog.py` parser | always |
+| `CI` | the session-start pull check on the one wall, render-only (never an exit code, never a build-route input). Precedence: `CI      test command marker missing — see docs/adoption.md` (the `# af-test-command` anchor is gone from ci.yml); `CI      test command unset → ./bin/af init --discovery --test CMD` (the placeholder still stands); `CI      unknown (no commits yet)` on an unborn HEAD; otherwise `gh run list --branch <branch> --limit 1` (3 s timeout) → `CI      last run on <branch>: <conclusion or status> (HEAD\|behind: not HEAD) → <url>` — `behind` means the run's head is not the local HEAD, so a green run over unpushed commits never reads as current; an empty list → `CI      no runs for <branch> (workflow runs on main pushes/PRs)`; gh degrading is one returncode switch, three renders: `CI      unknown (gh not installed)`, `CI      unknown (gh exit N — run gh auth status)`, `CI      unknown (gh timed out)` | always |
+| `Test` | `Test    <command>` — the test command CI runs, resolved by `af_lib.init.discovery_test_command` from the marker line in ci.yml (the one grammar; nothing re-parses ci.yml by eye), or `Test    unset → ./bin/af init --discovery --test CMD`, or `Test    marker missing — see docs/adoption.md` | always |
+| `Checks` | `Checks  ok`, or `Checks  N finding(s)` + first 3 findings indented — the same phase-aware fast set as `checks:` under a different label (in discovery any feature file is a finding, see [checks](checks.md)) | always |
+| graduate | `Graduate when ready: ./bin/af init --graduate` | always, last |
+
+Never rendered in discovery: the status-counts line, `queue:`, `prs:`, `hooks:`,
+blocked/building/awaiting-merge — no `gh pr list` call is made, and `--verbose` adds
+nothing. A proto-plan is exactly a file matching
+`product/plans/YYYY-MM-DD-proto-<slug>.md` (slug = filename minus date, `-proto-`,
+`.md`); nothing else in `product/plans/` counts for `Recent work` or `WIP`.
+
+Every repo- or gh-derived fragment in this render — slug, `Open` line, `Test` command,
+CI conclusion and url, finding message — passes through the same one-line sanitizer
+as the formal render's `blocked:` questions: collapsed to one line, control
+characters stripped, because the SessionStart hook injects the dashboard as agent
+context and file content must not be able to imitate its structure.
+
+The formal render is byte-identical whether or not `product/af.json` exists, as long
+as it carries no `phase` key (a `mode`-only file changes nothing).

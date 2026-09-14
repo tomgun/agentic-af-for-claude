@@ -10,6 +10,8 @@ from pathlib import Path
 from af_lib import checks
 from af_lib.init import MODES
 
+INIT_DOC = "see docs/adoption.md"
+
 STRICT_HELP = ("with --gate: also blocks unowned tests and docs; "
                "without a range it adds no checks")
 
@@ -37,6 +39,14 @@ def changed_set(root) -> set:
     return files
 
 
+def _one_line(value: str) -> str:
+    """The ci.yml block scalar carries exactly one command line — validated at
+    the writer so the marker anchor can never diverge from what CI runs."""
+    if not value.strip() or "\n" in value or "\r" in value:
+        raise argparse.ArgumentTypeError("must be one non-empty line")
+    return value
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="af", description="deterministic product-spec checker")
@@ -59,14 +69,26 @@ def build_parser() -> argparse.ArgumentParser:
     chk.set_defaults(func=cmd_check)
     ini = sub.add_parser("init", help="adopt af into this repo: scaffold, git hooks, "
                                       "CI, baseline, vendored checker, self-verified "
-                                      "activation (idempotent — see docs/adoption.md)")
-    ini.add_argument("--upgrade", action="store_true",
-                     help="stage updated ci.yml, hooks, and vendored checker as "
-                          "<path>.new with diff instructions; originals are never touched")
+                                      f"activation (idempotent — {INIT_DOC})")
+    path = ini.add_mutually_exclusive_group()
+    path.add_argument("--upgrade", action="store_true",
+                      help="stage updated ci.yml, hooks, and vendored checker as "
+                           "<path>.new with diff instructions; originals are never touched")
+    path.add_argument("--discovery", action="store_true",
+                      help="start in the discovery phase: VISION, LOG, BACKLOG Ideas, "
+                           f"proto-plans, tests-only CI — no specs, no gates ({INIT_DOC})")
+    path.add_argument("--graduate", action="store_true",
+                      help="discovery → formal: baseline = HEAD, hooks, adopter wall; "
+                           f"refused outside the discovery phase ({INIT_DOC})")
     ini.add_argument("--mode", choices=MODES,
                      help="record the involvement-mode preset in product/af.json "
                           "(absent = tech-lead; consumed by /af:auto, F-013)")
-    ini.set_defaults(func=cmd_init)
+    ini.add_argument("--test", metavar="CMD", type=_one_line,
+                     help="with --discovery: the CI test command (a shell line, run once "
+                          "informationally); replaces only the placeholder")
+    ini.add_argument("--setup", metavar="CMD", type=_one_line,
+                     help="with --discovery: the CI dependency-install line")
+    ini.set_defaults(func=cmd_init, parser=ini)
     st = sub.add_parser("status", help="derived dashboard — fail-soft, always exit 0 "
                                        "(see docs/status.md)")
     st.add_argument("--verbose", action="store_true",
@@ -137,10 +159,18 @@ def cmd_check(args) -> int:
 
 
 def cmd_init(args) -> int:
-    # fail-CLOSED via main's handler: init is not a dashboard — any internal
-    # error exits 1 (a half-wired repo must never look adopted)
+    # fail-CLOSED: internal errors reach main's handler (exit 1); a deliberate
+    # refusal (RuntimeError, nothing written) is `error:` + exit 1, no traceback
     from af_lib import init
-    return init.run_init(Path.cwd(), upgrade=args.upgrade, mode=args.mode)
+    if (args.test or args.setup) and not args.discovery:
+        args.parser.error("--test/--setup require --discovery")
+    try:
+        return init.run_init(Path.cwd(), upgrade=args.upgrade, mode=args.mode,
+                             discovery=args.discovery, graduate=args.graduate,
+                             test_cmd=args.test, setup_cmd=args.setup)
+    except RuntimeError as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 1
 
 
 def cmd_spec(args) -> int:

@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
 
-from af_lib import spec
+from af_lib import init, spec
 
 ACTIVE = ("in-progress", "shipped")
 LOC_DIRS = ("bin", "af_lib", ".githooks", "hooks")
@@ -56,6 +56,14 @@ def check_nonempty(root, features, errors) -> list:
         return []
     base = Path(root) / "product" / "features"
     return [Finding("schema", str(base), "no features found — wrong root?")]
+
+
+def check_discovery(features, errors) -> list:
+    """Discovery phase (F-020): the wall is inverted — any feature file, parsed
+    or not, is the finding; specs begin at graduation."""
+    return [Finding("phase", path, "feature file present in discovery phase — "
+                    f"graduate first: {init.GRADUATE_CMD}")
+            for path in sorted([f.path for f in features] + [e.path for e in errors])]
 
 
 def check_schema(features, errors) -> list:
@@ -305,11 +313,17 @@ def run_checks(root, mode="fast", changed=None, timeout=300):
     if changed is not None:
         scoped_f = [f for f in features if _touched(root, f, changed)]
         scoped_e = [e for e in errors if _rel(e.path, root) in changed]
-    findings = check_nonempty(root, features, errors)
+    phase = init.read_phase(root)
+    findings = [] if phase is not init.INVALID else [
+        Finding("phase", "product/af.json", "unparseable or unknown phase — fix the file")]
+    discovery = phase == "discovery"
+    findings += check_discovery(features, errors) if discovery \
+        else check_nonempty(root, features, errors)
     findings += check_schema(scoped_f, scoped_e)
     findings += check_duplicate_id(features)
     findings += check_refs(root, scoped_f)
     if mode == "all":
         findings += check_tests(root, scoped_f, timeout=timeout)
-    findings += check_budgets(root)
+    if not discovery:  # budgets are the framework's own; discovery + features is red anyway
+        findings += check_budgets(root)
     return findings, len(features)

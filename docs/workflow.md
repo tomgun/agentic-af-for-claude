@@ -1,5 +1,5 @@
 ---
-summary: "The loop's user-facing doc — /af:spec (F-008): interview + evolve modes, the JSON handoff, honest enforcement splits; /af:plan (F-009): the dialectical review panel, synthesis rule, round cap; /af:build (F-012): per-task context assembly, fresh implementer subagents, the bounded verify-fix loop; /af:done (F-011): checks-first, the verifier as sole verdict writer, the guarded one-commit flip; the self-hosting ratchet"
+summary: "The loop's user-facing doc — /af:spec (F-008): interview + evolve modes, the JSON handoff, honest enforcement splits, the harvest mode of a graduated repo (F-020); /af:plan (F-009): the dialectical review panel, synthesis rule, round cap; /af:build (F-012): per-task context assembly, fresh implementer subagents, the bounded verify-fix loop, the spec-less discovery route (F-020); /af:done (F-011): checks-first, the verifier as sole verdict writer, the guarded one-commit flip, the harvest route that ships a graduated prototype (F-020); the self-hosting ratchet"
 ---
 
 # The workflow loop
@@ -20,6 +20,7 @@ pretends to do the other's job.
 |---|---|---|
 | `/af:spec` or `/af:spec "an idea"` | interview | The `spec-writing` skill runs the interview (idea → goal → personas → requirements → owns → open questions), emits a JSON handoff, and calls `af spec new --json -` — the backend mints the ID, renders the file, and self-validates by re-parsing its own output |
 | `/af:spec F-NNN` (or `NFR-NNN`) | evolve | Findings are appended as dated `[Discovered]` entries via `af spec evolve F-NNN --discovered "<one line>"`; the rest of the file stays byte-identical. Requirement rewording is an LLM edit to the same file, validated by `af check --fast --changed` |
+| `/af:spec --harvest` (a freshly graduated repo — see [adoption](adoption.md), "Graduating") | harvest | State-based preconditions: `product/af.json` carries no `phase` key, `product/baseline.json` exists, every feature file other than the starter is `backlog` (re-entrant: a partial run resumes; IDs already present are never re-proposed). ONE fresh subagent reads `git ls-files`, VISION.md, LOG.md, every proto-plan, the Ideas and the code the proto-plans touch, and writes exactly one file — `product/plans/harvest-<YYYY-MM-DD>.json`, a JSON array of `af spec new` handoffs, one per observed capability. Content bar: `must` = observed behaviour; `test` = a command that passes NOW the way `check_tests` runs it (argv, no shell — run before it is written; a refused or red command becomes `"manual": true`, never a fabricated node); `owns` globs name paths in `git ls-files`; `why` quotes the trail. The human confirms, edits, or strikes each proposal; each confirmed entry is piped to `af spec new --json -`, then `af check --fast --changed`; one proposed commit carries the minted files plus the JSON |
 
 The feature file is never hand-written: the backend refuses schema-invalid
 input, existing IDs, existing paths, and injection into gate-trusted body
@@ -41,6 +42,11 @@ about:
 - **Content quality (not pytest-assertable)**: whether the requirements are the
   *right* requirements is owned by plan review (critic + advocate), the
   verifier at /af:done, and the human who merges. No test claims otherwise.
+- **Harvest mode (F-020 R6, manual)**: pytest pins the router's route and the
+  skill's content bar as tripwires (the three state preconditions, the single
+  write, the argv rule with its refused example, "confirms, edits, or
+  strikes"); whether the proposals are the right capabilities is the
+  activation checkpoint's and the human's.
 - **The no-BACKLOG rule (R4)**: /af:spec never edits `product/BACKLOG.md` —
   queue changes ride only in groom commits. The backend structurally cannot
   touch it, and a pytest tripwire asserts that stays true; the LLM half (a
@@ -148,6 +154,7 @@ code; the platform's subagents do the looping.
 |---|---|
 | `/af:build F-NNN` | The `implementing` skill runs the sequence: state-based preconditions (backlog/in-progress status, `blocked:` null, a reviewed plan with a `## Review` round on file — no reviewed plan, no build — clean tree, and a green baseline `./bin/af check --all --strict`) → branch → per work unit (the plan's file-naming `## Commits` entries, resume derived from git): one fresh implementer subagent spawned with EXACTLY five context inputs (the feature file, its plan, its owns globs, VISION.md, ANTIPATTERNS.md — nothing else), returning results as files — the implementer template carries ten code-quality lenses (docs/CODE_QUALITY.md) and five security lenses (docs/SECURITY_PRINCIPLES.md), read on demand, never a sixth input → verify with `./bin/af check --all --strict` → on red, a fresh fix subagent from the verbatim failure output, re-run, at most 3 iterations, then stop and report with red work never committed |
 | `/af:build` (no argument) | `./bin/af backlog next` picks the queue top; the rest is identical. Honest label: no requirement covers no-arg mode — best-effort until first real use, which is its activation proof |
+| `/af:build "<task>"` (discovery phase — `product/af.json` carries `"phase": "discovery"`, see [adoption](adoption.md)) | The spec-less route, keyed on that state: preconditions are a state-based clean tree (an uncommitted same-slug proto-plan plus its `## Touches` paths is the resume state), the test command read from the `Test` line of `./bin/af status` (`unset` → stop and ask; never invented), and a green baseline of that command — skipped only while zero committed proto-plans exist → the SESSION writes the dated proto-plan `product/plans/YYYY-MM-DD-proto-<slug>.md` (Task, Approach, Tests to write, Touches, Open) BEFORE any spawn; an uncommitted same-slug plan is resumed in place → one fresh implementer with the same pinned template under the skill's `## Discovery substitution` (inputs: the proto-plan, VISION.md, LOG.md, the Touches files; the unreduced lens set; plus the test-first rule) → verify with the test command and the same max-3 fix loop; a unit touching none of the "Tests to write" paths is refused; a max-3 STOP lands one line plus the fenced failure tail under `## Open`, so the dashboard shows one open item → exactly one `- <date> [proto] <slug>: <decision>` LOG line → one proposed commit (plan + tests + code + LOG). `/af:build F-NNN` in discovery refuses, naming `./bin/af init --graduate` |
 
 The boundaries, stated plainly: R1's five-input rule governs UP-FRONT
 context assembly — following direct references out of owned files during
@@ -163,15 +170,28 @@ After the last unit it enumerates every skipped `## Commits` entry; an
 unrun ACTIVATION CHECKPOINT is the pinned next step, and /af:done is
 recommended only when no checkpoint entry remains.
 
+The discovery route changes the content, never the enforcement: in a
+discovery-phase repo ONLY the tests-pass CI enforces — no hook, no gate,
+nothing for `af check` to judge — so proto-plan-first, test-first and the
+"Tests to write" refusal are best-effort session behaviour observed at the
+activation checkpoint, exactly the tier the formal route's context
+minimalism already occupies. An open question is a line under the
+proto-plan's `## Open`, answered by removing or striking it in the commit
+that resolves it.
+
 ### What pytest proves here — and what it doesn't
 
 Same split as the other loop commands: /af:build ships zero backend code,
 so pytest pins the instructions as content tripwires (the five-input spawn
 template, the branch literals, the verify command, the max-3 bound and its
 stop consequence, the never-flips-shipped line — the load-bearing lines
-asserted full-line identical across router and skill). It never claims a
-session obeys them: firing is the activation checkpoint's (green /
-constructed-red fix loop / max-3 stop / /clear scenarios), the merge-time
+asserted full-line identical across router and skill; the discovery route's
+pins — the F-NNN refusal, proto-plan before spawn, the `[proto]` grammar, the
+test-first rule identical in router and skill, the substitution section
+outside the five-input template — live in tests/test_discovery.py). It never
+claims a session obeys them: firing is the activation checkpoint's (green /
+constructed-red fix loop / max-3 stop / /clear scenarios; for discovery, the
+plan-before-code diff, the red-then-green run and a constructed refusal), the merge-time
 enforcement is structural (F-003 gate + CI re-running requirement tests),
 and content truth stays with /af:done's verifier and the human merge. The
 named residual: a session that lies about having spawned a subagent leaves
@@ -189,6 +209,7 @@ reviewed-sha at merge, and the human owns acceptance (shipped ≠ accepted).
 | You type | What happens |
 |---|---|
 | `/af:done F-NNN` | The `completing` skill runs the sequence: preconditions (in-progress status, clean tree) → `af check --all --strict` with stop-on-red (no fix loop here — fixing is `/af:build`'s job, the bounded verify-fix loop lives there) → `manual: true` requirements re-verified with the human, outcomes collected verbatim → the `verifier` subagent (fresh context; the ONLY writer of `verdict:` and `reviewed-sha:`; the verifier reviews against docs/CODE_QUALITY.md and docs/SECURITY_PRINCIPLES.md concepts) replaces the `## Acceptance review` section wholesale → freshness guard (`git rev-parse HEAD` unchanged AND porcelain lists only the feature file) → `status: shipped` + review committed as ONE commit on the feature's own PR |
+| `/af:done --harvest` (the graduation PR of a freshly graduated repo) | The same sequence once per harvested `backlog` feature, in ID order, with one relaxation whose license is the gate's: `backlog → shipped` directly (WIP untouched), permitted only in a genuine-adoption range where the gate's `new-at-shipped` check demands the verifier's full freshness evidence per feature AND the PR's CI runs that gate. Preconditions, all state-based: ci.yml contains `af check --all --strict --gate` and no `ci.yml.new` exists (a staged graduation CI must be applied first); `product/baseline.json` exists; `BASE` = `origin/main` when an `origin` remote exists, else `main`, and `git ls-tree` at the merge-base shows zero feature files; clean tree; every non-starter feature is `backlog` or `shipped` (shipped skipped, `in-progress` stops naming it). Per feature: `af check --all --strict` stop-on-red → manual outcomes → the verifier with reviewed-sha = that feature's head before its own review+flip commit (the graduation base is refused by the gate: no harvested file exists there) → `chore(F-00N): harvest acceptance review (verifier: match @ <sha>) + shipped flip` → `af check --all --strict` again, now executing the shipped feature's `test:` nodes. A `mismatch` stays `backlog` with its review committed as evidence. Then the starter is retired (`chore(F-001): retire starter — harvest shipped`) and the gate is previewed locally over `BASE...HEAD`; the wall is the PR's CI run |
 
 The exit paths, stated plainly: a red check stops before the verifier ever
 spawns; a `mismatch` verdict is relayed per-requirement, committed as file
@@ -198,14 +219,22 @@ outside the feature file) discards the flip and forces a re-run; an
 unconfirmed manual requirement is a mismatch, never auto-confirmed — which
 is F-013's boundary pinned in advance: a headless session cannot flip a
 feature that carries manual requirements.
+A feature whose `owns.tests` is empty gets one more line in its review —
+`- unwatched: owns.tests empty — co-change is silent for this feature` — a
+fact, not a verdict input; it is the same condition `af retro` lists under
+`unwatched` ([retro](retro.md)), so the review and the retro agree.
 
 ### What pytest proves here — and what it doesn't
 
 Same split as /af:spec, /af:plan, and /af:groom. pytest pins the
 instructions as content tripwires plus two compatibility round-trips through
 the real gate parser (the verifier's pinned format yields verdict + SHA; a
-committed mismatch review on an in-progress feature is gate-inert). It never
-claims a session obeys them: firing is the activation checkpoint's
+committed mismatch review on an in-progress feature is gate-inert); the
+harvest route's pins (the gate-bearing-CI precondition, the `BASE` rule, the
+merge-base feature check, the per-feature commit grammar, the starter
+retirement, the verifier's unwatched bullet) are tripwires in the same
+file, and the gate's own harvest round-trip lives in tests/test_gate.py. It
+never claims a session obeys them: firing is the activation checkpoint's
 (red / green-plus-manual / stale scenarios), and the merge-time enforcement
 is structural — the F-003 gate requires `verdict: match`, reviewed-sha
 ancestry, and two-part freshness, and CI re-runs the requirement tests.

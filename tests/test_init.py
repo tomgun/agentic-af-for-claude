@@ -293,3 +293,37 @@ def test_upgrade_to_new_files(tmp_path, capsys):
         == (REPO / "af_lib" / "spec.py").read_bytes()
     for p, blob in modified.items():
         assert p.read_bytes() == blob
+
+
+def test_formal_init_phase_unaware(tmp_path, capsys):
+    # F-020: the formal path writes no phase (no af.json without --mode, a
+    # mode-only af.json with it), scaffolds no VISION, and reads none back;
+    # its ci.yml carries no test anchor, so expected_ci — the template
+    # --upgrade and graduation compare against — is the bare wall
+    root, _x = brownfield(tmp_path / "plain")
+    assert init.run_init(root) == 0
+    assert not (root / "product" / "af.json").exists()
+    assert not (root / "product" / "VISION.md").exists()
+    assert init.read_phase(root) is None
+    assert init.discovery_test_command(root) is None
+    assert init.expected_ci(root) == init.CI_YML
+    assert (root / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8") \
+        == init.CI_YML
+    claude = (root / "CLAUDE.md").read_text(encoding="utf-8")
+    assert init.CLAUDE_BLOCK in claude and init.DISCOVERY_BLOCK_PREFIX not in claude
+    moded, _x = brownfield(tmp_path / "moded")
+    assert init.run_init(moded, mode="visionary") == 0
+    assert json.loads((moded / "product" / "af.json").read_text()) == {"mode": "visionary"}
+    assert init.read_phase(moded) is None
+    capsys.readouterr()
+
+    # _stage: the ONE staging convention (--upgrade and graduation share it) —
+    # <path>.new beside a byte-untouched original, plus the diff instruction
+    ci = root / ".github" / "workflows" / "ci.yml"
+    before = ci.read_bytes()
+    init._stage(root, ci, b"new bytes\n")
+    assert ci.read_bytes() == before
+    assert (root / ".github" / "workflows" / "ci.yml.new").read_bytes() == b"new bytes\n"
+    assert capsys.readouterr().out.strip() == (
+        "did: staged .github/workflows/ci.yml.new — review with: "
+        "diff .github/workflows/ci.yml .github/workflows/ci.yml.new")

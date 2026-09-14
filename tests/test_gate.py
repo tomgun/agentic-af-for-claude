@@ -332,6 +332,19 @@ def test_status_flip_and_wip_limit(tmp_path):
                              "product/decisions/LOG.md":
                              "- 2026-08-24 raised wip\n"})
     assert any('and/or "mode"' in f.message for f in fnds)
+    # F-020 widening: phase rides beside both; the only valid value is
+    # "discovery" (absent = formal) — "formal" spelled out is a finding, and
+    # the default limit stays enforced under it
+    fnds = three_wip("w6p", {"product/af.json":
+                             '{"wip_limit": 3, "mode": "visionary", "phase": "discovery"}',
+                             "product/decisions/LOG.md":
+                             "- 2026-09-13 raised wip, phase\n"})
+    assert fnds == []
+    fnds = three_wip("w6q", {"product/af.json": '{"wip_limit": 3, "phase": "formal"}',
+                             "product/decisions/LOG.md":
+                             "- 2026-09-13 raised wip\n"})
+    assert any('and/or "phase" (discovery)' in f.message for f in fnds)
+    assert any("3 in-progress" in f.message for f in fnds)
     # whitespace-only LOG.md touch is NOT a decisions line (D4)
     fnds = three_wip("w7", {"product/af.json": '{"wip_limit": 3}',
                             "product/decisions/LOG.md": "\n\n\n"})
@@ -542,3 +555,45 @@ def test_adopter_footprint_exemption(tmp_path):
     fnds = gated(attack, "nobase", strict=True)
     assert {f.path for f in fnds} == {"bin/af"}
     assert all(f.check == "reverse_ownership" for f in fnds)
+
+
+def test_graduation_harvest_round_trip(tmp_path):
+    # F-020 R7: the graduation PR lands each harvested feature as shipped over a
+    # base with ZERO feature files, in two steps — X adds baseline + decisions
+    # line + the feature at backlog, Y flips it to shipped citing X. The gate,
+    # not prose, licenses that flip: a review citing the graduation base is
+    # refused (no feature file exists there), and no review is the plain
+    # shipped_flip finding
+    root = grepo(tmp_path, {"game/play.py": "score = 0\n"})
+    base_sha = out(root, "rev-parse", "HEAD")
+    harvested = dict(code="[game/play.py]", tests="[]", docs="[]")
+
+    def harvest(name):
+        branch(root, name)
+        write(root, "product/baseline.json", json.dumps({"commit": base_sha}))
+        write(root, "product/decisions/LOG.md",
+              "# log\n- 2026-09-13 [graduate] discovery → formal\n")
+        write(root, FEAT, feature("F-100", "backlog", **harvested))
+        snap(root, "harvest")
+        return out(root, "rev-parse", "HEAD")
+
+    def review(sha):
+        return f"## Acceptance review\n- verdict: match\n- reviewed-sha: {sha}\n"
+
+    x = harvest("grad")
+    write(root, FEAT, feature("F-100", "shipped", **harvested) + review(x))
+    snap(root, "ship")
+    assert gated(root, "grad", strict=True) == []
+    # reviewed-sha = the graduation base: the file is absent there
+    harvest("grad-base")
+    write(root, FEAT, feature("F-100", "shipped", **harvested) + review(base_sha))
+    snap(root, "ship")
+    fnds = gated(root, "grad-base", strict=True)
+    assert [f.check for f in fnds] == ["shipped_flip"]
+    assert "feature file absent at reviewed-sha" in fnds[0].message
+    # no review at all
+    harvest("grad-norev")
+    write(root, FEAT, feature("F-100", "shipped", **harvested))
+    snap(root, "ship")
+    fnds = gated(root, "grad-norev", strict=True)
+    assert [f.check for f in fnds] == ["shipped_flip"]

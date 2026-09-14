@@ -169,3 +169,38 @@ def test_flip_rides_in_feature_pr():
     assert (REPO / "commands" / "done.md").is_file()
     assert (REPO / "skills" / "completing" / "SKILL.md").is_file()
     assert (REPO / "agents" / "verifier.md").is_file()
+
+
+def test_harvest_route_and_unwatched():
+    """F-020 R7 co-change TRIPWIRES (R7 is manual — text only; the gate half is
+    tests/test_gate.py's harvest round-trip). Break seen: the router without the harvest
+    route (no gate-bearing-CI precondition, so a `.new` left unapplied could ship flips
+    the PR's CI never gates) and the verifier without the unwatched bullet, so af retro's
+    list and a feature's own review could disagree."""
+    r = ws(ROUTER)
+    h = r[r.index("Harvest route"):]
+    assert "`/af:done --harvest`" in h
+    assert "`af check --all --strict --gate`" in h
+    assert "no `.github/workflows/ci.yml.new` exists" in h
+    assert "`origin/main` when an `origin` remote exists, else `main`" in h
+    assert ('git ls-tree -r --name-only "$(git merge-base BASE HEAD)" -- '
+            "product/features") in h and "prints nothing" in h
+    assert "`git status --porcelain` empty" in h
+    assert "any `in-progress` → stop naming it" in h
+    assert "`backlog → shipped`" in h and "STAYS backlog" in h
+    assert ("chore(F-00N): harvest acceptance review (verifier: match @ <sha>) "
+            "+ shipped flip") in h
+    assert "reviewed-sha" in h and "feature file is absent" in h
+    assert "chore(F-001): retire starter — harvest shipped" in h
+    assert "./bin/af check --all --strict --gate BASE...HEAD" in h
+    # the route sits AFTER the formal sequence, so the first-index pins above still
+    # compare the formal steps
+    assert r.index("spawn the `verifier` subagent") < r.index("Harvest route")
+    hv = ws(SKILL)
+    hv = hv[hv.index("## Harvest variant (F-020)"):]
+    assert "new-at-shipped" in hv and "genuine-adoption range" in hv
+    assert "WIP is untouched" in hv
+    assert "check_tests" in hv  # honest label: backlog nodes do not run at step 1
+    v = ws(VERIFIER)
+    assert "- unwatched: owns.tests empty — co-change is silent for this feature" in v
+    assert "`owns.tests` is empty" in v

@@ -199,3 +199,29 @@ def test_phase_boundary_run():
             "findings") in r
     assert "durable, git-committed trace that a run actually happened" in r
     assert "never an auto-commit" in r
+
+
+def test_unwatched(tmp_path):
+    # F-020 R8: shipped features whose owns.tests is empty after the gate's
+    # blank-entry filtering — co-change is silent for them. Status is the
+    # filter (in-progress/backlog never listed), IDs come back sorted, zero is
+    # an empty list, and an unparseable feature file raises instead of
+    # narrowing the list
+    root = grepo(tmp_path, {
+        "product/features/F-104-v.md": feature("F-104", "shipped", code="[src/d.py]",
+                                               tests='[" "]'),
+        "product/features/F-100-x.md": feature("F-100", "shipped", code="[src/a.py]"),
+        "product/features/F-101-y.md": feature("F-101", "shipped", code="[src/b.py]",
+                                               tests="[tests/test_b.py]"),
+        "product/features/F-102-z.md": feature("F-102", "in-progress", code="[src/c.py]"),
+        "product/features/F-103-w.md": feature("F-103", "backlog"),
+    })
+    assert retro.unwatched(root) == ["F-100", "F-104"]
+    write(root, "product/features/F-101-y.md",
+          feature("F-101", "shipped", code="[src/b.py]", tests="[tests/test_b.py]"))
+    for fid in ("F-100", "F-104"):
+        (root / "product" / "features" / f"{fid}-{'x' if fid == 'F-100' else 'v'}.md").unlink()
+    assert retro.unwatched(root) == []
+    write(root, "product/features/F-105-bad.md", "---\nid: [unclosed\n---\nbody\n")
+    with pytest.raises(RuntimeError, match="unparseable"):
+        retro.unwatched(root)

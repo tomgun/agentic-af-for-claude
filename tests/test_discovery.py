@@ -1,0 +1,564 @@
+"""F-020 R1/R2/R3/R5/R8 + the af.json phase-key cases, plus the R4 and R8
+router-text tripwires (content pins — a session obeying them is checkpoint evidence). Fixtures are tmp_path git
+repos (tests/test_init.py helpers); run_init/build_status/run_checks in-process,
+the vendored bin/af via subprocess against the fixture only. Every node was
+mutation-probed against the break named in its docstring before being trusted."""
+import json
+import os
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+REPO = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(REPO))
+
+from af_lib import checks, gate, init, retro, status  # noqa: E402
+from tests.test_build_command import pinned, template, ws  # noqa: E402
+from tests.test_checks import feature, mini_repo, write  # noqa: E402
+from tests.test_init import brownfield, commit_all, git, out, snapshot  # noqa: E402
+
+TEST = "python3 -m pytest -q"
+SETUP = "pip install pytest"
+
+
+def run_af(root, *args, env=None):
+    return subprocess.run([sys.executable, str(root / "bin" / "af"), *args], cwd=root,
+                          capture_output=True, text=True, timeout=120, env=env)
+
+
+def discovery(tmp_path, **kw):
+    root, _x = brownfield(tmp_path)
+    assert init.run_init(root, discovery=True, **kw) == 0
+    return root
+
+
+def proto(root, date, slug, open_lines=""):
+    write(root, f"product/plans/{date}-proto-{slug}.md",
+          f"# Proto-plan: {slug} — {date}\n## Task\nt\n## Approach\n- a\n"
+          f"## Tests to write\n- t\n## Touches\n- x\n## Open\n{open_lines}")
+
+
+def tool_dir(tmp_path, gh_body=None):
+    """PATH holding only git (symlink) and, when given, a gh stub — asserted here,
+    never machine-tuned: the real gh must not leak into the fixture."""
+    d = tmp_path / "toolbin"
+    d.mkdir(exist_ok=True)
+    (d / "git").exists() or os.symlink(shutil.which("git"), d / "git")
+    gh = d / "gh"
+    if gh_body is None:
+        gh.unlink(missing_ok=True)
+    else:
+        gh.write_text(f"#!/bin/sh\n{gh_body}\n", encoding="utf-8")
+        gh.chmod(0o755)
+    assert shutil.which("gh", path=str(d)) == (str(gh) if gh_body is not None else None)
+    return d
+
+
+# ---------------------------------------------------------------- R1
+
+
+def test_init_discovery_scaffold(tmp_path, capsys, monkeypatch):
+    """Break seen: run_init(discovery=True) creating product/features/ (formal scaffold)."""
+    root, _x = brownfield(tmp_path / "a")
+    old_claude = (root / "CLAUDE.md").read_text(encoding="utf-8")
+    assert init.run_init(root, discovery=True, test_cmd=TEST) == 0
+    first = capsys.readouterr().out
+    vision = (root / "product" / "VISION.md").read_text(encoding="utf-8")
+    for h in ("## What & why", "## Who", "## Not now"):
+        assert h in vision
+    for rel in ("product/decisions/LOG.md", "product/BACKLOG.md", ".gitignore",
+                ".claude/settings.json", "bin/af"):
+        assert (root / rel).is_file(), rel
+    assert (root / "product" / "plans").is_dir()
+    ci = (root / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+    assert "permissions:" in ci and "contents: read" in ci and "./bin/af" not in ci
+    lines = ci.splitlines()
+    i = lines.index("      " + init.DISCOVERY_TEST_MARKER)
+    assert lines[i + 1].strip() == "- run: |" and lines[i + 2].strip() == TEST
+    assert init.discovery_test_command(root) == TEST
+    assert init.discovery_setup_command(root) == init.PLACEHOLDER_SETUP
+    new_claude = (root / "CLAUDE.md").read_text(encoding="utf-8")
+    assert new_claude.startswith(old_claude)
+    appended = new_claude[len(old_claude):].splitlines()
+    assert len(appended) == 5 and init.MARKER in appended[0]
+    assert "DISCOVERY phase" in appended[0]
+    settings = json.loads((root / ".claude" / "settings.json").read_text(encoding="utf-8"))
+    assert settings["enabledPlugins"][init.PLUGIN_KEY] is True
+    assert json.loads((root / "product" / "af.json").read_text()) == {"phase": "discovery"}
+    assert os.access(root / "bin" / "af", os.X_OK)
+    # nothing formal: no features dir, no baseline, no hooks, hooksPath unset
+    assert not (root / "product" / "features").exists()
+    assert not (root / "product" / "baseline.json").exists()
+    assert not (root / ".githooks").exists()
+    assert subprocess.run(["git", "config", "core.hooksPath"], cwd=root,
+                          capture_output=True, text=True).stdout.strip() == ""
+    # the informational run: note first, exit code relayed, never the verdict
+    assert first.index("note: running test command once") \
+        < first.index("note: test command exited")
+    assert "FAIL" not in first.split("note: running")[1]
+
+    # rerun without flags: nothing written, no did: but self-verify, no suite run
+    before = snapshot(root)
+    assert init.run_init(root, discovery=True) == 0
+    second = capsys.readouterr().out
+    assert snapshot(root) == before
+    dids = [ln for ln in second.splitlines() if ln.startswith("did:")]
+    assert dids and all("self-verify" in ln for ln in dids)
+    assert "note: test command exited" not in second
+    # a formal `af init` in a discovery repo is refused (it would strand the repo)
+    with pytest.raises(RuntimeError, match="graduate"):
+        init.run_init(root)
+    assert snapshot(root) == before
+
+    # placeholder path: red-until-set, the note names it; --test/--setup on a rerun
+    # replace exactly the placeholder line; a set command wins over the flag
+    ph = discovery(tmp_path / "b")
+    got = capsys.readouterr().out
+    assert "note: CI test command is the placeholder — CI is red until set" in got
+    ci = (ph / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+    assert f"          {init.PLACEHOLDER_TEST}\n" in ci
+    assert f"          {init.PLACEHOLDER_SETUP}\n" in ci
+    assert init.run_init(ph, discovery=True, test_cmd="exit 3", setup_cmd=SETUP) == 0
+    got = capsys.readouterr().out
+    assert "did: ci.yml test command set" in got and "did: ci.yml setup command set" in got
+    assert "note: test command exited 3" in got
+    assert init.discovery_test_command(ph) == "exit 3"
+    assert init.discovery_setup_command(ph) == SETUP
+    assert init.run_init(ph, discovery=True, test_cmd="exit 4") == 0
+    got = capsys.readouterr().out
+    assert ("skip: ci.yml test command already set (exit 3) — --test not applied; "
+            "edit .github/workflows/ci.yml by hand") in got
+    assert init.discovery_test_command(ph) == "exit 3"
+    # a command with `: ` and `#` round-trips byte-exactly through the block scalar
+    tricky = 'echo "a: b" # c || [ $? -eq 5 ]'
+    tr = discovery(tmp_path / "c", test_cmd=tricky)
+    assert init.discovery_test_command(tr) == tricky
+    # timeout is a note, not a failure
+    real_run = init.subprocess.run
+
+    def slow(argv, **kw):
+        if argv[0] == "bash":
+            raise subprocess.TimeoutExpired(argv, init.TEST_TIMEOUT)
+        return real_run(argv, **kw)
+    monkeypatch.setattr(init.subprocess, "run", slow)
+    assert init.run_init(tmp_path / "c", discovery=True, test_cmd="sleep 9") == 0
+    assert "note: test command timed out after 300 s" in capsys.readouterr().out
+    monkeypatch.undo()
+
+    # refusals, nothing written: feature file, baseline, .githooks, copied formal block
+    for name, setup in (("feat", lambda r: write(r, "product/features/F-001-x.md",
+                                                 feature("F-001", "backlog"))),
+                        ("base", lambda r: write(r, "product/baseline.json", '{"commit":"x"}')),
+                        ("hooks", lambda r: (r / ".githooks").mkdir()),
+                        ("claude", lambda r: write(r, "CLAUDE.md", init.CLAUDE_BLOCK))):
+        r, _ = brownfield(tmp_path / name)
+        setup(r)
+        before = snapshot(r)
+        with pytest.raises(RuntimeError, match="already af-managed"):
+            init.run_init(r, discovery=True)
+        assert snapshot(r) == before, name
+
+
+def test_init_import_set_and_cli_surface(tmp_path):
+    """C36 import pin and the black-box CLI refusals (no traceback, exit 1/2)."""
+    proc = subprocess.run([sys.executable, "-c",
+                           "import sys, af_lib.init; print(sorted(m for m in sys.modules "
+                           "if m.startswith('af_lib')))"],
+                          cwd=REPO, capture_output=True, text=True, check=True)
+    assert proc.stdout.strip() == "['af_lib', 'af_lib.init']"
+
+    formal, _x = brownfield(tmp_path / "formal")
+    assert init.run_init(formal) == 0
+    before = snapshot(formal)
+    p = run_af(formal, "init", "--graduate")
+    assert p.returncode == 1 and p.stderr.startswith("error:") and "Traceback" not in p.stderr
+    assert snapshot(formal) == before
+    assert run_af(formal, "init", "--test", "x").returncode == 2
+    assert run_af(formal, "init", "--discovery", "--graduate").returncode == 2
+    assert run_af(formal, "init", "--discovery", "--test", "").returncode == 2
+    assert run_af(formal, "init", "--discovery", "--test", "a\nb").returncode == 2
+    assert snapshot(formal) == before
+    h = run_af(formal, "init", "--help")
+    assert h.returncode == 0
+    for tok in ("--discovery", "--graduate", "--test", "--setup", "docs/adoption.md"):
+        assert tok in h.stdout
+
+    fresh, _x = brownfield(tmp_path / "fresh")
+    write(fresh, "product/features/F-001-x.md", feature("F-001", "backlog"))
+    p = run_af(formal, "init", "--discovery")  # formal repo: refused through the binary
+    assert p.returncode == 1 and "error:" in p.stderr and "Traceback" not in p.stderr
+    # the binary has to exist first — use the framework's own bin/af for the fresh repo
+    p = subprocess.run([sys.executable, str(REPO / "bin" / "af"), "init", "--discovery"],
+                       cwd=fresh, capture_output=True, text=True, timeout=120)
+    assert p.returncode == 1 and "already af-managed" in p.stderr
+    (fresh / "product" / "features" / "F-001-x.md").unlink()
+    p = subprocess.run([sys.executable, str(REPO / "bin" / "af"), "init", "--discovery"],
+                       cwd=fresh, capture_output=True, text=True, timeout=120)
+    assert p.returncode == 0, (p.stdout, p.stderr)
+
+
+# ---------------------------------------------------------------- R2
+
+
+def test_check_discovery_phase(tmp_path):
+    """Break seen: check_discovery returning [] with a stray feature file present."""
+    root = discovery(tmp_path / "d")
+    p = run_af(root, "check", "--all", "--strict")
+    assert p.returncode == 0 and "ok (0 features" in p.stdout, (p.stdout, p.stderr)
+    # budgets silent in discovery: a 70-line CLAUDE.md is not a finding
+    claude = root / "CLAUDE.md"
+    claude.write_text("\n".join(f"line {i}" for i in range(65)) + "\n"
+                      + init.CLAUDE_DISCOVERY_BLOCK, encoding="utf-8")
+    assert run_af(root, "check", "--all", "--strict").returncode == 0
+    write(root, "product/features/F-001-x.md", feature("F-001", "backlog"))
+    p = run_af(root, "check", "--all", "--strict")
+    assert p.returncode == 1
+    assert "product/features/F-001-x.md" in p.stdout and "graduate first" in p.stdout
+    assert init.GRADUATE_CMD in p.stdout
+    # an unparseable feature file is the same finding
+    write(root, "product/features/F-001-x.md", "---\nid: [\n---\n")
+    fnds, _ = checks.run_checks(root)
+    assert [f.check for f in fnds if f.path.endswith("F-001-x.md")][0] == "phase"
+
+    # formal repo, no key: the classic fail-closed zero-features finding stands
+    empty = tmp_path / "formal"
+    write(empty, "CLAUDE.md", "# x\n")
+    fnds, n = checks.run_checks(empty)
+    assert n == 0 and any("no features found" in f.message for f in fnds)
+    # INVALID af.json: loud in every phase, then the formal checks
+    for body in ('{"phase": "discovery",}', '{"phase": "beta"}', "[1]"):
+        bad = mini_repo(tmp_path / f"bad{len(body)}",
+                        {"product/features/F-001.md": feature("F-001", "backlog")})
+        write(bad, "product/af.json", body)
+        assert init.read_phase(bad) is init.INVALID
+        fnds, _ = checks.run_checks(bad)
+        assert [(f.check, f.path) for f in fnds] == [("phase", "product/af.json")]
+        assert "unparseable or unknown phase" in fnds[0].message
+    assert init.read_phase(tmp_path / "nowhere") is None
+    write(tmp_path / "mode", "product/af.json", '{"mode": "visionary"}')
+    assert init.read_phase(tmp_path / "mode") is None
+
+
+def test_gate_accepts_phase_key(tmp_path):
+    """af.json schema: phase rides beside wip_limit/mode; an unknown phase is a finding."""
+    root = mini_repo(tmp_path, {"product/features/F-001.md": feature("F-001", "backlog")})
+    git(root, "init", "-q")
+    base = commit_all(root, "base")
+    write(root, "product/af.json", '{"phase": "discovery", "wip_limit": 3}\n')
+    write(root, "product/decisions/LOG.md", "- 2026-09-13 phase\n")
+    head = commit_all(root, "phase")
+    assert gate.run_gate(root, f"{base}...{head}") == []
+    write(root, "product/af.json", '{"phase": "beta"}\n')
+    head2 = commit_all(root, "bad phase")
+    fnds = gate.run_gate(root, f"{head}...{head2}")
+    assert any('and/or "phase" (discovery)' in f.message for f in fnds)
+
+
+# ---------------------------------------------------------------- R3
+
+
+def test_status_discovery(tmp_path, monkeypatch):
+    """Break seen: the ## Open parser not skipping fenced blocks (20 open items)."""
+    root = discovery(tmp_path / "s")
+    proto(root, "2026-09-12", "project-skeleton")
+    proto(root, "2026-09-13", "scoring-and-lives",
+          "should lives reset per round or per game?\n")
+    write(root, "product/decisions/LOG.md", init.LOG_HEADER
+          + "- 2026-09-12 [proto] a\n- 2026-09-12 [proto] b\n- 2026-09-13 [proto] c\nnot dated\n")
+    write(root, "product/BACKLOG.md", "# Backlog\n\n## Queue\n\n## Ideas\n"
+          "- [idea] one\n- [bug] two\n")
+    commit_all(root, "two plans")
+    proto(root, "2026-09-13", "hard-mode")
+    write(root, "product/plans/notes.txt", "stray\n")
+    branch = out(root, "rev-parse", "--abbrev-ref", "HEAD")
+    real_path = os.environ["PATH"]
+    monkeypatch.setenv("PATH", str(tool_dir(tmp_path, "exit 127")))
+
+    text = status.build_status(root)
+    lines = text.splitlines()
+    assert lines[0].endswith(" — DISCOVERY phase")
+    assert lines[1] == "  no specs, no owns gates · tests-pass CI is the only wall"
+    r = lines.index("Recent work")
+    assert lines[r + 1:r + 4] == ["  2026-09-13  scoring-and-lives",
+                                  "  2026-09-13  hard-mode", "  2026-09-12  project-skeleton"]
+    w = lines.index("WIP")
+    assert lines[w + 1].startswith("  2026-09-13  hard-mode") \
+        and lines[w + 1].endswith("(uncommitted)")
+    assert lines[w + 2] == "" and "notes" not in text
+    o = lines.index("Open for you")
+    assert lines[o + 1] == "  scoring-and-lives: should lives reset per round or per game?"
+    assert "Trail   proto-plans 3 · decisions 3 · ideas 2" in lines
+    assert "CI      test command unset → ./bin/af init --discovery --test CMD" in lines
+    assert "Test    unset → ./bin/af init --discovery --test CMD" in lines
+    assert "Checks  ok" in lines
+    assert lines[-1] == f"Graduate when ready: {init.GRADUATE_CMD}"
+    for absent in ("backlog ", "queue", "prs", "hooks:", "in-progress", "shipped"):
+        assert absent not in text, absent
+
+    # CI line states once the command is set: one returncode switch, four renders
+    monkeypatch.setenv("PATH", real_path)  # init's own probes need python3/bash
+    assert init.run_init(root, discovery=True, test_cmd="exit 0") == 0
+    head = out(root, "rev-parse", "HEAD")
+    cases = [("exit 4", f"CI      unknown (gh exit 4 — run gh auth status)"),
+             ("echo '[]'", f"CI      no runs for {branch} (workflow runs on main pushes/PRs)"),
+             ('echo \'[{"status":"completed","conclusion":"failure","url":"https://x/1",'
+              '"headSha":"abc"}]\'',
+              f"CI      last run on {branch}: failure (behind: not HEAD) → https://x/1"),
+             (f'echo \'[{{"status":"in_progress","conclusion":"","url":"https://x/2",'
+              f'"headSha":"{head}"}}]\'',
+              f"CI      last run on {branch}: in_progress (HEAD) → https://x/2"),
+             (None, "CI      unknown (gh not installed)")]
+    for body, expect in cases:
+        monkeypatch.setenv("PATH", str(tool_dir(tmp_path, body)))
+        lines = status.build_status(root).splitlines()
+        assert expect in lines, (body, lines)
+    assert "Test    exit 0" in lines
+    # a WIP scan and Open list scoped to the proto glob; struck/checked/fenced skipped;
+    # control characters stripped
+    commit_all(root, "settle")
+    proto(root, "2026-09-14", "stop-case",
+          "~~answered~~\n- [x] done\n- ~~bulleted strike~~\n"
+          "STOP after 3 fix iterations — see tail below\n"
+          "```\nFAILED a\nFAILED b\n```\n\tweird\x1b[31m line\n- bulleted question?\n")
+    commit_all(root, "stop")
+    lines = status.build_status(root).splitlines()
+    o = lines.index("Open for you")
+    assert lines[o + 1:o + 5] == [
+        "  stop-case: STOP after 3 fix iterations — see tail below",
+        "  stop-case: weird[31m line",
+        "  stop-case: bulleted question?",
+        "  scoring-and-lives: should lives reset per round or per game?"]
+    assert "WIP" not in lines
+
+    # quiet state: no proto-plans, nothing open — the optional groups vanish
+    monkeypatch.setenv("PATH", real_path)
+    quiet = discovery(tmp_path / "q")
+    monkeypatch.setenv("PATH", str(tool_dir(tmp_path, None)))
+    lines = status.build_status(quiet).splitlines()
+    for hdr in ("Recent work", "WIP", "Open for you"):
+        assert hdr not in lines
+    assert "Trail   proto-plans 0 · decisions 0 · ideas 0" in lines
+    # marker removed by hand: both the CI and Test rows say so
+    ci = quiet / ".github" / "workflows" / "ci.yml"
+    ci.write_text(ci.read_text(encoding="utf-8").replace(init.DISCOVERY_TEST_MARKER, "# x"),
+                  encoding="utf-8")
+    lines = status.build_status(quiet).splitlines()
+    assert "CI      test command marker missing — see docs/adoption.md" in lines
+    assert "Test    marker missing — see docs/adoption.md" in lines
+
+    # INVALID af.json: the FORMAL render, announced in the header and under checks
+    bad = mini_repo(tmp_path / "bad", {"product/features/F-001.md": feature("F-001", "backlog")})
+    git(bad, "init", "-q")
+    commit_all(bad, "c")
+    write(bad, "product/af.json", '{"phase": "beta"}')
+    monkeypatch.setattr(status, "_gh_prs", lambda root: None)
+    lines = status.build_status(bad).splitlines()
+    assert lines[0].endswith(" — phase: INVALID af.json")
+    assert "checks: 1 finding(s)" in lines
+    assert any(ln.startswith("  phase: product/af.json:") for ln in lines)
+
+
+# ---------------------------------------------------------------- R5
+
+
+
+def _assert_workflow_shape(ci: str) -> None:
+    """Every generated ci.yml: only name/permissions/on/jobs sit at column 0."""
+    for line in ci.splitlines():
+        if line and not line.startswith((" ", "#")):
+            assert line.split(":")[0] in {"name", "permissions", "on", "jobs"}, line
+
+
+def test_generated_ci_parses_as_yaml():
+    """Full parse when PyYAML is present; the shape guard is the CI-side wall."""
+    yaml = pytest.importorskip("yaml")
+    setup, test = "pip install pytest", "python3 -m pytest -q || [ $? -eq 5 ]"
+    for doc in (init.CI_YML, init._adopter_ci(setup, test),
+                init.CI_HEAD + init.TEST_JOB.format(setup=setup, test=test)):
+        _assert_workflow_shape(doc)
+        yaml.safe_load(doc)
+
+def test_init_graduate(tmp_path, capsys):
+    """Break seen: precondition 2 removed — a repo with feature files graduated."""
+    root = discovery(tmp_path / "g", test_cmd=TEST, setup_cmd=SETUP)
+    sha = commit_all(root, "prototype")
+    capsys.readouterr()
+    assert init.run_init(root, graduate=True) == 0
+    got = capsys.readouterr().out
+    assert got.index("note: if interrupted after this point, finish with ./bin/af init") \
+        < got.index("did: product/af.json")
+    assert not (root / "product" / "af.json").exists()  # phase was the only key
+    assert init.read_phase(root) is None
+    assert json.loads((root / "product" / "baseline.json").read_text()) == {"commit": sha}
+    for name in ("pre-commit", "pre-push"):
+        assert os.access(root / ".githooks" / name, os.X_OK)
+    assert out(root, "config", "core.hooksPath") == ".githooks"
+    ci = (root / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+    assert ci == init._adopter_ci(SETUP, TEST)
+    # Break seen: a real newline inside the status step's printf ended the run:|
+    # block scalar early and GitHub refused the whole workflow. Dependency-free
+    # guard (CI has no PyYAML): the escape stays on one line, and no line may
+    # start at column 0 except the four workflow keys.
+    assert "printf '%s\\n' \"$OUT\"" in ci
+    _assert_workflow_shape(ci)
+    # the wall runs af check, which runs the project test: nodes, so its dep
+    # install belongs in the wall too, not only in the tests job
+    assert SETUP in ci.split("  tests:")[0]
+    assert "--gate" in ci and not (root / ".github" / "workflows" / "ci.yml.new").exists()
+    assert "did: ci.yml (discovery → adopter wall + project tests)" in got
+    assert init.discovery_test_command(root) == TEST
+    claude = (root / "CLAUDE.md").read_text(encoding="utf-8")
+    assert init.CLAUDE_BLOCK in claude and init.DISCOVERY_BLOCK_PREFIX not in claude
+    assert (root / "product" / "features" / init.STARTER).is_file()
+    log = (root / "product" / "decisions" / "LOG.md").read_text(encoding="utf-8")
+    grad = [ln for ln in log.splitlines() if "[graduate]" in ln]
+    assert len(grad) == 1 and sha[:12] in grad[0] and "one-feature-one-PR" in grad[0]
+    p = run_af(root, "check", "--fast")
+    assert p.returncode == 0, (p.stdout, p.stderr)
+    assert init.run_init(root, upgrade=True) == 0  # expected_ci parity: nothing staged
+    assert not (root / ".github" / "workflows" / "ci.yml.new").exists()
+
+    # mode survives alone in af.json
+    m = discovery(tmp_path / "m", mode="visionary")
+    commit_all(m, "p")
+    assert init.run_init(m, graduate=True) == 0
+    assert json.loads((m / "product" / "af.json").read_text()) == {"mode": "visionary"}
+
+    # hand-edited ci.yml: left byte-identical, the graduated content staged as .new
+    h = discovery(tmp_path / "h", test_cmd=TEST)
+    ci_p = h / ".github" / "workflows" / "ci.yml"
+    edited = ci_p.read_text(encoding="utf-8") + "      - run: echo extra\n"
+    ci_p.write_text(edited, encoding="utf-8")
+    commit_all(h, "p")
+    capsys.readouterr()
+    assert init.run_init(h, graduate=True) == 0
+    got = capsys.readouterr().out
+    assert ci_p.read_text(encoding="utf-8") == edited
+    assert (h / ".github" / "workflows" / "ci.yml.new").read_text(encoding="utf-8") \
+        == init.CI_YML + init.TEST_JOB.format(setup=init.PLACEHOLDER_SETUP, test=TEST)
+    assert "todo: apply ci.yml.new before /af:done --harvest" in got
+
+    # refusals: byte-identical snapshot AND still graduatable (phase intact)
+    formal, _x = brownfield(tmp_path / "f")
+    assert init.run_init(formal) == 0
+    before = snapshot(formal)
+    with pytest.raises(RuntimeError, match="not in discovery phase"):
+        init.run_init(formal, graduate=True)
+    assert snapshot(formal) == before
+
+    def refused(name, mutate, match):
+        r = discovery(tmp_path / name)
+        commit_all(r, "p")
+        mutate(r)
+        before = snapshot(r)
+        with pytest.raises(RuntimeError, match=match):
+            init.run_init(r, graduate=True)
+        assert snapshot(r) == before and init.read_phase(r) == "discovery", name
+    refused("stray", lambda r: write(r, "product/features/x.md", feature("F-001", "backlog")),
+            "feature files exist")
+    refused("edited", lambda r: write(r, "CLAUDE.md", (r / "CLAUDE.md").read_text()
+                                      .replace("proto-plan first", "plan first")),
+            "af block in CLAUDE.md was edited")
+    unc = tmp_path / "unc"  # no commits at all: nothing to baseline
+    write(unc, "app.py", "x = 1\n")
+    git(unc, "init", "-q")
+    assert init.run_init(unc, discovery=True) == 0
+    before = snapshot(unc)
+    with pytest.raises(RuntimeError, match="no commits yet"):
+        init.run_init(unc, graduate=True)
+    assert snapshot(unc) == before
+    inv = discovery(tmp_path / "inv")
+    commit_all(inv, "p")
+    write(inv, "product/af.json", '{"phase": "discovery",}')
+    with pytest.raises(RuntimeError, match="unparseable"):
+        init.run_init(inv, graduate=True)
+
+    # formal self_verify catches a lingering discovery block (narrow prefix, not prose)
+    capsys.readouterr()
+    cl = formal / "CLAUDE.md"
+    original = cl.read_text(encoding="utf-8")
+    cl.write_text(original + init.CLAUDE_DISCOVERY_BLOCK, encoding="utf-8")
+    assert init.self_verify(formal) == 1
+    assert "still carries the discovery block" in capsys.readouterr().out
+    cl.write_text(original + "The DISCOVERY phase is described in docs.\n", encoding="utf-8")
+    assert init.self_verify(formal) == 0
+
+
+# ---------------------------------------------------------------- R8
+
+
+def test_retro_unwatched(tmp_path):
+    """Break seen: unwatched() ignoring status (the in-progress feature listed too)."""
+    root = mini_repo(tmp_path, {
+        "product/features/F-301.md": feature("F-301", "shipped", code="[src/a.py]"),
+        "product/features/F-302.md": feature("F-302", "shipped", code="[src/b.py]",
+                                             tests="[tests/b.py]"),
+        "product/features/F-303.md": feature("F-303", "in-progress", code="[src/c.py]")})
+    assert retro.unwatched(root) == ["F-301"]
+    write(root, "product/features/F-304.md", "---\nid: [\n---\n")
+    with pytest.raises(RuntimeError, match="unparseable"):
+        retro.unwatched(root)
+
+
+# ---------------------------------------------------------------- R4 (router + skill text)
+
+
+def discovery_block(router):
+    """The router's discovery route: its heading up to the formal preconditions."""
+    start, end = router.index("Discovery route"), router.index("Preconditions — all state-based")
+    assert start < end
+    return router[start:end]
+
+
+def test_build_discovery_route_text():
+    """Break seen: a router without the route (no F-NNN refusal, no [proto] grammar) and
+    the skill's Test-first rule reworded in one file only. Whether a session writes the
+    plan first and the test first is the activation checkpoint's evidence, never pytest's."""
+    router = (REPO / "commands" / "build.md").read_text(encoding="utf-8")
+    skill = (REPO / "skills" / "implementing" / "SKILL.md").read_text(encoding="utf-8")
+    d = ws(discovery_block(router))
+    assert '`"phase": "discovery"`' in d and "never on position" in d
+    assert f"discovery phase has no features — graduate first: {init.GRADUATE_CMD}" in d
+    # the test command is the dashboard's Test line, which resolves the ONE anchor
+    assert "`Test` line of `./bin/af status`" in d and init.DISCOVERY_TEST_MARKER in d
+    assert "never invent a test command" in d
+    assert "zero committed proto-plans" in d
+    # proto-plan before the spawn, the resume rule, the STOP grammar the dashboard renders
+    assert d.index("Proto-plan first") < d.index("Spawn ONE fresh implementer")
+    assert "BEFORE any spawn" in d
+    assert "product/plans/<YYYY-MM-DD>-proto-<slug>.md" in d
+    assert "same slug" in d and "never a second file" in d
+    assert "STOP after 3 fix iterations — see tail below" in d
+    assert "git checkout -- <the Touches paths>" in d and "never runs it" in d
+    assert "- <YYYY-MM-DD> [proto] <slug>: <the one decision this task made>" in d
+    assert "ONE commit (proto-plan + tests + code + LOG line)" in d
+    # the test-first rule: one full line, identical in router and skill
+    assert pinned(router, "Test first:") == pinned(skill, "Test first:")
+    assert '"Tests to write" paths is refused' in pinned(skill, "Test first:")
+    # the substitution sits outside the pinned template, which still names five inputs
+    t = template()
+    assert "Discovery substitution" not in t
+    assert len([ln for ln in t.splitlines() if ln.startswith("- ")]) == 5
+    sub = ws(skill[skill.index("## Discovery substitution"):])
+    for needle in ("product/plans/<YYYY-MM-DD>-proto-<slug>.md", "product/VISION.md",
+                   "product/decisions/LOG.md", "## Touches", "nothing else up front",
+                   "## Task", "lens lists are unchanged"):
+        assert needle in sub, needle
+
+
+# ---------------------------------------------------------------- R8 (router text)
+
+
+def test_retro_command_names_unwatched():
+    """Break seen: commands/retro.md without the unwatched step (the report grammar lived
+    only in docs/retro.md, so a session had no instruction to print it)."""
+    router = ws((REPO / "commands" / "retro.md").read_text(encoding="utf-8"))
+    doc = ws((REPO / "docs" / "retro.md").read_text(encoding="utf-8"))
+    assert "af_lib.retro.unwatched(root)" in router
+    assert "unwatched (N): F-00X, ..." in router and "unwatched: none" in router
+    sentence = ("co-change is silent for these — owns.tests is empty, so a code change "
+                "never demands a test change; fill owns.tests or accept the silence knowingly")
+    assert sentence in router and sentence in doc
