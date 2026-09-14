@@ -244,11 +244,15 @@ def test_budget_checks(tmp_path):
         write(r9, f"commands/c{n}.md", "c\n")
     assert any("commands" in f.message for f in checks.check_budgets(r9))
 
-    # features budget: 21 F-*.md files blocks
+    # features budget: 26 F-*.md files blocks, 25 passes
     r6 = mini_repo(tmp_path / "many", {
         f"product/features/F-{n:03d}-f.md": feature(f"F-{n:03d}", "backlog")
-        for n in range(100, 121)})
+        for n in range(100, 126)})
     assert any("features" in f.message for f in checks.check_budgets(r6))
+    r6b = mini_repo(tmp_path / "atcap", {
+        f"product/features/F-{n:03d}-f.md": feature(f"F-{n:03d}", "backlog")
+        for n in range(100, 125)})
+    assert not any("features" in f.message for f in checks.check_budgets(r6b))
     # green mini-repo passes budgets clean
     r7 = mini_repo(tmp_path / "green", {
         "product/features/F-100-g.md": feature("F-100", "backlog")})
