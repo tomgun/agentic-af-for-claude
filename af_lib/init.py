@@ -86,7 +86,7 @@ TEST_JOB = """\
 """
 
 # exactly 5 lines, marker INLINE in line 1; names the /af: route on purpose —
-# the discovery phase's whole value IS that route (named deviation from F-005 A5)
+# in discovery the route is the whole value, so the block must point at it
 CLAUDE_DISCOVERY_BLOCK = """\
 ## Agentic AF <!-- af --> — DISCOVERY phase: prototype under principles; no specs, no owns gates yet
 Run `./bin/af status` first each session — it shows the phase, recent proto-plans, open questions.
