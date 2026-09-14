@@ -320,14 +320,16 @@ def test_status_discovery(tmp_path, monkeypatch):
     # control characters stripped
     commit_all(root, "settle")
     proto(root, "2026-09-14", "stop-case",
-          "~~answered~~\n- [x] done\nSTOP after 3 fix iterations — see tail below\n"
-          "```\nFAILED a\nFAILED b\n```\n\tweird\x1b[31m line\n")
+          "~~answered~~\n- [x] done\n- ~~bulleted strike~~\n"
+          "STOP after 3 fix iterations — see tail below\n"
+          "```\nFAILED a\nFAILED b\n```\n\tweird\x1b[31m line\n- bulleted question?\n")
     commit_all(root, "stop")
     lines = status.build_status(root).splitlines()
     o = lines.index("Open for you")
-    assert lines[o + 1:o + 4] == [
+    assert lines[o + 1:o + 5] == [
         "  stop-case: STOP after 3 fix iterations — see tail below",
         "  stop-case: weird[31m line",
+        "  stop-case: bulleted question?",
         "  scoring-and-lives: should lives reset per round or per game?"]
     assert "WIP" not in lines
 

@@ -81,7 +81,10 @@ Test first: write the failing test, run it red, then make it green — report th
    evidence. Resuming that state: the fix loop restarts from the current
    tree with a fresh fix subagent and a fresh 3-iteration budget, OR the
    human discards — the session proposes the exact
-   `git checkout -- <the Touches paths>` line and never runs it.
+   `git checkout -- <the Touches paths>` line and never runs it. When the
+   human answers an `## Open` question, strike or remove ITS line in the
+   resolving commit (`~~…~~` or `- [x]`) — never append a "Resolved…" line:
+   every unstruck line under `## Open` renders as an open item.
 4. The session appends exactly one line to `product/decisions/LOG.md`:
    `- <YYYY-MM-DD> [proto] <slug>: <the one decision this task made>`.
 5. Propose ONE commit (proto-plan + tests + code + LOG line) to the human;

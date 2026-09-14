@@ -14,7 +14,7 @@ from af_lib import backlog, checks, init, spec
 GH_TIMEOUT = 3
 PROTO_GLOB = "????-??-??-proto-*.md"
 _DECISION_RE = re.compile(r"^- \d{4}-\d{2}-\d{2} ")
-_ANSWERED = ("~~", "- [x]")
+_ANSWERED = ("~~", "[x]")  # struck or checked, after any list marker
 _REVIEW_RE = re.compile(r"^##\s+Review\s*$(.*?)(?=^##\s|\Z)", re.M | re.S)
 
 
@@ -207,9 +207,12 @@ def _open_lines(path) -> list:
         if ln.lstrip().startswith("```"):
             fenced = not fenced
             continue
-        if fenced or not ln.strip() or ln.lstrip().startswith(_ANSWERED):
+        text = ln.strip()
+        if text[:2] in ("- ", "* "):
+            text = text[2:].lstrip()  # a question is a question, bulleted or not
+        if fenced or not text or text.startswith(_ANSWERED):
             continue
-        out.append(ln.strip())
+        out.append(text)
     return out
 
 
