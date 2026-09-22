@@ -32,9 +32,14 @@ already has a vision is out of scope: the command refuses when
 | `/af:kickoff` | dynamic: one open-ended "tell me everything you have in mind" (free text, no options) whose answer is treated as the foundation document, then only the gaps — each next question follows what was just said (probe the mechanic, challenge a claim, ask for the example), one question per turn, the skill's vision bar a private checklist never read out as a script; a from-scratch sketch carries one `(assumptions)` note under `## What & why`, not a marker per claim | the idea is reflected back in a few sentences with the two things the session would push on → the human confirms or corrects → the full draft is shown → the human confirms or amends → nothing is written before "yes" |
 | `/af:kickoff pitch.md notes/*.md` | each document read in full, then ONLY the gaps in the bar — every question names the gap it closes; each factual claim traces to a document or is marked an assumption | same |
 
-Structured options appear only for confirm/amend, the exit choice and lists
-the human already gave; role, problem, mechanic and success questions stay
-open-ended, and a suggestion is labelled as the session's. The bar asks for
+Structured options (checkbox questions) follow a timing-and-provenance rule:
+none until the reflect-back is confirmed — before that the session knows too
+little and would invent the options, and invented options steer; after it,
+wherever a real list exists (`## Not now` exclusions, success shapes, which
+open questions become Ideas, which leaves to mint), every option traceable to
+the human's words or a foundation document, a session suggestion labelled as
+the session's. Confirm/amend and the exit choice are always structured
+questions, never prose prompts. The bar asks for
 the core mechanic in one paragraph — how the product produces its answer and
 where its data comes from — under `## What & why`, marked as an assumption
 while unvalidated; the exit rule's "core mechanic is unvalidated" test reads
@@ -130,8 +135,10 @@ Same shape as the other commands ([workflow](workflow.md)):
   agents and both exits, order write-before-spawn and init-before-mint, carry
   the VISION headings and the `[kickoff]` LOG grammar, the dynamic interview
   rule (free-text opener, one question per turn, reflect-back before the
-  draft, the core-mechanic bar item) and the exit question riding the
-  disposition message; budgets as deltas (commands ≤12, skills ≤8).
+  draft, the core-mechanic bar item), the options timing rule (none until
+  the reflect-back is confirmed; confirm/amend never a prose prompt) and the
+  exit question riding the disposition message; budgets as deltas (commands
+  ≤12, skills ≤8).
 - **Firing (activation checkpoint, human-run)**: two scratch repos — a
   from-scratch discovery exit, and a two-document formal exit from zero
   commits — with named failure signatures: VISION written before "yes", a

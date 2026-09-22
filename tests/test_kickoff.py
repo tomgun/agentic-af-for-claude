@@ -235,6 +235,17 @@ def test_command_wiring():
     assert "reflect the idea back before drafting" in r
     assert r.index("SHOW the human the disposition") \
         < r.index("exit question in the SAME message") < r.index("4. Recommend")
+    # options timing + provenance (checkpoint leg (b), 2026-09-22: Not-now and
+    # success lists came as prose bullets, and the confirm step was a prose
+    # prompt answered "ok"). Seen failing against: the first fix's skill text
+    # (options only for confirm/amend, the exit and given lists); a skill
+    # without the provenance clause; a router whose confirm sentence says
+    # "structured" without ruling out the prose prompt; a router that does
+    # not name the timing rule.
+    assert "until the reflect-back is confirmed" in s
+    assert "traceable to the human's words or a foundation document" in s
+    assert "never a prose prompt" in s and "never a prose prompt" in r
+    assert "until the reflect-back is confirmed" in r
     fnds = checks.check_budgets(REPO)
     assert not [f for f in fnds if "commands" in f.message
                 or "skills" in f.message], fnds

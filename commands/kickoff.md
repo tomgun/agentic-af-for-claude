@@ -23,8 +23,11 @@ line; every other git-visible write goes through `af init`, `af spec new`,
    with documents, read each in full and ask ONLY about the gaps in the skill's
    vision bar; without, the skill's dynamic rule — open with free text, follow
    the thread, one question per turn, reflect the idea back before drafting.
-   Show the FULL draft and ask a structured confirm/amend question. NO write
-   before "yes".
+   Structured options follow the skill's timing-and-provenance rule: none
+   until the reflect-back is confirmed, then wherever a real list exists.
+   Show the FULL draft and ask the confirm/amend as a structured question
+   (never a prose prompt — a typed "ok" to prose is not the confirm step). NO
+   write before "yes".
 3. Write the draft to `product/VISION.md` (mkdir `product/`), then spawn the
    `critic` and `advocate` subagents IN PARALLEL (one message, both calls), each
    with fresh context and the skill's "Panel reframing" prompt; inputs named by

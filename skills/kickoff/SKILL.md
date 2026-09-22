@@ -52,12 +52,18 @@ only after the human confirms the full draft.
 - Before drafting, reflect the idea back in a few sentences and name the two
   things you would push on; the human confirms or corrects. That reflect-back
   IS the pre-draft sparring — no draft before it.
-- Structured options only for confirm/amend, the exit choice, and lists the
-  human already gave. Role, problem, mechanic and success questions are
-  open-ended; a suggested answer is labelled as your suggestion, never
-  presented as the human's.
-- End by showing the FULL draft and asking a structured confirm/amend
-  question. No write before "yes".
+- Structured options (AskUserQuestion-style checkboxes) follow timing and
+  provenance. Free text only until the reflect-back is confirmed: options
+  offered before you understand the idea are invented, and invented options
+  steer. After the confirmed reflect-back, ask a structured question wherever
+  a real list exists — `## Not now` exclusions, success shapes, which open
+  questions become Ideas, which leaves to mint — with every option traceable
+  to the human's words or a foundation document; your own suggestion may be
+  an option only when labelled as yours. Confirm/amend and the exit choice
+  are ALWAYS structured questions, never a prose prompt.
+- End by showing the FULL draft and asking the structured confirm/amend
+  question — a typed "ok" to a prose prompt is not the confirm step. No write
+  before "yes".
 
 ## Panel reframing — the spawn prompt, verbatim
 
