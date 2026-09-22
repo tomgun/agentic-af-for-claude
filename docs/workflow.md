@@ -1,13 +1,36 @@
 ---
-summary: "The loop's user-facing doc — /af:spec (F-008): interview + evolve modes, the JSON handoff, honest enforcement splits, the harvest mode of a graduated repo (F-020); /af:plan (F-009): the dialectical review panel, synthesis rule, round cap; /af:build (F-012): per-task context assembly, fresh implementer subagents, the bounded verify-fix loop, the spec-less discovery route (F-020); /af:done (F-011): checks-first, the verifier as sole verdict writer, the guarded one-commit flip, the harvest route that ships a graduated prototype (F-020); the self-hosting ratchet"
+summary: "The loop's user-facing doc — /af:kickoff (F-021): the optional front step, a sparred VISION.md and the formal or discovery exit; /af:spec (F-008): interview + evolve modes, the JSON handoff, honest enforcement splits, the harvest mode of a graduated repo (F-020); /af:plan (F-009): the dialectical review panel, synthesis rule, round cap; /af:build (F-012): per-task context assembly, fresh implementer subagents, the bounded verify-fix loop, the spec-less discovery route (F-020); /af:done (F-011): checks-first, the verifier as sole verdict writer, the guarded one-commit flip, the harvest route that ships a graduated prototype (F-020); the self-hosting ratchet"
 ---
 
 # The workflow loop
 
-The loop is `/af:spec` → `/af:plan` → `/af:build` → `/af:done` (CLAUDE.md). This
-file documents each loop command as it ships (shared docs ownership is
-deliberate; the gate checks intersection, not exclusivity). It now covers all
-four loop commands plus /af:groom:
+The loop is `/af:spec` → `/af:plan` → `/af:build` → `/af:done` (CLAUDE.md),
+with `/af:kickoff` as the optional front step for a product that has no
+vision yet. This file documents each loop command as it ships (shared docs
+ownership is deliberate; the gate checks intersection, not exclusivity). It
+now covers the front step, all four loop commands and /af:groom:
+
+## `/af:kickoff` — product kickoff (F-021)
+
+The step before the loop, for a repo with no `product/VISION.md`: form the
+vision, spar it, choose a lifecycle. Full contract in [kickoff](kickoff.md).
+
+| You type | What happens |
+|---|---|
+| `/af:kickoff` | State-based preconditions (a git repo, no VISION.md, not af-managed) → the `kickoff` skill runs a dynamic interview (documents read first, or one free-text opener; then only the gaps in its vision bar, one question per turn, reflect-back before drafting) → the full draft is confirmed by the human → written to `product/VISION.md` → `critic` + `advocate` spawned in parallel, fresh context, reframed to judge a vision (both verdict lines verbatim or stop; one round, never two) → disposition and revised sections shown → the exit recommended with one reason, the human chooses |
+| `/af:kickoff <paths…>` | The same, but the foundation documents are read in full first and the interview asks only about gaps in the bar |
+| exit: **discovery** | `af init --discovery` (the sparred vision survives: `skip: product/VISION.md (exists)`) → LOG line → commit A (`kickoff:`) → open questions and `first task: <task>` lines via `af backlog idea` → commit B (`groom:`) → `next: /af:build "<first task>"` |
+| exit: **formal** | `af init` FIRST → LOG line → epics and the 2–3 clearest leaf features via `af spec new --json -` (the skill's verbatim payloads, 2–3 bullets each) → the rest as Ideas → `af backlog queue <leaf ids>` → `af check --fast --changed` → commit B (`groom:`) |
+
+### What pytest proves here — and what it doesn't
+
+The one backend addition, `af backlog queue`, is pytest-pinned byte-for-byte
+([backlog](backlog.md)); the skill's payloads and the router's `af`
+invocations run through the real backend and parser; the surfaces are content
+tripwires. Firing is the activation checkpoint's; whether the vision is right
+and the panel judged it usefully is the verifier's and the human's. The
+reused critic + advocate panel is a named tradeoff — a dedicated
+vision-sparring agent is deferred behind first-use evidence (LOG 2026-09-21).
 
 ## `/af:spec` — spec elicitation (F-008)
 

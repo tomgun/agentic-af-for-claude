@@ -118,7 +118,7 @@ def build_parser() -> argparse.ArgumentParser:
     sp.set_defaults(func=cmd_spec)
     bl = sub.add_parser("backlog", help="deterministic BACKLOG.md backend "
                                         "(F-010): sweep stale Queue entries, "
-                                        "tagged Ideas intake, next live entry")
+                                        "Ideas intake, next live entry, queue order")
     bsub = bl.add_subparsers(dest="backlog_command", required=True)
     bsub.add_parser("sweep", help="drop stale ## Queue entries and renumber — "
                                   "byte-identical outside ## Queue; any dead "
@@ -135,6 +135,10 @@ def build_parser() -> argparse.ArgumentParser:
                                        "entry at/above the answer refused)")
     nxt.add_argument("--area", metavar="AREA",
                      help="top live entry whose feature carries this area:")
+    q = bsub.add_parser("queue", help="rewrite ## Queue to exactly the given order of "
+                                      "backlog leaf feature ids — byte-identical elsewhere; "
+                                      "unknown, non-backlog, parent or duplicate ids refused")
+    q.add_argument("ids", nargs="+", metavar="ID", help="F-NNN or NFR-NNN")
     bl.set_defaults(func=cmd_backlog)
     return parser
 

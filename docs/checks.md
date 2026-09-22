@@ -62,7 +62,7 @@ budget relief for real work.
 | Claude hooks | ≤2 | total `"type": "command"` entries across all events in `hooks/hooks.json`; 0 if the file is absent; unparseable JSON is a finding |
 | skills | ≤8 | count of `skills/*/SKILL.md` |
 | commands | ≤12 | count of `commands/*.md` |
-| features | ≤20 | count of `F-*.md` under `product/features/` (recursive) |
+| features | ≤25 | count of `F-*.md` under `product/features/` (recursive); 20 at v1.0, raised for the v1.1 line (LOG 2026-09-14) |
 
 ## Exit semantics
 

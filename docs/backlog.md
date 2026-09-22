@@ -8,7 +8,9 @@ summary: "BACKLOG.md format and semantics (F-010): Queue/Ideas grammar, stalenes
 for bugs, feedback, and ideas. Its design premise: **feature PRs never edit
 it**, so the every-PR-conflicts-with-every-PR failure mode is dead. All
 BACKLOG.md writes — backend or judgment-shaped — ride only groom commits
-(`groom:` prefix) made by the `/af:groom` flow.
+(`groom:` prefix): the `/af:groom` flow's, plus the one `groom:` commit
+`/af:kickoff` proposes when it first populates the file (see the
+enforcement split below).
 
 ## Grammar
 
@@ -26,8 +28,8 @@ the same parser (an anti-drift tripwire in tests keeps it that way).
 |---|---|---|
 | live | feature exists, status `backlog` | normal |
 | stale | feature exists, status ≠ `backlog` | designed-normal info — `af backlog sweep` removes it; never an error |
-| dead | no such feature ID | error — blocks backend writes and `next`; a typo must be fixed, never silently skipped |
-| malformed | unparseable non-blank line in `## Queue` | error for writes — blocks `sweep` and `idea`, nothing unparseable is ever rewritten around; `next` reads past it (an unparseable line never enters the queue it scans) |
+| dead | no such feature ID | error — blocks `sweep` and `next`; a typo must be fixed, never silently skipped. `queue` is the one exception: it replaces the whole section, so a dead entry there is overwritten, not a blocker |
+| malformed | unparseable non-blank line in `## Queue` | error for Queue writes — blocks `sweep` and `queue`, nothing unparseable is ever rewritten around (`idea` splices only `## Ideas`); `next` reads past it (an unparseable line never enters the queue it scans) |
 
 ## The `af backlog` contracts
 
@@ -35,7 +37,29 @@ the same parser (an anti-drift tripwire in tests keeps it that way).
   renumbered 1..n, in-section blank lines preserved verbatim, byte-identical
   elsewhere (newline style and trailing-newline preserved). Nothing stale →
   no-op, exit 0. Any dead or malformed line → exit 1 naming it, file
-  untouched. The only sanctioned AUTOMATED Queue writer.
+  untouched. One of the two sanctioned automated Queue writers.
+- `queue F-A F-B …` — rewrites ONLY `## Queue` to exactly `N. F-A — <title>`
+  in the given order (F-021): titles read from the feature files, the
+  section's edge blank lines and every byte outside it preserved (newline
+  style too); a rerun with the same list prints `## Queue unchanged` and
+  writes nothing. Only backlog LEAVES are queued — an entry is buildable
+  work `next` may hand to `/af:build`. Refusals, exit 1 with the file
+  untouched, the first offender named: a parent (`not a leaf: F-002 has
+  children — queue the children; file untouched`), a non-backlog id
+  (`not backlog: F-003 (shipped) — only backlog features are queued; file
+  untouched`), an id with no feature (`unknown feature id: F-099 — no such
+  feature; file untouched`, refused one at a time), a repeated id
+  (`duplicate id(s): F-002; file untouched`), a malformed line in the
+  current section (as for `sweep`), and a title the Queue grammar cannot
+  carry, caught by a parse-back guard before the write (`unrenderable entry
+  … — fix the title; file untouched`). Dead entries in the current section
+  are NOT a blocker — the section is being replaced, so they go, while
+  `sweep` on the same file still refuses them (the two writers differ
+  here). An all-blank section (init's skeleton) takes the entries directly
+  after the heading with one blank line kept before `## Ideas` — the shape
+  `idea` gives an empty Ideas section. The writer behind `/af:kickoff`'s
+  formal exit ([kickoff](kickoff.md)); available to `/af:groom` for
+  reorders, deferred until a groom session needs it (LOG 2026-09-21).
 - `idea --tag <bug|feedback|idea> "text"` (or `-` for stdin) — appends one
   tagged entry at the end of `## Ideas`, byte-identical elsewhere. Unknown
   tag → exit 1 listing the vocabulary; missing `## Ideas` section → exit 1
@@ -71,6 +95,11 @@ Instead:
   malformed entries exist; stale never triggers it.
 - **Blocking where it's safe**: the `af backlog` commands themselves exit
   nonzero on dead/malformed content and never write around it.
+- **Kickoff's one `groom:` commit**: `/af:kickoff` (F-021) writes BACKLOG.md
+  only through `af backlog idea` and `af backlog queue`, and proposes those
+  writes as their own `groom:`-prefixed commit — so the "only groom commits"
+  rule stays literally true at the moment the file is first populated.
+  `/af:groom` remains the flow for every later change.
 - **PR discipline is prose**: the never-edit-in-feature-PRs rule lives in the
   command routers (tripwire-tested strings) and is owned by the verifier and
   human merge review. If the record shows sessions editing BACKLOG.md in
