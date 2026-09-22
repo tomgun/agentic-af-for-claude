@@ -29,8 +29,16 @@ already has a vision is out of scope: the command refuses when
 
 | You type | Interview | Then |
 |---|---|---|
-| `/af:kickoff` | the `kickoff` skill's vision bar, one item at a time, depth following the human's certainty; a from-scratch sketch carries one `(assumptions)` note under `## What & why`, not a marker per claim | the full draft is shown → the human confirms or amends → nothing is written before "yes" |
+| `/af:kickoff` | dynamic: one open-ended "tell me everything you have in mind" (free text, no options) whose answer is treated as the foundation document, then only the gaps — each next question follows what was just said (probe the mechanic, challenge a claim, ask for the example), one question per turn, the skill's vision bar a private checklist never read out as a script; a from-scratch sketch carries one `(assumptions)` note under `## What & why`, not a marker per claim | the idea is reflected back in a few sentences with the two things the session would push on → the human confirms or corrects → the full draft is shown → the human confirms or amends → nothing is written before "yes" |
 | `/af:kickoff pitch.md notes/*.md` | each document read in full, then ONLY the gaps in the bar — every question names the gap it closes; each factual claim traces to a document or is marked an assumption | same |
+
+Structured options appear only for confirm/amend, the exit choice and lists
+the human already gave; role, problem, mechanic and success questions stay
+open-ended, and a suggestion is labelled as the session's. The bar asks for
+the core mechanic in one paragraph — how the product produces its answer and
+where its data comes from — under `## What & why`, marked as an assumption
+while unvalidated; the exit rule's "core mechanic is unvalidated" test reads
+that paragraph.
 
 The draft has a pinned shape — `# Vision`, `## What & why`, `## Who`,
 `## Not now`, `## Success looks like`, `## How to proceed` — a superset of the
@@ -50,8 +58,9 @@ verdict, and a reviewer reporting a missing input path is a stop, not a
 proceed. Synthesis follows the planning skill's rule by reference (accept
 findings, judge fixes, preserve intent — the canonical sentence lives in
 `skills/planning/SKILL.md`, never copied); accepted fixes are applied to the
-vision and the human sees the disposition and the revised sections BEFORE the
-exit question. One round only — a vision is the human's; standing
+vision and the human sees the disposition and the revised sections in the
+SAME message as the exit question — never a question posted on its own after
+a table. One round only — a vision is the human's; standing
 disagreement is reported, never a round 2. The record is one LOG line
 composed only from returned reviewer text:
 `- <date> [kickoff] vision sparred — accepted: …; rejected: …; verdicts: critic <v>, advocate <v>`.
@@ -63,8 +72,9 @@ evidence says the reframed panel misjudges visions (LOG 2026-09-21).
 ## The exit rule and the two exits
 
 Discovery is recommended when at least two hold: the human cannot name the
-first three features' acceptance criteria; the core mechanic is unvalidated
-(game feel, model quality, market); the human says "prototype", "explore",
+first three features' acceptance criteria; the core mechanic — the bar's
+one-paragraph item under `## What & why` — is unvalidated (game feel, model
+quality, data source, market); the human says "prototype", "explore",
 "not sure yet"; the documents are a pitch, not a spec. Otherwise formal. The
 rule recommends with one sentence of reason; the human decides through a
 structured question that carries the panel disposition (formal / discovery /
@@ -118,8 +128,10 @@ Same shape as the other commands ([workflow](workflow.md)):
   still writes the baseline.
 - **Tripwires (pytest-asserted TEXT)**: the router and skill exist, name the
   agents and both exits, order write-before-spawn and init-before-mint, carry
-  the VISION headings and the `[kickoff]` LOG grammar; budgets as deltas
-  (commands ≤12, skills ≤8).
+  the VISION headings and the `[kickoff]` LOG grammar, the dynamic interview
+  rule (free-text opener, one question per turn, reflect-back before the
+  draft, the core-mechanic bar item) and the exit question riding the
+  disposition message; budgets as deltas (commands ≤12, skills ≤8).
 - **Firing (activation checkpoint, human-run)**: two scratch repos — a
   from-scratch discovery exit, and a two-document formal exit from zero
   commits — with named failure signatures: VISION written before "yes", a

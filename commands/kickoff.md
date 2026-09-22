@@ -21,8 +21,10 @@ line; every other git-visible write goes through `af init`, `af spec new`,
      a file).
 2. Load the `kickoff` skill and run its interview to a confirmed draft (R2):
    with documents, read each in full and ask ONLY about the gaps in the skill's
-   vision bar; without, the bar's items in order. Show the FULL draft and ask a
-   structured confirm/amend question. NO write before "yes".
+   vision bar; without, the skill's dynamic rule — open with free text, follow
+   the thread, one question per turn, reflect the idea back before drafting.
+   Show the FULL draft and ask a structured confirm/amend question. NO write
+   before "yes".
 3. Write the draft to `product/VISION.md` (mkdir `product/`), then spawn the
    `critic` and `advocate` subagents IN PARALLEL (one message, both calls), each
    with fresh context and the skill's "Panel reframing" prompt; inputs named by
@@ -35,11 +37,14 @@ line; every other git-visible write goes through `af init`, `af spec new`,
    under the rule in `skills/planning/SKILL.md` step 4 — accept findings, judge
    fixes, preserve intent (referenced by path, never a third copy). Apply the
    accepted fixes to `product/VISION.md`, then SHOW the human the disposition
-   and the revised sections before anything else. Max ONE round — a vision is
-   the human's; standing disagreement is reported to the human, never a round 2.
+   and the revised sections — with step 4's exit question in the SAME message,
+   never a separate one (the human must not have to ask whether they are being
+   asked something). Max ONE round — a vision is the human's; standing
+   disagreement is reported to the human, never a round 2.
 4. Recommend the exit with the skill's exit rule and ONE reason; the human
    chooses through a structured question whose text carries the disposition
-   summary: formal / discovery / stop. (R4)
+   summary: formal / discovery / stop — posted in step 3's disposition message.
+   (R4)
 5. Exit — commands verbatim, output relayed verbatim. Either exit proposes TWO
    commits: A (`kickoff:`) carries the vision + scaffold + LOG line; B
    (`groom:`) carries every BACKLOG.md and feature-file write — BACKLOG.md

@@ -14,6 +14,9 @@ choice. Never hand-write a feature file or BACKLOG.md.
 ## Vision bar — what "good" means (the critic hunts its absence)
 
 - The problem is stated independently of any solution.
+- The core mechanic in one paragraph — how the product produces its answer
+  and where its data comes from — marked as an assumption while unvalidated;
+  it lives under `## What & why`, so the six headings below stay unchanged.
 - Named roles, never "users".
 - An explicit `## Not now`.
 - Every factual claim traces to a foundation document or is marked as an
@@ -31,12 +34,28 @@ choice. Never hand-write a feature file or BACKLOG.md.
 (`/af:spec --harvest`) reads it unchanged. Written to `product/VISION.md`
 only after the human confirms the full draft.
 
-## Interview
+## Interview — dynamic, one question per turn
 
 - With documents: read each in full first, then ask ONLY about gaps in the
   bar — each question names the gap it closes.
-- Without documents: the bar's items in order, one question at a time. Depth
-  follows the human's certainty; do not interrogate a sketch.
+- Without documents: open with ONE open-ended question, free text, no
+  options — "Tell me everything you have in mind: what it does, for whom, how
+  it works, where its answer comes from." Treat the answer as the foundation
+  document; from here the gap rule above applies.
+- Follow the thread, never the bar's order: choose each next question from
+  what the human just said — probe the mechanic they mentioned, challenge a
+  claim, ask for the concrete example. The bar is your PRIVATE checklist,
+  consulted to notice what is still missing, never read out as a script.
+- One question per turn — never two batched. Depth follows the human's
+  certainty; do not interrogate a sketch, but a four-word seed is an
+  invitation to ask, never to invent the answers yourself.
+- Before drafting, reflect the idea back in a few sentences and name the two
+  things you would push on; the human confirms or corrects. That reflect-back
+  IS the pre-draft sparring — no draft before it.
+- Structured options only for confirm/amend, the exit choice, and lists the
+  human already gave. Role, problem, mechanic and success questions are
+  open-ended; a suggested answer is labelled as your suggestion, never
+  presented as the human's.
 - End by showing the FULL draft and asking a structured confirm/amend
   question. No write before "yes".
 
@@ -78,7 +97,8 @@ init has scaffolded it), composed ONLY from returned reviewer text:
 Recommend DISCOVERY when at least two of these hold:
 
 - the human cannot name the first three features' acceptance criteria;
-- the core mechanic is unvalidated (game feel, model quality, market);
+- the core mechanic — the bar's one-paragraph item under `## What & why` —
+  is unvalidated (game feel, model quality, data source, market);
 - the human says "prototype", "explore", "not sure yet";
 - the foundation documents are a pitch, not a spec.
 

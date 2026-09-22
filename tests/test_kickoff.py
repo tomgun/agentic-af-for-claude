@@ -218,6 +218,23 @@ def test_command_wiring():
         assert heading in s, heading
     assert "[kickoff] vision sparred — accepted:" in s
     assert "verdicts: critic <v>, advocate <v>" in s
+    # dynamic interview (checkpoint leg (a), 2026-09-22: a scripted bar-order
+    # interview invented its own options and never asked how the product
+    # works). Seen failing against: a skill without the free-text opener; one
+    # batching two questions per turn; one drafting without the reflect-back
+    # (or reflecting back only after the draft); a bar without the
+    # core-mechanic paragraph; a router posting the exit question on its own.
+    assert "Tell me everything you have in mind" in s
+    assert "one question per turn" in s and "one question per turn" in r
+    assert "PRIVATE checklist" in s
+    assert s.index("reflect the idea back") < s.index("showing the FULL draft")
+    bar = s[s.index("## Vision bar"):s.index("## VISION.md shape")]
+    assert "core mechanic in one paragraph" in bar and "`## What & why`" in bar
+    exit_rule = s[s.index("## Exit rule"):s.index("## `af spec new` payloads")]
+    assert "core mechanic" in exit_rule and "`## What & why`" in exit_rule
+    assert "reflect the idea back before drafting" in r
+    assert r.index("SHOW the human the disposition") \
+        < r.index("exit question in the SAME message") < r.index("4. Recommend")
     fnds = checks.check_budgets(REPO)
     assert not [f for f in fnds if "commands" in f.message
                 or "skills" in f.message], fnds
