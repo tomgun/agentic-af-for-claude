@@ -545,7 +545,11 @@ def test_build_discovery_route_text():
     sub = ws(skill[skill.index("## Discovery substitution"):])
     for needle in ("product/plans/<YYYY-MM-DD>-proto-<slug>.md", "product/VISION.md",
                    "product/decisions/LOG.md", "## Touches", "nothing else up front",
-                   "## Task", "lens lists are unchanged"):
+                   "## Task", "lens lists are unchanged",
+                   # F-012 co-change: the template's record-via-af-spec-evolve rule has no
+                   # feature file here, so the route must NAME its exception — the [proto]
+                   # LOG line stays the discoveries' record (break seen: bullet deleted)
+                   "no feature file for `af spec evolve`", "[proto]` LOG line"):
         assert needle in sub, needle
 
 

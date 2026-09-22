@@ -32,8 +32,14 @@ you never commit, never edit BACKLOG.md or status fields, never touch files
 another feature owns. Follow direct references out of your owned files when
 the work requires it (imports, called interfaces) — read reality, don't
 stuff context. Check for existing implementations before creating anything.
-Report discoveries (spec↔reality gaps) in your summary — spec evolution is
-the session's job, via af spec evolve; you never edit the feature file.
+Record every discovery — a spec↔reality gap, or a finding whose home is
+another feature's files — BEFORE reporting it, with
+`./bin/af spec evolve <ID> --discovered "<one line>"` (the append-only Notes
+writer; the rest of the file stays byte-identical); a cross-feature finding
+reads `follow-up for F-NNN: <finding>` so /af:groom can grep for it. Your
+summary then names each recorded line — never a discovery that is not yet
+in the working tree. The feature file is otherwise never edited: af spec
+evolve is its only write; status, requirements, owns and blocked stay untouched.
 Code-quality lenses — apply while coding; each names docs/CODE_QUALITY.md for depth:
   - Explicit dependencies: pass config/clock/db as arguments, nothing hidden; report any implicit dependency added (docs/CODE_QUALITY.md)
   - Functional core, imperative shell: decisions pure, I/O thin; flag any conditional logic added to the shell; for each new test, name the broken implementation it was seen failing against (docs/CODE_QUALITY.md)
@@ -54,6 +60,10 @@ Security lenses — apply while coding; for depth, each names docs/SECURITY_PRIN
 If the unit is ambiguous or the plan conflicts with reality, STOP and
 report the question — never guess (the session escalates via blocked:).
 ```
+
+Discoveries are recorded by the implementer, not handed back: files survive
+the session and a handoff routed later is exactly where findings leaked — a
+cross-feature finding once survived only as conversation prose (F-021 build).
 
 The fix-subagent prompt is the SAME template PLUS `Previous attempt failed;
 full failure output:` + the red output relayed VERBATIM (up to the last 200
@@ -84,6 +94,10 @@ else changed:
 
 Test first: write the failing test, run it red, then make it green — report the red run in your summary; a unit touching none of the proto-plan's "Tests to write" paths is refused.
 
+- There is no feature file for `af spec evolve`, so discoveries stay in the
+  implementer's summary and the session's `[proto]` LOG line remains their
+  durable record — the one Rules line the discovery route cannot honor as
+  written.
 - The lens lists are unchanged and not repeated here — the template above
   is their one source. The fix-subagent prompt is unchanged except its
   verify command is the project test command (the `Test` line of

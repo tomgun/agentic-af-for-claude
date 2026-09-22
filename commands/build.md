@@ -131,7 +131,9 @@ Sequence:
 4. Implementer spawn (R1+R2): spawn ONE fresh implementer subagent per unit
    via the platform's agent tool — zero engine code — with the skill's
    pinned template: the five context inputs and nothing else. It returns
-   FILES in the working tree plus a files-changed summary; it never commits.
+   FILES in the working tree plus a files-changed summary; its discoveries
+   land via `af spec evolve` inside the unit (the feature file's Notes, in
+   the unit diff), never as conversation; it never commits.
 5. Verify (R3):
 
 Verify command: `./bin/af check --all --strict` — the wall /af:done demands.
@@ -152,7 +154,9 @@ At most 3 fix iterations, then STOP and report — red work is never committed.
    skipped `## Commits` entry by name — silence is permission. An unrun
    ACTIVATION CHECKPOINT entry → that human-run checkpoint is the pinned
    next step (set `blocked:` per the plan's convention and stop); recommend
-   `/af:done <ID>` ONLY when no checkpoint entry remains unrun. After any
+   `/af:done <ID>` ONLY when no checkpoint entry remains unrun. The report
+   names only what is already in the working tree or git — a finding that
+   exists only in this conversation is a bug in this step. After any
    write in this repo: `./bin/af check --fast --changed`; relay findings
    VERBATIM.
 
