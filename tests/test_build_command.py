@@ -45,8 +45,9 @@ def template():
 def test_minimal_context_assembly():
     # R1: the pinned template names EXACTLY the five context inputs — no
     # sixth named anywhere in it — and carries the nothing-else line, the
-    # read-reality-don't-stuff-context rule, the discovery-reporting line
-    # (C10), and the R1 boundary line (C8). The router points to the skill.
+    # read-reality-don't-stuff-context rule, the discovery-recording rule
+    # (the implementer records; why lives in LOG.md), and the R1 boundary
+    # line (C8). The router points to the skill.
     # That a real session assembles only these is checkpoint + verifier
     # territory, not pytest's.
     t = template()
@@ -60,9 +61,23 @@ def test_minimal_context_assembly():
     assert "NOTHING else up front" in tw
     assert "read reality, don't stuff context" in tw
     assert "Check for existing implementations before creating anything" in tw
-    # C10: discoveries reported, spec evolution stays the session's
-    assert "Report discoveries (spec↔reality gaps) in your summary" in tw
-    assert "you never edit the feature file" in tw
+    # Discoveries are recorded by the implementer through the deterministic
+    # backend BEFORE the summary names them — conversation is not a result
+    # (skill, first paragraph); the feature file's only write stays that
+    # backend. Break seen: a template whose rule is "report discoveries in
+    # your summary" with no evolve call — each line below red against it.
+    assert './bin/af spec evolve <ID> --discovered "<one line>"' in tw
+    assert "follow-up for F-NNN: <finding>" in tw
+    assert "never a discovery that is not yet in the working tree" in tw
+    assert "af spec evolve is its only write" in tw
+    # the router paraphrases both halves: discoveries land inside the unit
+    # (step 4), and the final report names only what is already durable
+    # (step 7). Break seen: a router whose step 4 says only "returns FILES
+    # ... never commits" and whose step 7 ends at the check command.
+    r = ws(ROUTER)
+    assert "discoveries land via `af spec evolve` inside the unit" in r
+    assert "only what is already in the working tree or git" in r
+    assert "exists only in this conversation is a bug in this step" in r
     assert "STOP and report the question — never guess" in tw
     # F-017 co-change (content tripwire): the ten code-quality lens lines
     # ride INSIDE the pinned template — instructions read on demand, never a
