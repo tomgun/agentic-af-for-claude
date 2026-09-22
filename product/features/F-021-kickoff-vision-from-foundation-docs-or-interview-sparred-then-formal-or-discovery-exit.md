@@ -1,9 +1,9 @@
 ---
 id: "F-021"
 title: "Kickoff (vision from foundation docs or interview, sparred, then formal or discovery exit)"
-status: "backlog"
+status: "in-progress"
 parent: null
-blocked: null
+blocked: "ACTIVATION CHECKPOINT pending — plan Commits entry 2 (human-run, two scratch repos, plugin loaded from this branch: (a) no-documents interview → discovery exit; (b) two foundation docs, zero commits → formal exit). Outcome lands as chore(F-021): record activation checkpoint — F-021's file only, dated Notes entry + this blocked: cleared. /af:done F-021 only after that entry exists."
 personas: ["developer or small team starting a new product from nothing", "product owner arriving with foundation documents (pitch, notes, research) to be turned into a vision and a plan"]
 owns:
   code: ["commands/kickoff.md", "skills/kickoff/SKILL.md", "af_lib/backlog.py", "af_lib/cli.py"]
@@ -37,6 +37,7 @@ Agentic AF is product management for agents, yet its loop starts at /af:spec —
 
 - 2026-09-14 seeded at /af:spec
 - 2026-09-14 [Discovered] R4 as specced (one proto-plan stub per first task) collides with the F-020 build route: a committed proto-plan is a landed task (same-slug resume only applies to an UNCOMMITTED plan) and an uncommitted one fails the clean-tree precondition — so kickoff stubs would be skipped or block. Amended: the discovery exit records each agreed first task as a '- [idea] first task: <task>' Ideas line via af backlog idea and prints the exact /af:build "<task>" command for the first one; /af:build writes the proto-plan itself.
+- 2026-09-21 [Discovered] Built 2026-09-21 (plan Commits entry 1, two implementer units). Tactical tradeoff recorded: the vision is sparred by the REUSED F-009 critic + advocate agents, reframed through the kickoff spawn prompt only (agents' files untouched); a dedicated vision-sparring agent is the strategic shape, deferred until first-use evidence shows the reframed panel misjudging visions (LOG 2026-09-21). Unit A deviations from plan prose, docs quote the implementation: unknown ids refused one at a time (singular message), all-blank Queue span written in add_idea's shape, parse-back guard refuses an unrenderable entry. Custom LOC 2814 -> 2854, exactly the plan's +40 ceiling.
 
 ## Acceptance review
 

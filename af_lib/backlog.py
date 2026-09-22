@@ -1,9 +1,9 @@
 """BACKLOG.md backend (F-010): THE one parser for the pinned grammar
 (`## Queue` entries `N. F-NNN — title`, also NFR-NNN; `## Ideas` intake
 `- [tag] text`), stale/dead classification, and the commands behind
-`af backlog` (sweep / idea / next). Parsing is fail-soft (findings are data);
-writes are fail-closed, byte-identical outside the touched section, newline
-style + trailing newline preserved (F-008 evolve precedent)."""
+`af backlog` (sweep / idea / next / queue). Parsing is fail-soft (findings
+are data); writes are fail-closed, byte-identical outside the touched section,
+newline style + trailing newline preserved (F-008 evolve precedent)."""
 from __future__ import annotations
 
 import re
@@ -111,18 +111,19 @@ def _require(doc: Doc, section: str):
                     "file untouched")
 
 
-def _blockers(doc: Doc, kinds: list):
-    """Sweep-blocking findings (C2/A4): nothing dead or unparseable is ever
-    rewritten around — exit 1 names every offender, file untouched."""
-    dead = [e.id for e, k in zip(doc.queue, kinds) if k == "dead"]
-    if dead:
-        raise _Fail(f"dead Queue entries: {', '.join(dead)} — no such "
-                    "feature; fix the id or remove the line by hand; "
-                    "file untouched")
+def _blockers(doc: Doc):
+    """Nothing unparseable is ever rewritten around (C2/A4) — exit 1, untouched."""
     if doc.malformed:
         rows = "; ".join(f"line {i + 1}: {doc.lines[i].strip()!r}"
                          for i in doc.malformed)
         raise _Fail(f"malformed ## Queue {rows} — fix by hand; file untouched")
+
+
+def _write_queue(doc: Doc, span: list):
+    """THE one ## Queue writer: splice the span; doc.nl and every other byte kept."""
+    lo, hi = doc.queue_span
+    doc.path.write_bytes(
+        doc.nl.join(doc.lines[:lo] + span + doc.lines[hi:]).encode("utf-8"))
 
 
 def sweep(root, features) -> int:
@@ -132,25 +133,26 @@ def sweep(root, features) -> int:
     doc = parse(root)
     _require(doc, "## Queue")
     kinds = classify(doc, features)
-    _blockers(doc, kinds)
-    drop = {e.line for e, k in zip(doc.queue, kinds) if k == "stale"}
-    if not drop:
+    dead = [e.id for e, k in zip(doc.queue, kinds) if k == "dead"]
+    if dead:  # a typo'd id is never swept around
+        raise _Fail(f"dead Queue entries: {', '.join(dead)} — no such "
+                    "feature; fix the id or remove the line by hand; "
+                    "file untouched")
+    _blockers(doc)
+    stale = [e for e, k in zip(doc.queue, kinds) if k == "stale"]
+    if not stale:
         print("nothing stale — ## Queue untouched")
         return 0
-    keep = {e.line for e in doc.queue} - drop
-    lo, hi = doc.queue_span
-    out, n = [], 0
-    for i, ln in enumerate(doc.lines):
-        if lo <= i < hi and i in drop:
-            continue
-        if lo <= i < hi and i in keep:
-            n += 1  # renumber in place: only the leading number changes
-            head, dot, rest = ln.partition(".")
-            ln = head[:len(head) - len(head.lstrip())] + f"{n}{dot}{rest}"
-        out.append(ln)
-    doc.path.write_bytes(doc.nl.join(out).encode("utf-8"))
-    ids = [e.id for e in doc.queue if e.line in drop]
-    print(f"swept {len(ids)} stale: {', '.join(ids)}")
+    drop = {e.line for e in stale}
+    num = {e.line: n for n, e in enumerate(
+        [e for e in doc.queue if e.line not in drop], 1)}
+
+    def renumber(ln, n):  # in place: only the leading number changes
+        head, dot, rest = ln.partition(".")
+        return head[:len(head) - len(head.lstrip())] + f"{n}{dot}{rest}"
+    _write_queue(doc, [renumber(doc.lines[i], num[i]) if i in num else doc.lines[i]
+                       for i in range(*doc.queue_span) if i not in drop])
+    print(f"swept {len(stale)} stale: {', '.join(e.id for e in stale)}")
     return 0
 
 
@@ -173,6 +175,43 @@ def add_idea(root, tag, text) -> int:
     doc.lines.insert(ins, f"- [{tag}] {text}")
     doc.path.write_bytes(doc.nl.join(doc.lines).encode("utf-8"))
     print(f"recorded [{tag}] in {REL}")
+    return 0
+
+
+def queue(root, features, ids) -> int:
+    """Rewrite ## Queue to exactly `N. <id> — <title>` in the given order; edge
+    blank lines and every byte outside the section kept. Unknown, non-backlog,
+    parent (an entry is buildable work for `next`) or duplicate ids → exit 1,
+    untouched; dead entries are replaced, malformed ones block; no-op on rerun."""
+    doc = parse(root)
+    _require(doc, "## Queue")
+    _blockers(doc)
+    by_id = {f.id: f for f in features if isinstance(f.id, str)}
+    parents = {f.parent for f in features}
+    for i in ids:
+        if i not in by_id:
+            raise _Fail(f"unknown feature id: {i} — no such feature; file untouched")
+        if by_id[i].status != "backlog":
+            raise _Fail(f"not backlog: {i} ({by_id[i].status}) — only backlog "
+                        "features are queued; file untouched")
+        if i in parents:
+            raise _Fail(f"not a leaf: {i} has children — queue the children; "
+                        "file untouched")
+    dupes = sorted({i for i in ids if ids.count(i) > 1})
+    if dupes:
+        raise _Fail(f"duplicate id(s): {', '.join(dupes)}; file untouched")
+    entries = [f"{n}. {i} — {by_id[i].title}" for n, i in enumerate(ids, 1)]
+    bad = next((ln for ln in entries if not _ENTRY_RE.match(ln)), None)
+    if bad:  # the writer never emits a line parse() would call malformed
+        raise _Fail(f"unrenderable entry {bad!r} — fix the title; file untouched")
+    cur = doc.lines[slice(*doc.queue_span)]
+    body = [i for i, ln in enumerate(cur) if ln.strip()]  # content line idxs
+    span = cur[:body[0]] + entries + cur[body[-1] + 1:] if body else entries + cur
+    if span == cur:
+        print("## Queue unchanged")
+        return 0
+    _write_queue(doc, span)
+    print(f"queued {len(ids)}: {', '.join(ids)}")
     return 0
 
 
@@ -231,10 +270,14 @@ def cmd_next(args) -> int:
     return next_entry(Path.cwd(), _features(Path.cwd()), area=args.area)
 
 
+def cmd_queue(args) -> int:
+    return queue(Path.cwd(), _features(Path.cwd()), args.ids)
+
+
 def run(args) -> int:
     try:
-        return {"sweep": cmd_sweep, "idea": cmd_idea,
-                "next": cmd_next}[args.backlog_command](args)
+        return {"sweep": cmd_sweep, "idea": cmd_idea, "next": cmd_next,
+                "queue": cmd_queue}[args.backlog_command](args)
     except _Fail as e:
         print(f"af backlog: {e}", file=sys.stderr)
         return 1
