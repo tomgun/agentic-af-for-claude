@@ -3,7 +3,7 @@ id: "F-022"
 title: "Plan-review consensus loop"
 status: "in-progress"
 parent: null
-blocked: null
+blocked: "activation checkpoint pending — human-run /af:plan with a round-1 blocker + /af:build refusal; see product/plans/F-022-plan.md Commits 3"
 personas: ["maintainer"]
 owns:
   code: ["commands/plan.md", "skills/planning/SKILL.md"]
