@@ -437,3 +437,36 @@
   parked F-004/F-006 evolutions if they outgrow spec-evolve; the human decided the number.
 - 2026-09-21 [decision] F-021 build, two deferrals tracked rather than remembered (plan C13): (1) `/af:groom` keeps its judgment-shaped direct `## Queue` edits — adopting `af backlog queue` for reorders is available to it and deferred until a groom session needs it (groom.md step 3, F-010's text, unedited); (2) kickoff spars the vision with the reused critic + advocate panel through a spawn-prompt reframing, the agents' files untouched — a dedicated vision-sparring agent is the strategic shape, deferred behind first-use evidence that the reframed panel misjudges visions (the F-021 activation checkpoint is that first use).
 - 2026-09-22 [decision] F-012 fix: the implementer, not the session, writes discoveries — `./bin/af spec evolve <ID> --discovered` at the moment of discovery, cross-feature findings as `follow-up for F-NNN: <finding>` — reversing plan-review C10 ("spec evolution stays the session's"), because an F-021 cross-feature finding (docs/plugin.md, F-007's) survived only as conversation prose and was dropped when the session routed the handoff; the discovery route keeps its `[proto]` LOG line as the record since it has no feature file.
+- 2026-09-23 [decision] Reviewed `affaan-m/ECC` ("Everything Claude Code", 265k stars, ~2,811
+  commits since 2026-01-18, 57% by one maintainer) against VISION and ANTIPATTERNS, the same
+  shape as the 2026-08-31 playbook review. Verdict: the old framework's failure mode at 10x
+  scale — 872k lines (453k markdown, ~900 translated copies of 292 skills), 24 in-session hooks
+  of which 5 can block, and a "continuous learning" system that stores LLM-generated behavior
+  rules machine-locally and re-injects them at SessionStart with no human approval
+  (ANTIPATTERNS 4, 6, 11). Its own `loop-design-check`, `skill-scout` and `config-gc` skills
+  describe the discipline the repo does not apply to itself. Measured, not asserted: every
+  skill/command/agent description is loaded each session (docs: always loaded, 1,536-char cap
+  per skill, 15k-token warning for agents); ECC's descriptions sum to ~107k chars (~27k tokens)
+  vs. this plugin's ~4.4k — the first outside evidence for the skills ≤8 / commands ≤12 budgets.
+  ECC confirms, from the other side, the 2-hook budget, git-as-memory, the deterministic-check +
+  fresh-judgment split (its `rules-distill` states it verbatim), no default MCP (it retired six
+  connectors after a June 2026 audit), readable hooks (its 24 are minified `node -e` one-liners)
+  and human-flips-the-last-switch. Adopted as `[idea]` intake via groom, all out-of-session or
+  zero-hook: a dead-reference check for `/af:` and `af` subcommand names in instruction files
+  (promotion of ANTIPATTERNS 14; `docs/plugin.md`'s stale counts are the live instance) folded
+  with a budget-raise co-change gate (a MAX_* or ci.yml change without a LOG entry in the same
+  gate range is a finding); a boundary clause making `[Discovered]` entries added in a reviewed
+  range an explicit scope item for verifier and auto-reviewer; a cap on SessionStart injection
+  riding the parked F-006 evolution. Rejected by rule: GateGuard's deny→force→allow (verified
+  in source: the retry is allowed because the file is now marked checked, facts are never
+  checked — position-based, ANTIPATTERNS 10, in-session, "+2.25 points" evidence is n=2
+  self-scored), instincts/hookify (self-modifying, unreviewed, machine-local), cost tracking
+  and context monitors (out of scope per VISION), hook profiles, Plan Canvas, per-language agent
+  sprawl. Platform facts re-checked against current docs since ECC predates the spring-2026
+  source leak: its hook-event list is accurate (all 35 events documented today); CLAUDE.md is
+  delivered as a user message, so its "Prompt Defense Baseline" buys nothing; `statusLine`
+  input carries `context_window.used_percentage` natively, so the parked DX (7) statusline
+  needs no hook where ECC's needs a PostToolUse bridge; docs now say a `hooks` key in
+  plugin.json and `hooks/hooks.json` merge, so the 2026-08-29 constraint may have relaxed —
+  re-verify only if a reason appears, no action now. Full comparison is session work product,
+  not a committed doc; this entry is the durable trace.
