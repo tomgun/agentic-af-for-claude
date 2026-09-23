@@ -1,5 +1,5 @@
 ---
-description: Draft an implementation plan for F-NNN, save it to product/plans/ before any review, then run the fresh-context critic + advocate panel and synthesize under the planning skill's rule
+description: Draft an implementation plan for F-NNN, save it to product/plans/ before any review, then run the fresh-context critic + advocate panel as a consensus loop (default 3 rounds) and synthesize under the planning skill's rule
 ---
 
 Route by argument. Plans are git-tracked artifacts, never conversation state.
@@ -10,6 +10,11 @@ Route by argument. Plans are git-tracked artifacts, never conversation state.
 2. `--panel <personas>` after the ID → same flow; each named persona joins the
    panel as an additional reviewer alongside critic + advocate (the default
    panel), never replacing them. See the skill's persona-reviewer contract.
+3. `--rounds N` after the ID (default 3, 1 ≤ N ≤ 5) → same flow with the
+   round cap set to N; combinable with `--panel`. N missing, non-integer or
+   outside 1–5 → stop: `--rounds takes an integer from 1 to 5`. `--rounds 1`:
+   any blocker or contest in round 1 escalates, even if applied — clean
+   first round or blocked.
 
 Hard lines:
 - SAVE the draft plan to product/plans/ BEFORE spawning any reviewer — a plan
@@ -19,8 +24,10 @@ Hard lines:
   feature file, product/VISION.md, docs/ANTIPATTERNS.md,
   docs/ARCHITECTURE_PRINCIPLES.md, plus `docs/domain/<platform>.md` per
   matched `platforms:` entry — nothing else.
-- Max 2 rounds; a standing reject/no verdict after round 2 sets `blocked:` on
-  the feature — never a round 3, never a planner override.
+- Default 3 rounds, `--rounds N` ≤ 5, never more than 5 rounds; the skill's
+  convergence test ends the loop early; a reject/no still standing at the cap
+  sets `blocked:` on the feature naming the standing finding IDs — no planner
+  override.
 - NEVER edit BACKLOG.md — queue changes ride only in groom commits.
 - After any write run `./bin/af check --fast --changed`; relay findings
   VERBATIM.

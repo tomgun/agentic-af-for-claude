@@ -10,7 +10,7 @@ If the developer refers to an earlier conversation you have no context for, sear
 session transcripts (JSONL under `~/.claude*/projects/<this-repo>/`, newest first) before asking.
 
 ## The loop
-`/af:spec` → `/af:plan` (critic + advocate panel, max 2 rounds) → `/af:build` → `/af:done`
+`/af:spec` → `/af:plan` (critic + advocate consensus loop) → `/af:build` → `/af:done`
 (verifier subagent → `## Acceptance review` with verdict + head SHA). Until the loop commands
 ship (F-008–F-012), follow the same steps manually per `product/plans/2026-08-founding-plan.md`.
 

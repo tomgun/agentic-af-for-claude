@@ -1,6 +1,6 @@
 ---
 name: planning
-description: Draft an implementation plan for a feature, save it to product/plans/ before any review, run the fresh-context critic + advocate panel in parallel, and synthesize under "accept findings, judge fixes, preserve intent" — the planning knowledge behind /af:plan
+description: Draft an implementation plan for a feature, save it to product/plans/ before any review, run the fresh-context critic + advocate panel as a bounded consensus loop (default 3 rounds, ceiling 5, one closing outcome line), and synthesize under "accept findings, judge fixes, preserve intent" — the planning knowledge behind /af:plan
 ---
 
 # Planning — the dialectical review contract
@@ -83,17 +83,48 @@ conversation state.
      the feature), or drop the `platforms:` entry; never a silent proceed.
    - **Panel input**: matched platform docs join each reviewer's spawn-prompt
      input list — the five inputs plus `docs/domain/<slug>.md` per matched
-     platform (round 2 re-spawns carry the same set).
-3. **Panel, round 1**: spawn the `critic` and `advocate` subagents IN PARALLEL
-   (one message, both calls), each with fresh context and exactly five inputs:
-   the plan file, the feature file, product/VISION.md, docs/ANTIPATTERNS.md,
-   docs/ARCHITECTURE_PRINCIPLES.md — plus `docs/domain/<platform>.md` for
-   each platform the feature's `platforms:` field matches.
-   With `--panel <personas>`, spawn one additional reviewer per persona in the
-   same message: same five inputs plus a one-line persona lens, findings
-   numbered P1..Pn prefixed by the persona name, ending with the critic's
-   verdict vocabulary. Persona findings enter the same disposition table and
-   require dispositions like any other.
+     platform (every later round's re-spawns carry the same set).
+3. **Panel, round r (r ≥ 1)**: Spawn EVERY reviewer fresh, IN PARALLEL, in
+   the foreground (one message, all calls): the `critic` and `advocate`
+   subagents, plus — with `--panel <personas>` — one persona reviewer per
+   name, same inputs plus a one-line persona lens, findings numbered P1..Pn
+   prefixed by the persona name, ending with the critic's verdict vocabulary;
+   persona findings enter the same disposition table and require
+   dispositions like any other. Inputs per reviewer, fresh context, exactly
+   five: the plan file, the feature file, product/VISION.md,
+   docs/ANTIPATTERNS.md, docs/ARCHITECTURE_PRINCIPLES.md — plus
+   `docs/domain/<slug>.md` per matched platform. From round 2 on the plan
+   file carries the revision plus all prior `## Review` rounds, and the spawn
+   prompt adds this pinned audit sentence (three clauses — a closed set; a
+   fourth needs a checkpoint-observed failure, not a review):
+
+   > Audit round r: (1) verify the prior rounds' dispositions were honest —
+   > an "accepted" disposition names the section it was applied in and that
+   > section carries it, a "deferred" one names where it lands; (2) rule on
+   > every blocker carried to you as an ordinary finding that names the
+   > carried ID — `r<N>C<k> — upholds <ID> (blocker): …` or `r<N>C<k> —
+   > withdraws <ID>: …`; (3) a new finding against a section no accepted
+   > disposition names (the disposition table is the authority on what
+   > changed) must say why the prior round missed it.
+
+   Finding IDs: round 1 `C1..Cn`, `A1..An`, `P1..Pn`; from round 2 on the
+   prefix `r<N>` — `r2C1`, `r3A2`, `r2P1` — so every ID in the disposition
+   table names its round.
+
+   **Fail-closed panel.** Synthesis never starts on a partial panel: wait for
+   every reviewer's return. A reviewer output lacking its literal verdict
+   line, or carrying a verdict outside its vocabulary (crash, timeout,
+   truncation, a background spawn that never reported, `verdict: approve`),
+   counts as reject — recorded in the round paragraph as `<reviewer>: no
+   verdict line → reject`. A single miss is retried: the round is labelled
+   `not converged: verdict` and loops while r < cap (step 6.4 never fires on
+   a partial panel). Two misses in one run, any reviewers, end the run
+   through the ordinary exit: `outcome: escalated (round N)` and
+   `blocked: "panel could not report — <reviewer(s)>; see
+   product/plans/F-NNN-plan.md"` — no new path, so `/af:auto` step 4 and
+   `/af:build` precondition 3 handle it unchanged. Fail-closed means
+   retry-then-escalate, never escalate-on-first-miss (a transient timeout
+   must not block a clean plan).
 4. **Synthesize** under the rule (verbatim, load-bearing — this sentence is
    the pinned canonical phrasing; other surfaces paraphrase it):
    **accept findings, judge fixes, preserve intent — every accepted fix states
@@ -109,17 +140,86 @@ conversation state.
 
    `| # | Finding (severity) | Disposition |`
 
-6. **Round 2 — only when round 1 produced a blocker or contested finding.**
-   Re-spawn the reviewers as fresh instances with the same inputs (including
-   any matched platform docs); the
-   plan file now carries the revision plus the round-1 ## Review, and the
-   reviewers are explicitly asked to verify the round-1 dispositions were
-   honest. Round-2 findings gain rows in the same disposition table. Max 2
-   rounds — never a round 3. Escalation is concrete: any reviewer verdict of
-   reject/no still standing after round 2 sets `blocked:` on the feature — no
-   planner override. Softer disagreement is planner judgment, self-attested
-   like the rest of ## Review (residual trust: verifier cross-check + human
-   merge review).
+   Each round paragraph names every reviewer's verdict inline, counts
+   findings and blockers, and ends with that round's result — `converged`,
+   `not converged: blocker | contest | verdict`, or `no-progress stop`. Every
+   `accepted` disposition names the section it was applied in
+   (`accepted — §1 step 6`), which is what makes the audit sentence's clause
+   (3) decidable.
+6. **Converge or loop.** Evaluated IN THIS ORDER after recording round r:
+
+   1. Substitute `no verdict line → reject` for every missing or
+      off-vocabulary verdict.
+   2. If this round RAISED a blocker or a contested finding →
+      `not converged: blocker` / `not converged: contest`. Raised = any
+      blocker-severity finding output by this round's reviewers, new or
+      `upholds` — an upheld blocker re-applied in the same round is as
+      unaudited as a new one. A round that raised one is never the
+      converging round: if r < cap, one fresh audit round follows and its
+      verdicts settle it — the planner never judges its own contest; if
+      r = cap, escalate (step 6.6). This holds even when the planner accepted
+      and applied the blocker in the same round. Contested = a finding whose
+      suggested fix another reviewer's finding or PROTECT SET forbids. A
+      rejected major or minor with a stated reason is planner judgment, not
+      a contest.
+   3. Else, if the convergence test holds → `converged`. CONVERGED holds when
+      all three hold: (a) every reviewer verdict is in its accepting set —
+      critic, persona reviewers and any later specialist reviewer
+      `shippable | shippable-once-fixed`, advocate `yes | qualified yes`;
+      (b) no blocker-severity finding is disposed as rejected or deferred;
+      (c) no blocker is open. Open means: raised (new or `upholds`) in this
+      round; `carried` to a round that has not run; `upheld` but not
+      applied; or raised or upheld in round r−1 and not named by a round-r
+      `withdraws` finding — silence never closes a blocker (ANTIPATTERNS 7).
+      A blocker's only planner dispositions are `accepted (applied in §…)`
+      or `carried to round r+1`; the audit round's fresh reviewer rules
+      `upheld` (then it is accepted and applied, or the plan has not
+      converged) or `withdraws <ID>: fix verified | not a blocker` — the
+      reviewer's declaration that it is no longer open; the planner never
+      rejects or defers a blocker alone. This is the "proceed with caveats"
+      ban. The blocker disposition vocabulary is a closed set of four:
+      accepted, carried, upheld, withdrawn.
+   4. Else, if every reviewer reported this round (no substituted reject),
+      every blocker from round r−1 received a `withdraws`/`upholds` ruling,
+      and the round made no progress — the planner accepted zero new
+      findings and changed no prior disposition → `no-progress stop` →
+      escalate (step 6.6). A no-progress round from a full, ruling panel is by
+      construction one whose verdicts fail the test; a clean round (zero
+      findings) converges at step 3 and is never labelled no-progress; a
+      partial or silent panel loops at step 5 instead, bounded by the cap.
+   5. Else, if r < cap → apply dispositions to the plan's sections, then
+      round r+1. Label: `not converged: verdict` when (a) failed,
+      `not converged: blocker` when (c) failed.
+   6. Else → `outcome: escalated (round r)`; set `blocked:` on the feature
+      naming the standing finding IDs and the plan path —
+      `blocked: "plan review escalated at round N — standing: <IDs /
+      reviewer: verdict>; see product/plans/F-NNN-plan.md"` — no planner
+      override. Softer disagreement (accepting verdicts, minor/major findings
+      the planner rejected with a stated reason) is planner judgment,
+      self-attested like the rest of `## Review` (residual trust: the
+      verifier's `## Review` check plus human merge review).
+
+   **Cap.** Default 3 rounds; `--rounds N` sets it, 1 ≤ N ≤ 5, never more
+   than 5 rounds. `--rounds 1` is the forced happy path: a round-1 blocker or
+   contested finding has no audit round and escalates, even if applied.
+
+   **Outcome line.** `## Review` ends with exactly one line —
+   `outcome: converged (round N)` or `outcome: escalated (round N)` — N being
+   the last round run. It is the last line of the plan file (`## Review` is
+   the last section). `/af:build` precondition 3 requires the literal
+   `outcome: converged`.
+
+   **Re-entry after escalation.** `/af:plan F-NNN` on a plan whose
+   `## Review` already ends with `outcome: escalated` starts a NEW RUN:
+   precondition — the feature's `blocked:` has been cleared by a human and
+   the answer recorded as a dated Notes line (a re-run with `blocked:` still
+   set is refused: blocked is answered by humans, never planned over). The
+   prior run's paragraphs and table stay under a bold
+   `**Run 1 — escalated at round N**` heading, its outcome line demoted to
+   plain text `(run 1 outcome: escalated (round N))`; the new run's rounds
+   follow as `**Run 2, Round 1**`…, the cap counts rounds within a run, and
+   the file still ends with exactly one `outcome:` line — the current run's.
+   Audit history is never discarded.
 
 ## Plan template
 
@@ -140,4 +240,5 @@ founding context, then exactly these sections:
   all match files). Framework features that add session-loaded surfaces put
   an ACTIVATION CHECKPOINT between the last content commit and the shipped
   flip (F-007 precedent) — existence is never activation.
-- `## Review` — placeholder until the panel returns, then the contract above.
+- `## Review` — placeholder until the panel returns, then the contract above,
+  closing with the `outcome:` line.

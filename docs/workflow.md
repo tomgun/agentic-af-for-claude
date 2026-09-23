@@ -1,5 +1,5 @@
 ---
-summary: "The loop's user-facing doc — /af:kickoff (F-021): the optional front step, a sparred VISION.md and the formal or discovery exit; /af:spec (F-008): interview + evolve modes, the JSON handoff, honest enforcement splits, the harvest mode of a graduated repo (F-020); /af:plan (F-009): the dialectical review panel, synthesis rule, round cap; /af:build (F-012): per-task context assembly, fresh implementer subagents, the bounded verify-fix loop, the spec-less discovery route (F-020); /af:done (F-011): checks-first, the verifier as sole verdict writer, the guarded one-commit flip, the harvest route that ships a graduated prototype (F-020); the self-hosting ratchet"
+summary: "The loop's user-facing doc — /af:kickoff (F-021): the optional front step, a sparred VISION.md and the formal or discovery exit; /af:spec (F-008): interview + evolve modes, the JSON handoff, honest enforcement splits, the harvest mode of a graduated repo (F-020); /af:plan (F-009): the dialectical review panel, synthesis rule, round cap, the consensus loop (F-022); /af:build (F-012): per-task context assembly, fresh implementer subagents, the bounded verify-fix loop, the spec-less discovery route (F-020); /af:done (F-011): checks-first, the verifier as sole verdict writer, the guarded one-commit flip, the harvest route that ships a graduated prototype (F-020); the self-hosting ratchet"
 ---
 
 # The workflow loop
@@ -109,7 +109,7 @@ hand-writes the file as a workaround. (Honest label: this stop is
 prose-enforced in the command router and verifier-checked, not a structural
 gate.)
 
-## `/af:plan` — plan review panel (F-009)
+## `/af:plan` — plan review consensus loop (F-009, F-022)
 
 The empirically-kept mechanism: fresh-context critic + advocate over a
 git-tracked plan, synthesized under a rule that guards against review-fix
@@ -119,23 +119,48 @@ accretion — the pattern that killed the predecessor framework.
 |---|---|
 | `/af:plan F-NNN` | The `planning` skill drafts the plan and SAVES it to `product/plans/F-NNN-plan.md` before any review (plans are git artifacts, never conversation state), then spawns the `critic` and `advocate` subagents in parallel — fresh context, exactly five inputs each: the plan, the feature file, VISION.md, ANTIPATTERNS.md, docs/ARCHITECTURE_PRINCIPLES.md, plus `docs/domain/<platform>.md` per matched `platforms:` entry |
 | `/af:plan F-NNN --panel <personas>` | Each named persona joins as an additional reviewer (same five inputs plus a one-line lens, P-numbered findings, same disposition table) alongside critic + advocate, never replacing them |
+| `/af:plan F-NNN --rounds N` | Sets the round cap to N (default 3, ceiling 5; anything else is refused). `--rounds 1` is the forced happy path — a clean first round or `blocked:`, because a round-1 blocker or contest has no audit round. Combinable with `--panel` |
 
 Synthesis follows the pinned rule — accept findings, judge fixes, preserve
 intent; every accepted fix states what it replaces or defers — and lands as a
 `## Review` section: per-reviewer verdicts inline plus a findings-disposition
-table covering every finding. Round 2 runs only on a blocker or contested
-finding, with reviewers re-spawned fresh and asked to verify the round-1
-dispositions. **Max 2 rounds**; a standing reject/no verdict after round 2
-sets `blocked:` — no planner override, never a round 3.
+table covering every finding. The panel then runs as a bounded consensus
+loop rather than a fixed number of steps. After each round the skill
+evaluates, in order: missing or off-vocabulary verdicts count as reject; a
+round that raised a blocker or a contested finding is never the converging
+round — one fresh audit round follows, its reviewers re-spawned with every
+prior `## Review` round in the plan file and asked to verify the earlier
+dispositions were honest and to rule on each carried blocker (finding IDs
+from round 2 on are prefixed `r<N>`); otherwise the plan converges when
+every verdict is in its accepting set, no blocker is disposed as rejected or
+deferred, and no blocker is open; a full, ruling round in which the planner
+accepted nothing new stops the loop as no progress; otherwise the next round
+runs while rounds remain. **Default 3 rounds, `--rounds N` up to 5**; a
+reject/no still standing at the cap, an unaudited blocker in the cap round,
+a no-progress stop or a panel that could not report all escalate — the skill
+sets `blocked:` naming the standing finding IDs, no planner override. A
+later `/af:plan` on an escalated plan starts a new run (only after a human
+has cleared `blocked:`), keeps the prior run's record and counts rounds
+afresh. Every `## Review` ends with exactly one line, `outcome: converged
+(round N)` or `outcome: escalated (round N)`: `/af:build` refuses a plan
+whose last line is not the literal `outcome: converged`, and the verifier at
+/af:done checks that line, the inline verdicts and that every `accepted`
+disposition was actually applied.
 
 ### What pytest proves here — and what it doesn't
 
 /af:plan ships zero backend code. pytest pins the instructions as content
 tripwires (save-before-review ordering in the router text, the five-input
 contract in the agent definitions, the synthesis rule verbatim, the Review
-contract and round cap). It never claims a session obeys them: firing is
-proven by the activation checkpoint, and whether a real synthesis actually
-followed the rule is owned by the verifier at /af:done and the human merge.
+contract, the convergence test with its accepting sets asserted against the
+agent files' own verdict lines, the round cap and the sweep of the old
+two-round wording). It never claims a session obeys them: firing is proven
+by the activation checkpoint, and whether a real synthesis actually followed
+the rule is owned by the verifier at /af:done and the human merge. The
+`outcome:` line is a text-tier check — read by the /af:build session and by
+the verifier, never parsed by `af check` — promoted to a deterministic check
+only on observed abuse (a plan built without the line, or a hand-written
+`converged` over a standing reject).
 `## Review` remains self-attested — accepted residual trust (verifier
 cross-check + human merge review), with the promotion rule escalating to a
 CI-run panel only on observed abuse.
@@ -175,7 +200,7 @@ code; the platform's subagents do the looping.
 
 | You type | What happens |
 |---|---|
-| `/af:build F-NNN` | The `implementing` skill runs the sequence: state-based preconditions (backlog/in-progress status, `blocked:` null, a reviewed plan with a `## Review` round on file — no reviewed plan, no build — clean tree, and a green baseline `./bin/af check --all --strict`) → branch → per work unit (the plan's file-naming `## Commits` entries, resume derived from git): one fresh implementer subagent spawned with EXACTLY five context inputs (the feature file, its plan, its owns globs, VISION.md, ANTIPATTERNS.md — nothing else), returning results as files (discoveries included: each is recorded in the feature file's Notes via `af spec evolve` before the summary names it) — the implementer template carries ten code-quality lenses (docs/CODE_QUALITY.md) and five security lenses (docs/SECURITY_PRINCIPLES.md), read on demand, never a sixth input → verify with `./bin/af check --all --strict` → on red, a fresh fix subagent from the verbatim failure output, re-run, at most 3 iterations, then stop and report with red work never committed |
+| `/af:build F-NNN` | The `implementing` skill runs the sequence: state-based preconditions (backlog/in-progress status, `blocked:` null, a reviewed plan whose `## Review` ends with `outcome: converged` — no converged plan, no build — clean tree, and a green baseline `./bin/af check --all --strict`) → branch → per work unit (the plan's file-naming `## Commits` entries, resume derived from git): one fresh implementer subagent spawned with EXACTLY five context inputs (the feature file, its plan, its owns globs, VISION.md, ANTIPATTERNS.md — nothing else), returning results as files (discoveries included: each is recorded in the feature file's Notes via `af spec evolve` before the summary names it) — the implementer template carries ten code-quality lenses (docs/CODE_QUALITY.md) and five security lenses (docs/SECURITY_PRINCIPLES.md), read on demand, never a sixth input → verify with `./bin/af check --all --strict` → on red, a fresh fix subagent from the verbatim failure output, re-run, at most 3 iterations, then stop and report with red work never committed |
 | `/af:build` (no argument) | `./bin/af backlog next` picks the queue top; the rest is identical. Honest label: no requirement covers no-arg mode — best-effort until first real use, which is its activation proof |
 | `/af:build "<task>"` (discovery phase — `product/af.json` carries `"phase": "discovery"`, see [adoption](adoption.md)) | The spec-less route, keyed on that state: preconditions are a state-based clean tree (an uncommitted same-slug proto-plan plus its `## Touches` paths is the resume state), the test command read from the `Test` line of `./bin/af status` (`unset` → stop and ask; never invented), and a green baseline of that command — skipped only while zero committed proto-plans exist → the SESSION writes the dated proto-plan `product/plans/YYYY-MM-DD-proto-<slug>.md` (Task, Approach, Tests to write, Touches, Open) BEFORE any spawn; an uncommitted same-slug plan is resumed in place → one fresh implementer with the same pinned template under the skill's `## Discovery substitution` (inputs: the proto-plan, VISION.md, LOG.md, the Touches files; the unreduced lens set; plus the test-first rule) → verify with the test command and the same max-3 fix loop; a unit touching none of the "Tests to write" paths is refused; a max-3 STOP lands one line plus the fenced failure tail under `## Open`, so the dashboard shows one open item → exactly one `- <date> [proto] <slug>: <decision>` LOG line → one proposed commit (plan + tests + code + LOG). `/af:build F-NNN` in discovery refuses, naming `./bin/af init --graduate` |
 

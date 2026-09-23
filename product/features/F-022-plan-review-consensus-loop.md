@@ -1,7 +1,7 @@
 ---
 id: "F-022"
 title: "Plan-review consensus loop"
-status: "backlog"
+status: "in-progress"
 parent: null
 blocked: null
 personas: ["maintainer"]
@@ -30,6 +30,8 @@ The /af:plan panel is two hand-written steps, not a loop: round 2 fires only on 
 ## Notes / decisions
 
 - 2026-09-23 seeded at /af:spec
+- 2026-09-23 [Discovered] plan stricter than spec text in three places, kept deliberately (r2C5/r2A4): convergence test has a third clause (c) no blocker is open, beyond R1's two; the no-progress stop is escalate-only (a full ruling panel that accepted nothing new fails the test by construction — R1's 'converged if the verdicts accept' branch is unreachable), and it also requires that no prior disposition changed; /af:build precondition 3 requires the literal outcome: converged, not merely an outcome: line as R3 reads
+- 2026-09-23 [Discovered] follow-up for F-008: af spec evolve has only --discovered, no --decision flag — F-009's 2026-09-23 [Decision] Notes line for the coordinated R4 edit was hand-written like F-016's 2026-09-01 precedent (commit 4b3d2b8); a --decision writer would keep such lines backend-written
 
 ## Acceptance review
 
