@@ -98,8 +98,11 @@ Preconditions — all state-based (actual state, never workflow position):
 2. `blocked:` is null — otherwise relay the question verbatim and STOP;
    blocked is answered by humans, never built over.
 3. `product/plans/<ID>-plan.md` exists AND contains a `## Review` section
-   with at least one round recorded — no reviewed plan, no build; route to
-   /af:plan. Retroactive planning is the refused improvisation.
+   whose last line is `outcome: converged (round N)` — the literal
+   `outcome: converged`, not merely an `outcome:` line: an `escalated` plan
+   is refused here even when a human has cleared `blocked:` — no converged
+   plan, no build; route to /af:plan. Retroactive planning is the refused
+   improvisation.
 4. Prior work visible in this session (earlier tool output, edits, another
    /af: command's work) → RECOMMEND `/clear` and re-run `/af:build <ID>`,
    then stop. Honest label: self-assessed prose, not structural — the

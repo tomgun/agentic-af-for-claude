@@ -34,9 +34,11 @@ if early):
    problem, not a build problem: skip, surfaced ("`id` has no requirements
    yet — needs `/af:spec`, not `/af:build`"), STOP THE RUN.
 4. `/af:plan <id>` — the `planning` skill, unmodified: draft, save, spawn
-   critic + advocate. If round 2 still ends in a standing reject/no
-   verdict, the planning skill ITSELF sets `blocked:` (its own existing
-   contract); for THIS run: skip, surfaced, STOP THE RUN.
+   critic + advocate. If the loop escalates (`outcome: escalated` — a
+   reject/no still standing at the round cap, an unaudited blocker or
+   contest in the cap round, a no-progress stop, or a panel that could not
+   report), the planning skill ITSELF sets `blocked:` (its own contract);
+   for THIS run: skip, surfaced, STOP THE RUN.
 5. `/af:build <id>` — the `implementing` skill, unmodified, with TWO
    additions that are /af:auto's own responsibility layered on top, never
    an edit to the skill itself:

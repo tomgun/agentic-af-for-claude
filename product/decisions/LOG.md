@@ -470,3 +470,43 @@
   plugin.json and `hooks/hooks.json` merge, so the 2026-08-29 constraint may have relaxed —
   re-verify only if a reason appears, no action now. Full comparison is session work product,
   not a committed doc; this entry is the durable trace.
+- 2026-09-23 [decision] F-022 plan-review consensus loop: the /af:plan panel's two hand-written
+  steps become a bounded loop with zero backend LOC, the whole contract living in
+  skills/planning/SKILL.md (routers repeat only what a user types or reads). Convergence is an
+  ordered evaluation of six steps after each round: (1) substitute reject for a missing or
+  off-vocabulary verdict; (2) a round that RAISED a blocker (new or `upholds`) or a contested
+  finding is never the converging round — one fresh audit round follows, its reviewers re-spawned
+  with all prior `## Review` rounds and a pinned audit sentence, ruling on carried blockers as
+  ordinary `upholds <ID> (blocker)` / `withdraws <ID>` findings, the planner never judging its own
+  contest; (3) CONVERGED = every verdict in its accepting set AND no blocker disposed rejected or
+  deferred AND no blocker open (silence never closes one) — the "proceed with caveats" ban;
+  (4) a full, ruling panel whose round accepted zero new findings and changed no prior disposition
+  is a no-progress stop → escalate; (5) else loop while r < cap; (6) else `outcome: escalated`
+  with `blocked:` naming the standing finding IDs — no planner override. Cap: default 3 rounds,
+  `--rounds N` with a hard ceiling of 5; `--rounds 1` is the forced happy path (clean first round
+  or blocked). Fail-closed panel is retry-then-escalate: one missing verdict counts as reject and
+  the round loops; two misses in a run exit through the ordinary escalation — never
+  escalate-on-first-miss, a transient timeout must not block a clean plan. Re-entry after
+  escalation is a NEW RUN: a human clears `blocked:` first (answer as a dated Notes line), the
+  prior run is demoted under a run heading with its outcome line made plain text, the cap counts
+  rounds within a run, the file still ends with exactly one `outcome:` line. That closing line —
+  `outcome: converged (round N)` or `outcome: escalated (round N)` — is text tier: read by
+  /af:build precondition 3 (the literal `outcome: converged`, so an escalated plan is refused even
+  after `blocked:` is cleared) and by the verifier's new whole-feature `## Review` bullet
+  (agents/verifier.md). Its promotion to an `af check` parse (Sketch B, refused now against the
+  LOC budget per VISION's promotion rule) has one trigger: abuse observed as a verifier `## Review`
+  note — a plan built without the line, or a hand-written `converged` over a standing reject/no.
+  Four closed vocabularies sit under one trigger — a checkpoint-observed failure, never a review:
+  the three audit clauses (prior dispositions honest; rule on every carried blocker; a new finding
+  against a section no accepted disposition names says why the prior round missed it), the six
+  evaluation steps above, the four blocker dispositions (accepted, carried, upheld, withdrawn), the
+  five round-result labels (`converged`, `not converged: blocker | contest | verdict`,
+  `no-progress stop`). Predecessor evidence, era-bound (v0.5x–v0.7, weighed not obeyed): all-of
+  rule — critic zero high-confidence concerns, no expert high-severity finding, at least two
+  iterations; parse failure = not converged; max 3 iterations then ESCALATED; "proceed with
+  caveats" banned; typical plans took 1–3 rounds, 4–5 in ping-pong cases. Adopted: the all-of
+  shape, fail-closed parsing, the caveats ban, 3 as the default. Refused: the two-iteration minimum
+  (happy-path economics — a clean round 1 converges). F-009 R4 generalised in place (F-016
+  precedent, test node renamed `test_review_section_contract`); coordinated edits to
+  commands/build.md (F-012), commands/auto.md (F-013) and agents/verifier.md (F-011) are recorded
+  in those features' Notes. Plan and its own two-round review: product/plans/F-022-plan.md.

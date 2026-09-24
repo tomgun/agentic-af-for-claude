@@ -48,6 +48,14 @@ Per requirement:
   requirement's note. A violation that breaks the `must:` is a mismatch;
   one that does not is still a named note — never silently dropped. A named
   platform with no doc is itself a named note.
+- Plan review (whole feature): the plan's `## Review` ends with
+  `outcome: converged`, the last round paragraph's inline verdicts are all in
+  their accepting sets (a `converged` over a `reject`/`no` is the
+  hand-written abuse that promotes the outcome line to `af check`), and
+  every disposition marked `accepted` is present in the plan section it
+  names — an unapplied acceptance, an inline verdict outside its set, or a
+  missing/escalated outcome line is a named note on the feature; a plan with
+  no `## Review` at all is a mismatch (retroactive planning, ANTIPATTERNS 10).
 
 Then: docs truthfulness — every owned doc's claims checked against behavior
 as implemented; and existence ≠ activation — anything the feature installs

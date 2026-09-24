@@ -1,9 +1,9 @@
-"""F-009 R1-R5: the /af:plan surfaces. Every node here is a labeled content
-TRIPWIRE (the F-008 C6 pattern): it pins that the instructions exist and stay
-— never that a session obeys them. The activation checkpoint proves the
-surfaces fire; the verifier and human merge own whether a real synthesis
-followed the rule. Real-repo budget assertions are DELTAS, never a global
-== [] (F-007 C10 precedent)."""
+"""F-009 R1-R5 and F-022 R1-R3: the /af:plan surfaces. Every node here is a
+labeled content TRIPWIRE (the F-008 C6 pattern): it pins that the instructions
+exist and stay — never that a session obeys them. The activation checkpoint
+proves the surfaces fire; the verifier and human merge own whether a real
+synthesis followed the rule or a real loop converged honestly. Real-repo
+budget assertions are DELTAS, never a global == [] (F-007 C10 precedent)."""
 import re
 import sys
 from pathlib import Path
@@ -17,11 +17,20 @@ ROUTER = (REPO / "commands" / "plan.md").read_text(encoding="utf-8")
 SKILL = (REPO / "skills" / "planning" / "SKILL.md").read_text(encoding="utf-8")
 CRITIC = (REPO / "agents" / "critic.md").read_text(encoding="utf-8")
 ADVOCATE = (REPO / "agents" / "advocate.md").read_text(encoding="utf-8")
+BUILD = (REPO / "commands" / "build.md").read_text(encoding="utf-8")
+VERIFIER = (REPO / "agents" / "verifier.md").read_text(encoding="utf-8")
 
 
 def ws(text):
     """Collapse whitespace so line-wrapped pins match; case preserved."""
     return re.sub(r"\s+", " ", text)
+
+
+def verdict_alternatives(agent_text):
+    """The reviewer's verdict vocabulary as the agent file states it."""
+    m = re.search(r"`verdict: ([^`]+)`", ws(agent_text))
+    assert m, "agent file has no `verdict: …` line"
+    return {alt.strip() for alt in m.group(1).split("|")}
 
 
 def test_plan_saved_before_review():
@@ -80,20 +89,113 @@ def test_synthesis_rule():
     assert "covering EVERY finding" in s  # dispositions for all, none dropped
 
 
-def test_review_section_and_round_cap():
-    # R4: the ## Review contract — table header, inline per-reviewer verdicts,
-    # the pinned round-2 re-spawn contract (C1), the cap, and the concrete
-    # escalation (C9). Round-cap compliance in real plans is verifier-owned.
+def test_review_section_contract():
+    # F-009 R4: the ## Review contract — table header, inline per-reviewer
+    # verdicts, fresh re-spawn each round with prior dispositions audited, the
+    # concrete escalation with no planner override, and the blocker/contest
+    # trigger. The round cap and convergence test are F-022's (below).
+    # Compliance in real plans is verifier-owned.
     s = ws(SKILL)
     assert "| # | Finding (severity) | Disposition |" in s
     assert "per-reviewer verdicts recorded inline" in s  # C5
-    assert "max 2 rounds" in s.lower()
-    assert "never a round 3" in s
-    assert "Re-spawn the reviewers as fresh instances" in s  # C1
-    assert "verify the round-1 dispositions" in s  # C1
-    assert "reject/no still standing after round 2" in s  # C9
+    assert "Spawn EVERY reviewer fresh" in s
     assert "no planner override" in s  # C9
-    assert re.search(r"blocker or contested finding", s)  # round-2 trigger
+    assert re.search(r"blocker or contested finding", s)
+
+
+def test_consensus_loop_contract():
+    # F-022 R1: the loop's contract as content — the ordered evaluation, the
+    # three-clause convergence test, the audit-round rule, the no-progress
+    # stop, the fail-closed panel and the blocker-ruling grammar. The accepting
+    # sets are asserted AGAINST the agent files' verdict lines (set equality
+    # minus the rejecting token) so a renamed verdict goes red in one place.
+    # Cannot assert: that a run evaluates in order, waits for a partial panel
+    # or treats a missing verdict as reject — R4's checkpoint + the verifier.
+    s = ws(SKILL)
+    for pin in ("Evaluated IN THIS ORDER",
+                "CONVERGED holds when all three hold",
+                "shippable | shippable-once-fixed",
+                "yes | qualified yes",
+                "no blocker-severity finding is disposed as rejected or deferred",
+                "no blocker is open",
+                "never the converging round",
+                "one fresh audit round follows",
+                "no-progress stop",
+                "accepted zero new findings",
+                "lacking its literal verdict line",
+                "counts as reject",
+                "Synthesis never starts on a partial panel",
+                "new or `upholds`",
+                "upholds <ID> (blocker)",
+                "withdraws <ID>",
+                "silence never closes a blocker",
+                "every reviewer reported this round"):
+        assert pin in s, pin
+    sets = re.search(r"specialist reviewer `([^`]+)`, advocate `([^`]+)`", s)
+    assert sets, "accepting sets not stated as `critic…`, advocate `…`"
+    critic_accepting = {alt.strip() for alt in sets.group(1).split("|")}
+    advocate_accepting = {alt.strip() for alt in sets.group(2).split("|")}
+    assert critic_accepting == verdict_alternatives(CRITIC) - {"reject"}
+    assert advocate_accepting == verdict_alternatives(ADVOCATE) - {"no"}
+
+
+# Cap wording the loop replaced; kickoff's "never a round 2" is a different,
+# correct rule and deliberately absent, as are r2C1-style finding IDs.
+FORBIDDEN_CAP_WORDING = ("max 2 rounds", "never a round 3", "after round 2",
+                         "round 2 still", "round 2 runs only",
+                         "round 2 — only", "round-2 cap")
+
+
+def swept_surfaces():
+    yield REPO / "CLAUDE.md"
+    yield from sorted((REPO / "commands").glob("*.md"))
+    yield from sorted((REPO / "skills").rglob("*.md"))
+    yield from sorted((REPO / "docs").rglob("*.md"))
+
+
+def test_round_cap_and_escalation():
+    # F-022 R2: --rounds in the router (default 3, ceiling 5, --rounds 1
+    # semantics), fresh re-spawn with the audit sentence and r<N> IDs, the
+    # cap escalation naming standing IDs, re-entry as a new run — then the
+    # sweep: no surface still carries the two-round cap. Cannot assert that a
+    # run stops at N or that `--rounds 7` is refused.
+    r = ws(ROUTER)
+    for pin in ("--rounds N", "default 3", "never more than 5 rounds",
+                "integer from 1 to 5", "--rounds 1", "no planner override"):
+        assert pin in r, pin
+    s = ws(SKILL)
+    for pin in ("Spawn EVERY reviewer fresh", "all prior `## Review` rounds",
+                "verify the prior rounds' dispositions were honest", "r<N>",
+                "r2C1", "never more than 5 rounds",
+                "naming the standing finding IDs", "starts a NEW RUN",
+                "cap counts rounds within a run"):
+        assert pin in s, pin
+    for path in swept_surfaces():
+        text = ws(path.read_text(encoding="utf-8")).lower()
+        for pattern in FORBIDDEN_CAP_WORDING:
+            assert pattern not in text, (str(path.relative_to(REPO)), pattern)
+
+
+def test_review_outcome_line():
+    # F-022 R3: the closing outcome line in the skill; /af:build's
+    # precondition 3 demands the literal `outcome: converged` (asserted on the
+    # whitespace-collapsed paragraph — it wraps) and no longer accepts a bare
+    # recorded round; the verifier is told what to check in `## Review`
+    # (co-change tripwire). Cannot assert a real refusal or a real verifier
+    # note — R4 and /af:done.
+    s = ws(SKILL)
+    for pin in ("ends with exactly one line", "outcome: converged (round N)",
+                "outcome: escalated (round N)"):
+        assert pin in s, pin
+    b = ws(BUILD)
+    pre3 = b[b.index("3. `product/plans/<ID>-plan.md` exists"):b.index("4. Prior work")]
+    assert "outcome: converged" in pre3
+    assert "no converged plan, no build" in pre3
+    assert "at least one round recorded" not in b
+    v = ws(VERIFIER)
+    for pin in ("outcome: converged", "inline verdicts",
+                "every disposition marked `accepted`"):
+        assert pin in v, pin
 
 
 def test_optional_panel_personas():
