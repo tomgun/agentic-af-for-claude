@@ -3,7 +3,7 @@ id: "F-022"
 title: "Plan-review consensus loop"
 status: "in-progress"
 parent: null
-blocked: "activation checkpoint pending — human-run /af:plan with a round-1 blocker + /af:build refusal; see product/plans/F-022-plan.md Commits 3"
+blocked: null
 personas: ["maintainer"]
 owns:
   code: ["commands/plan.md", "skills/planning/SKILL.md"]
@@ -32,6 +32,8 @@ The /af:plan panel is two hand-written steps, not a loop: round 2 fires only on 
 - 2026-09-23 seeded at /af:spec
 - 2026-09-23 [Discovered] plan stricter than spec text in three places, kept deliberately (r2C5/r2A4): convergence test has a third clause (c) no blocker is open, beyond R1's two; the no-progress stop is escalate-only (a full ruling panel that accepted nothing new fails the test by construction — R1's 'converged if the verdicts accept' branch is unreachable), and it also requires that no prior disposition changed; /af:build precondition 3 requires the literal outcome: converged, not merely an outcome: line as R3 reads
 - 2026-09-23 [Discovered] follow-up for F-008: af spec evolve has only --discovered, no --decision flag — F-009's 2026-09-23 [Decision] Notes line for the coordinated R4 edit was hand-written like F-016's 2026-09-01 precedent (commit 4b3d2b8); a --decision writer would keep such lines backend-written
+- 2026-09-24 [Discovered] activation checkpoint (plan Commits 3) passed 2026-09-24 — blocker path by mutation probe in scratch repo af-ckpt-c: F-002 draft plan carried an advisory commit-msg gate (ANTIPATTERNS 1); round 1 critic C1 + advocate A1 blockers, accepted and applied, not converged: blocker; round 2 fresh critic + advocate with the audit sentence, r2C1/r2A1 withdraw C1, r2C2/r2A2 withdraw A1, r2C3/r2A3 rule the C7 contest, closed outcome: converged (round 2); build refusal: /af:build F-023 refused product/plans/F-023-plan.md with its outcome line stripped in an uncommitted edit (precondition 3), edit reverted
+- 2026-09-24 [Discovered] checkpoint evidence: the af-ckpt-c scratch repo and its F-002 plan were deleted the same day, before the shipped flip; the surviving firsthand record is the scratch session transcript (Claude Code project transcripts for af-ckpt-c, session 1dd8b850, 2026-09-24 16:46–17:03Z) — F-023's plan path above still resolves
 
 ## Acceptance review
 
