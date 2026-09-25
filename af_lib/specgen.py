@@ -17,8 +17,8 @@ from af_lib import spec
 GH_CMD = ["gh", "pr", "list", "--state", "open", "--limit", "200",
           "--json", "files"]
 MAX_NUM = 999
-TOP_KEYS = {"id", "title", "personas", "platforms", "area", "parent",
-            "blocked", "why", "requirements", "owns"}
+TOP_KEYS = {"id", "title", "personas", "platforms", "lenses", "area",
+            "parent", "blocked", "why", "requirements", "owns"}
 REQ_KEYS = {"must", "test", "manual"}
 NOTES_HEADING = "## Notes / decisions"
 _ID_RE = re.compile(spec.ID_PATTERN)
@@ -53,7 +53,7 @@ def _v(val) -> str:
 def _render(data: dict, why: str) -> str:
     lines = ["---"]
     for key in ("id", "title", "status", "parent", "blocked", "area",
-                "personas", "platforms"):
+                "personas", "platforms", "lenses"):
         if key in data:
             lines.append(f"{key}: {_v(data[key])}")
     lines.append("owns:")
@@ -200,7 +200,7 @@ def cmd_new(args) -> int:
             "parent": doc.get("parent"), "blocked": doc.get("blocked")}
     if area is not None:
         data["area"] = area
-    for key in ("personas", "platforms"):
+    for key in ("personas", "platforms", "lenses"):
         if key in doc:
             data[key] = doc[key]
     data["owns"] = owns

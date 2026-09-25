@@ -47,6 +47,7 @@ ADVERSARIAL = {
     "id": "F-101",
     "title": "Venue picker's #1 flow",
     "personas": ["true", "product-owner"],
+    "lenses": ["testing", "ux-usability"],
     "blocked": "[open] question: which venue list # not a comment",
     "why": "Rough start is OK — 2 bullets are a valid spec # honest.",
     "requirements": [
@@ -60,7 +61,8 @@ ADVERSARIAL = {
 EXPECTED = {
     "id": "F-101", "title": ADVERSARIAL["title"], "status": "backlog",
     "parent": None, "blocked": ADVERSARIAL["blocked"],
-    "personas": ["true", "product-owner"], "owns": ADVERSARIAL["owns"],
+    "personas": ["true", "product-owner"], "lenses": ["testing", "ux-usability"],
+    "owns": ADVERSARIAL["owns"],
     "requirements": [
         {"id": "R1", "must": ADVERSARIAL["requirements"][0]["must"],
          "test": "true"},

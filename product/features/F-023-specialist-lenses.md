@@ -34,6 +34,7 @@ Reviewer perspectives exist today at three altitudes but are generic and fixed: 
 
 - 2026-09-23 seeded at /af:spec
 - 2026-09-24 [Discovered] R5 leg (a) reworded at /af:plan (panel C12): the in-repo candidate is the first feature planned after F-023's PR MERGES in-progress with blocked: set — 'after F-023 ships' was circular, since shipping waits on this very leg (F-018 pattern); plan converged round 1: product/plans/F-023-plan.md
+- 2026-09-25 [Discovered] commit 1 LOC delta is +19 (2854 → 2873), not the plan's ≈16: check_lenses's 4-line docstring counts as code under count_loc; later units' budget arithmetic starts from 2873
 
 ## Acceptance review
 

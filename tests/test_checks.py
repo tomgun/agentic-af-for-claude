@@ -122,6 +122,16 @@ def test_status_scoped_refs(tmp_path):
     allf, _ = checks.run_checks(r4, mode="all")
     assert any(f.check == "tests" and "F-103" in f.message for f in allf)
 
+    # lenses (F-023): an in-progress feature naming a lens with no
+    # docs/lenses/<slug>.md is a `lenses` finding in the --fast pipeline
+    r8 = mini_repo(tmp_path / "lenses", {
+        "src/v.py": "v = 1\n",
+        "product/features/F-108-l.md": feature(
+            "F-108", "in-progress", code="[src/v.py]").replace(
+            "status: in-progress\n", "status: in-progress\nlenses: [ghost]\n")})
+    fast, _ = checks.run_checks(r8, mode="fast")
+    assert any(f.check == "lenses" and "ghost" in f.message for f in fast)
+
     # trailing "/" = subtree match; a bare directory does not satisfy a file glob
     r6 = mini_repo(tmp_path / "subtree", {
         "pkg/a/b.py": "b = 1\n",

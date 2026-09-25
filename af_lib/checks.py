@@ -111,6 +111,25 @@ def check_refs(root, features) -> list:
     return out
 
 
+def check_lenses(root, features) -> list:
+    """Status-scoped like refs: every lenses entry of an in-progress/shipped
+    feature must resolve to docs/lenses/<slug>.md by exact basename equality.
+    backlog is exempt — /af:plan's JIT pass seeds the doc; a non-list value is
+    check_schema's finding (spec.validate), never silently skipped here."""
+    root = Path(root)
+    out = []
+    for f in features:
+        if f.status not in ACTIVE or not isinstance(f.lenses, list):
+            continue
+        for slug in f.lenses:
+            ok = isinstance(slug, str) and slug and Path(slug).name == slug \
+                and (root / "docs" / "lenses" / f"{slug}.md").is_file()
+            if not ok:
+                out.append(Finding("lenses", f.path,
+                                   f"{f.id}: lens {slug!r} has no docs/lenses/{slug}.md"))
+    return out
+
+
 _SHELL_OPS = {";", "&&", "||", "|", ">", ">>", "<", "<<", "&", "(", ")"}
 
 
@@ -322,6 +341,7 @@ def run_checks(root, mode="fast", changed=None, timeout=300):
     findings += check_schema(scoped_f, scoped_e)
     findings += check_duplicate_id(features)
     findings += check_refs(root, scoped_f)
+    findings += check_lenses(root, scoped_f)
     if mode == "all":
         findings += check_tests(root, scoped_f, timeout=timeout)
     if not discovery:  # budgets are the framework's own; discovery + features is red anyway
