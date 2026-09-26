@@ -1,5 +1,5 @@
 ---
-summary: "af status — the derived fail-soft dashboard: output contract, position precedence, queue grammar + backlog health, area grouping, wiring probe, gh degrade, degraded marker, the discovery-phase render"
+summary: "af status — the derived fail-soft dashboard: output contract, position precedence, worktrees/removable lines and the local-branch scan, --where locator (stable interface), queue grammar + backlog health, area grouping, wiring probe, gh degrade, degraded marker, the discovery-phase render"
 ---
 
 # af status
@@ -7,8 +7,9 @@ summary: "af status — the derived fail-soft dashboard: output contract, positi
 `./bin/af status` renders the derived dashboard from the repo root. Zero state:
 everything is computed live from feature frontmatter, plan files, git, and
 (optionally) open PRs — nothing is written, ever, and there is no STATUS.md or
-session log to go stale. Unlike `af check` it is fail-soft: it always exits 0
-(degraded marker below). The dashboard reports; it never blocks.
+session log to go stale. Unlike `af check` it is fail-soft: the dashboard always
+exits 0 (degraded marker below); the one exception is [`--where`](#--where-f-nnn-the-locator),
+whose exit code is its answer. The dashboard reports; it never blocks.
 
 The render is chosen by the repo's phase (`product/af.json`, one reader:
 `af_lib.init.read_phase`): no file or no `phase` key → the formal render below;
@@ -20,11 +21,13 @@ render, announced in the header — never a silent switch.
 
 | Line | Format | When |
 |---|---|---|
-| header | `af status @ <branch> <short-sha>` (`af status @ (no git)` if git fails), suffixed ` — phase: INVALID af.json` when `product/af.json` is INVALID (the matching `phase` finding also shows under `checks`) | always |
-| blocked | `blocked (N):` then one `  F-NNN: <question>` per feature — the question collapsed to one line, control characters stripped (the dashboard is injected into the agent's context by the SessionStart hook; repo text must not be able to imitate its structure) | any `blocked:` set — always first |
+| header | `af status @ <branch> <short-sha> · last <age>: <subject>` — age of HEAD's commit as one coarse unit (`Nm` under an hour, `Nh` under two days, else `Nd`), subject on one line and cut to 60 characters as 59 + `…`; the whole ` · last …` fragment is omitted (never `unknown`) when HEAD is unborn, and the header is `af status @ (no git)` if git fails. Suffixed ` — phase: INVALID af.json` when `product/af.json` is INVALID (the matching `phase` finding also shows under `checks`) | always |
+| blocked | `blocked (N):` then one `  F-NNN: <question>` per feature — the question collapsed to one line, control characters stripped (the dashboard is injected into the agent's context by the SessionStart hook; repo text must not be able to imitate its structure) | any `blocked:` set — always first, directly after the header |
 | building | `building (N): F-NNN, ...` | any |
 | awaiting-merge | `awaiting-merge (N): F-NNN (#PR), ...` | any |
 | plans | `planned: F-NNN, ... · plan-approved: F-NNN, ...` (an empty half is omitted) | any |
+| worktrees | `worktrees (N): <fragment> · <fragment> · <fragment> · +M more: af status -v` — N = features elsewhere, fragments `F-NNN <status> @ <worktree path>` (worktree-backed, first) then `F-NNN <status> @ branch <name>` (bare), each group newest-first by commit date, capped at three; a scan note (`scan cut after N of M branches (3s)`, `local branch scan failed`) is the last fragment. Every id, status, path and branch name passes the one-line sanitizer. `--verbose` keeps the capped line and adds `  <fragment> — <age>` for every record | any backlog / in-progress feature on an unmerged local branch other than the current one, or a scan note — see [worktrees](#worktrees-and-removable-the-local-branch-scan) |
+| removable | `removable (N): <path> — git worktree remove <path> · ...` — linked worktrees whose branch is already merged into main, newest-first by the branch's commit date; the command is quoted, never run | any — never the main checkout, the current checkout, or a prunable record |
 | counts | `backlog N · in-progress N · shipped N · retired N` | always |
 | queue | see queue grammar below | always |
 | backlog health | `backlog: N dead (F-XXX, ...), M malformed — groom needed` (a zero count is omitted) | only when `## Queue` holds a dead reference or a malformed line — stale never triggers it |
@@ -48,6 +51,58 @@ render, announced in the header — never a silent switch.
   is that revise findings are dispositioned into the same Review) — a "(panel pending)"
   placeholder is NOT approval; otherwise **planned**
 - `backlog` without a plan file → counts only
+
+## Worktrees and removable: the local-branch scan
+
+Work on any local ref other than HEAD is invisible to a file-derived dashboard
+(the F-020 incident: a cleared session on main read `in-progress 0, queue empty`
+while the feature lived in another worktree). One git scan per render feeds
+`worktrees:`, `removable:` and `--where`; nothing is stored and nothing is deleted.
+
+- **Base branch**: `main`, else `master`, as local refs. Neither present → no
+  `worktrees:` or `removable:` line at all, and `--where` answers
+  `location unknown (no main or master branch)`. Honest limit: there is no config
+  key for another default branch; revisited when an adopter hits it.
+- **Refs read**: local branches only (`refs/heads/`), never remote-only refs. The
+  unmerged set is `--no-merged=<base>`; the current checkout's own branch is skipped
+  (its features are the dashboard), merged branches are skipped for `worktrees:` and
+  are exactly what `removable:` lists.
+- **Worktrees**: `git worktree list --porcelain`. A `detached` or `prunable` record
+  (directory gone) is never listed anywhere; a `locked` one is listed as usual —
+  another session's lock on a merged branch is still the human's to judge. The main
+  checkout (first porcelain record) is never `removable`, nor is the current one
+  (paths compared resolved on both sides, so a symlinked root is the same checkout).
+- **Features at a ref**: per unmerged branch, `git diff --name-only <base>...<branch>
+  -- product/features/`, each file read at the ref through the one frontmatter parser.
+  A file whose blob is gone or whose frontmatter does not parse is skipped — the rest
+  of the branch and the scan continue (R4's posture extended to refs: a corrupt file on
+  someone else's branch never degrades this checkout's dashboard). Only `backlog` and
+  `in-progress` features render on `worktrees:`; `--where` locates any status.
+- **Time bound**: the scan stops after 3 s (the same bound gh has) and says so —
+  `worktrees (N): … · scan cut after N of M branches (3s)`, never a silent truncation.
+  Any git failure inside the scan renders `local branch scan failed` the same way.
+  "Nothing elsewhere" (no line) and "could not say" (a note) are never collapsed.
+
+## --where F-NNN (the locator)
+
+`af status --where F-NNN` prints exactly one line; the exit code is the answer, so
+route text (`/af:done`, `/af:build`, `/af:plan` on "feature not on this branch")
+branches on it. This grammar is a **stable interface** — restated here from the
+feature's R7, never re-worded:
+
+| Line | Exit | Meaning |
+|---|---|---|
+| `F-NNN @ here [<branch>]` | 0 | the feature file is on the current checkout (checked first) |
+| `F-NNN @ <worktree path> [<branch>]` | 0 | on an unmerged local branch checked out in that worktree |
+| `F-NNN @ branch <name>` | 0 | on an unmerged local branch with no worktree |
+| `F-NNN: not on this checkout or any unmerged local branch` | 1 | complete scan, nowhere |
+| `F-NNN: location unknown (<reason>)` | 1 | the scan failed, was cut, found no main/master branch, or raised — the reason is one line |
+| `<arg>: not a feature id (F-NNN or NFR-NNN)` | 1 | malformed argument |
+
+Exit 1 always means *not located*; exit 0 always means located with a parseable
+line. These are the only non-zero exits `af status` has — the degraded marker and
+its exit 0 never apply to the locator, so a failure can never read as "located".
+`--verbose` is ignored under `--where`.
 
 ## Queue grammar and BACKLOG health
 
@@ -74,7 +129,8 @@ exit codes live in `af backlog` itself.
 ## Checks
 
 `checks:` runs the fast deterministic set in-process (see [checks](checks.md)) —
-never requirement tests (that is `af check --all`'s job; the dashboard stays <2s).
+never requirement tests (that is `af check --all`'s job; the dashboard stays <2s
+plus the bounded 3 s local-branch scan above).
 
 ## Wiring probe (existence-level; reports, never blocks)
 
@@ -107,16 +163,18 @@ changes beyond the first 100 files can miss awaiting-merge attribution.
 
 Any internal error renders exactly one line — `status: degraded — <error>` —
 and still exits 0: the dashboard must never brick a session. `af status` exits 0
-even with findings or unparseable files in the output. CI is the machine
+even with findings or unparseable files in the output (`--where` is the one
+exception: its exit code is its answer, above). CI is the machine
 consumer of the marker: the `wall` job runs `./bin/af status` and fails if the
 marker appears, so a permanent regression can't hide behind exit 0. `af check`
 keeps its fail-closed exit-1 behavior — fail-soft never leaks into gates.
 
-## --verbose (the only escalation)
+## --verbose / -v (the only escalation)
 
 Adds: one `  F-NNN <status> <position> owns C/T/D` line per feature (`-` =
-counts-only, C/T/D = owns glob counts), the full finding list, and the full PR
-list (`  #N <headRefName>`). Nothing else ever prints more.
+counts-only, C/T/D = owns glob counts), the full finding list, the full PR
+list (`  #N <headRefName>`), and one `  <fragment> — <age>` line per feature
+elsewhere under the capped `worktrees:` line. Nothing else ever prints more.
 
 Area grouping (F-010 R5): when at least one feature carries `area:`, the
 `features (N):` section groups via the shared `group_by_area` — one

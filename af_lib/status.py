@@ -7,11 +7,15 @@ from __future__ import annotations
 import json
 import re
 import subprocess
+import time
 from pathlib import Path
 
 from af_lib import backlog, checks, init, spec
 
 GH_TIMEOUT = 3
+SCAN_BUDGET = GH_TIMEOUT  # the bound gh already earned for the same hang risk
+LIVE = ("backlog", "in-progress")
+NO_BASE = "no main or master branch"  # honest limit: no config key for other defaults
 PROTO_GLOB = "????-??-??-proto-*.md"
 _DECISION_RE = re.compile(r"^- \d{4}-\d{2}-\d{2} ")
 _ANSWERED = ("~~", "[x]")  # struck or checked, after any list marker
@@ -26,12 +30,118 @@ def _git(root, *args) -> str:
     return proc.stdout.strip()
 
 
+def _age(ts, now=None) -> str:
+    """One coarse unit: m under an hour, h under two days, then d. Negative -> 0m."""
+    d = max(0, (time.time() if now is None else now) - ts)
+    return (f"{int(d // 60)}m" if d < 3600 else f"{int(d // 3600)}h" if d < 172800
+            else f"{int(d // 86400)}d")
+
+
 def _head_line(root) -> str:
+    """`af status @ <branch> <sha> · last <age>: <subject>`; the fragment stays
+    inside the header so blocked lines still follow it directly (R2)."""
     try:
-        return (f"af status @ {_git(root, 'rev-parse', '--abbrev-ref', 'HEAD')} "
+        head = (f"af status @ {_git(root, 'rev-parse', '--abbrev-ref', 'HEAD')} "
                 f"{_git(root, 'rev-parse', '--short', 'HEAD')}")
+        ts, subject = _git(root, "log", "-1", "--format=%ct%x09%s").split("\t", 1)
     except Exception:
         return "af status @ (no git)"
+    subject = _line(subject)
+    return (f"{head} · last {_age(int(ts))}: "
+            + (subject if len(subject) <= 60 else subject[:59] + "…"))
+
+
+def _worktrees(root) -> list:
+    """(path, branch, is_current, is_linked) per checkout on a branch; detached and
+    prunable records are skipped, locked ones kept (still the human's to judge)."""
+    here = Path(_git(root, "rev-parse", "--show-toplevel")).resolve()
+    out = []
+    for i, block in enumerate(_git(root, "worktree", "list", "--porcelain").split("\n\n")):
+        fields = dict((ln.split(" ", 1) + [""])[:2] for ln in block.splitlines())
+        if "branch" in fields and not {"detached", "prunable"} & fields.keys():
+            out.append((fields["worktree"], fields["branch"][len("refs/heads/"):],
+                        Path(fields["worktree"]).resolve() == here, i > 0))
+    return out
+
+
+def _branches(root, *args) -> list:
+    """(branch, committerdate) newest-first for the given for-each-ref patterns/flags."""
+    fmt = "--format=%(refname)%09%(committerdate:unix)"
+    return [(ref[len("refs/heads/"):], int(ts)) for ref, ts in (
+        ln.split("\t") for ln in _git(root, "for-each-ref", "--sort=-committerdate",
+                                      fmt, *args).splitlines())]
+
+
+def _features_at(root, base, branch) -> list:
+    """(id, status) per feature file the branch adds or changes against base; a file
+    whose blob or frontmatter is broken is skipped, never the branch or the scan (R4)."""
+    out = []
+    for path in _git(root, "diff", "--name-only", f"{base}...{branch}",
+                     "--", "product/features/").splitlines():
+        try:
+            data, err = spec.parse_frontmatter(_git(root, "show", f"{branch}:{path}"))
+        except Exception:
+            continue
+        if err is None and isinstance(data.get("id"), str) and isinstance(data.get("status"), str):
+            out.append((data["id"], data["status"]))
+    return out
+
+
+def _refs(root):
+    """The one git scan behind worktrees:/removable:/--where -> (records, removable, note).
+    records = (id, status, branch, worktree path | None, committerdate) per unmerged local
+    branch other than the current one, worktree-backed first, each group newest-first;
+    removable = linked worktree paths on merged branches, newest-first; note = None on a
+    complete scan, else why it could not say — never collapsed into "nothing elsewhere"."""
+    records, removable, note, deadline = [], [], None, time.monotonic() + SCAN_BUDGET
+    try:
+        found = {b for b, _ in _branches(root, "refs/heads/main", "refs/heads/master")}
+        base = next((b for b in ("main", "master") if b in found), None)
+        if base is None:
+            return records, removable, NO_BASE
+        every = _branches(root, "refs/heads/")
+        dates = dict(every)
+        unmerged = [b for b, _ in _branches(root, "refs/heads/", f"--no-merged={base}")]
+        worktrees = _worktrees(root)
+        current = next((b for _, b, cur, _ in worktrees if cur), None)
+        wt_of = {b: p for p, b, _, _ in worktrees}
+        linked = {b for _, b, cur, lnk in worktrees if lnk and not cur}
+        removable = [wt_of[b] for b, _ in every
+                     if b in linked and b != base and b not in unmerged]
+        todo = [b for b in unmerged if b != current]
+        for i, branch in enumerate(todo):
+            if time.monotonic() >= deadline:
+                note = f"scan cut after {i} of {len(todo)} branches ({SCAN_BUDGET}s)"
+                break
+            records += [(fid, st, branch, wt_of.get(branch), dates[branch])
+                        for fid, st in _features_at(root, base, branch)]
+    except Exception:
+        note = "local branch scan failed"
+    return sorted(records, key=lambda r: r[3] is None), removable, note
+
+
+def _ref_fragment(r) -> str:
+    fid, st, branch, path, _ = r
+    at = _line(path) if path else f"branch {_line(branch)}"
+    return f"{_line(fid)} {_line(st)} @ {at}"
+
+
+def where(root, fid) -> tuple:
+    """`af status --where` -> (line, exit code): 0 = located (here first, then an unmerged
+    local branch), 1 = not located with a distinct reason. Stable interface for route text."""
+    root, fid = Path(root), _line(fid)
+    if not re.fullmatch(spec.ID_PATTERN, fid):
+        return f"{fid}: not a feature id (F-NNN or NFR-NNN)", 1
+    if any(f.id == fid for f in spec.load_features(root)[0]):
+        return f"{fid} @ here [{_line(_git(root, 'rev-parse', '--abbrev-ref', 'HEAD'))}]", 0
+    records, _, note = _refs(root)
+    for rid, _, branch, path, _ in records:
+        if rid == fid:
+            return (f"{fid} @ {_line(path)} [{_line(branch)}]" if path
+                    else f"{fid} @ branch {_line(branch)}"), 0
+    if note:
+        return f"{fid}: location unknown ({note})", 1
+    return f"{fid}: not on this checkout or any unmerged local branch", 1
 
 
 def _gh_prs(root):
@@ -315,6 +425,18 @@ def build_status(root, verbose=False) -> str:
                   for pos in ("planned", "plan-approved") if ids(pos)]
     if plan_parts:
         out.append(" · ".join(plan_parts))
+    records, removable, note = _refs(root)
+    elsewhere = [r for r in records if r[1] in LIVE]
+    if elsewhere or (note and note != NO_BASE):  # a trunk-default repo gets no line, --where says why
+        frags = [_ref_fragment(r) for r in elsewhere[:3]]
+        if len(elsewhere) > 3:
+            frags.append(f"+{len(elsewhere) - 3} more: af status -v")
+        out.append(f"worktrees ({len(elsewhere)}): " + " · ".join(frags + ([note] if note else [])))
+        if verbose:
+            out += [f"  {_ref_fragment(r)} — {_age(r[4])}" for r in elsewhere]
+    if removable:
+        out.append(f"removable ({len(removable)}): " + " · ".join(
+            f"{_line(p)} — git worktree remove {_line(p)}" for p in removable))
     out.append(" · ".join(
         f"{s} {sum(1 for f in features if f.status == s)}" for s in spec.STATUSES))
     doc = backlog.parse(root)

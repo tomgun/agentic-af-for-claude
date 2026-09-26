@@ -1,8 +1,11 @@
-"""F-004 R1-R5: af_lib.status — derived positions, blocked-first, queue/checks/
-wiring probe, fail-soft, quiet golden output. Fixtures are tmp git repos;
-bin/af runs via subprocess against fixtures only, never the real repo."""
+"""F-004: af_lib.status — derived positions, blocked-first, queue/checks/wiring
+probe, fail-soft, quiet golden output, worktree-aware lines, --where, header last.
+Fixtures are tmp git repos; bin/af runs via subprocess against fixtures only,
+never the real repo."""
+import argparse
 import os
 import re
+import shutil
 import subprocess
 import sys
 import time
@@ -12,15 +15,28 @@ REPO = Path(__file__).resolve().parents[1]
 AF = REPO / "bin" / "af"
 sys.path.insert(0, str(REPO))
 
-from af_lib import cli, status  # noqa: E402
+from af_lib import cli, spec, status  # noqa: E402
 from tests.test_checks import feature, mini_repo, write  # noqa: E402
 
 PENDING_PLAN = "# Plan\n\n## Review\n\n(panel pending)\n"
 APPROVED_PLAN = "# Plan\n\n## Review\n\nCritic verdict: **approve**\n"
+AUTHOR = ("-c", "user.email=t@example.com", "-c", "user.name=t")
+# git pairs a deleted feature file with a similar added one as a rename, which hides
+# the deletion from --name-only; a file this dissimilar keeps a retire-by-delete a real D
+BULKY = [(f"R{i}", f"requirement {i} stated at length so that git detects no rename", "true")
+         for i in range(1, 9)]
 
 
-def git(cwd, *args):
-    subprocess.run(["git", *args], cwd=cwd, capture_output=True, check=True)
+def git(cwd, *args, env=None):
+    subprocess.run(["git", *args], cwd=cwd, capture_output=True, check=True, env=env)
+
+
+def commit(cwd, msg, date=None, *flags):
+    """Fixed-epoch commit dates: every newest-first assertion rests on a date the
+    fixture controls, never on the second the test happened to run."""
+    env = dict(os.environ, GIT_COMMITTER_DATE=f"{date} +0000",
+               GIT_AUTHOR_DATE=f"{date} +0000") if date else None
+    git(cwd, *AUTHOR, "commit", "-q", *flags, "-m", msg, env=env)
 
 
 def feat(fid, st, blocked=None, **kw):
@@ -31,13 +47,39 @@ def feat(fid, st, blocked=None, **kw):
     return text
 
 
-def repo(tmp_path, files):
+def repo(tmp_path, files, branch="main"):
     root = mini_repo(tmp_path, files)
-    git(root, "init", "-q", "-b", "main")
+    git(root, "init", "-q", "-b", branch)
     git(root, "add", "-A")
-    git(root, "-c", "user.email=t@example.com", "-c", "user.name=t",
-        "commit", "-qm", "init")
+    commit(root, "init")
     return root
+
+
+def ref_with_feature(root, name, fid, st, date, worktree=None, extra=None, remove=()):
+    """Branch `name` off main carrying product/features/<fid>.md (extra files may
+    override it, `remove` paths are deleted first), committed at epoch `date`;
+    `worktree` checks the branch out there, otherwise root visits the branch and
+    returns to where it was."""
+    files = dict({f"product/features/{fid}.md": feat(fid, st)}, **(extra or {}))
+    if worktree:
+        git(root, "worktree", "add", "-q", "-b", name, str(worktree), "main")
+        cwd = worktree
+    else:
+        prev = status._git(root, "rev-parse", "--abbrev-ref", "HEAD")
+        git(root, "checkout", "-q", "-b", name, "main")
+        cwd = root
+    for rel in remove:
+        git(cwd, "rm", "-q", rel)
+    for rel, text in files.items():
+        write(Path(cwd), rel, text)
+    git(cwd, "add", "-A")
+    commit(cwd, f"{name}: {fid}", date)
+    if not worktree:
+        git(root, "checkout", "-q", prev)
+
+
+def merge(root, branch):
+    git(root, *AUTHOR, "merge", "-q", "--no-edit", branch)
 
 
 def no_gh(monkeypatch, prs=()):
@@ -237,12 +279,14 @@ def test_quiet_output(tmp_path, monkeypatch):
         assert "prs: unavailable" in out
         assert time.monotonic() - t0 < ceiling
 
-    # golden equality on the fixed fixture: quiet, terse, nothing else
+    # golden equality on the fixed fixture: quiet, terse, nothing else (the
+    # header's age is the one wall-clock fragment, pinned by _age's own table)
     no_gh(monkeypatch)
+    monkeypatch.setattr(status, "_age", lambda ts, now=None: "0m")
     sha = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=root,
                          capture_output=True, text=True).stdout.strip()
     golden = "\n".join([
-        f"af status @ main {sha}",
+        f"af status @ main {sha} · last 0m: init",
         "blocked (1):",
         "  F-100: which db?",
         "building (1): F-101",
@@ -347,3 +391,187 @@ def test_formal_render_phase_unaware(tmp_path, monkeypatch):
     assert status.build_status(root, verbose=True) == disc
     af.unlink()
     assert status.build_status(root) == formal
+
+
+def test_worktree_line(tmp_path, monkeypatch):
+    # R6: one worktrees: line for unmerged local branches whose diff against main
+    # carries backlog/in-progress features — worktree-backed first (by path),
+    # then bare branches newest-first, capped at three, every fragment sanitized
+    no_gh(monkeypatch)
+    root = repo(tmp_path / "r", {"product/features/F-100.md": feat("F-100", "backlog")})
+    wt_a = tmp_path / "wt_a"
+    ref_with_feature(root, "a", "F-110", "in-progress", 1_000_000_000, worktree=wt_a)  # oldest
+    ref_with_feature(root, "b", "F-111", "backlog", 1_700_000_000)
+    git(root, "update-ref", "refs/remotes/origin/rb", status._git(root, "rev-parse", "b"))
+    ref_with_feature(root, "c", "F-112", "shipped", 1_650_000_000)  # shipped at ref
+    ref_with_feature(root, "d", "F-113", "backlog", 1_690_000_000)
+    merge(root, "d")  # merged into main: its features are the dashboard's own
+    git(root, "worktree", "add", "-q", "--detach", str(tmp_path / "det"), "main")
+    ref_with_feature(root, "g", "F-118", "backlog", 1_750_000_000)  # newest bare, after b by name
+    ref_with_feature(root, "h", "F-119", "backlog", 1_500_000_000)
+    ref_with_feature(root, "i", "F-115", "backlog", 1_400_000_000, extra={
+        "product/features/F-115.md": "---\nid: [unclosed\n---\nbody\n",
+        "product/features/F-117.md": feat("F-117", "backlog")})
+    ref_with_feature(root, "j", "F-116", "backlog", 1_300_000_000, extra={
+        "product/features/F-116.md": feat("F-116\x1b[31m", "backlog")})
+    ref_with_feature(root, "k", "F-120", "backlog", 1_200_000_000,  # a retire-by-delete: blob gone at the ref
+                     remove=["product/features/F-100.md"],
+                     extra={"product/features/F-120.md": feat("F-120", "backlog", reqs=BULKY)})
+    git(root, "checkout", "-q", "-b", "cur", "main")  # the current checkout's own branch
+    write(root, "product/features/F-114.md", feat("F-114", "in-progress"))
+    git(root, "add", "-A")
+    commit(root, "cur: F-114", 1_800_000_000)
+
+    quiet = status.build_status(root)
+    lines = quiet.splitlines()
+    wline = (f"worktrees (7): F-110 in-progress @ {wt_a} · F-118 backlog @ branch g"
+             " · F-111 backlog @ branch b · +4 more: af status -v")
+    assert lines[2] == wline and lines[1] == "building (1): F-114"  # current branch = the dashboard
+    assert "removable" not in quiet and "scan failed" not in quiet
+    for absent in ("F-112", "F-113", "F-115", "det", "origin/rb"):
+        assert absent not in quiet.replace(str(wt_a), "")
+
+    verbose = status.build_status(root, verbose=True).splitlines()
+    assert set(lines) <= set(verbose)
+    i = verbose.index(wline)
+    detail = verbose[i + 1:i + 8]
+    assert re.fullmatch(rf"  F-110 in-progress @ {re.escape(str(wt_a))} — \d+[mhd]", detail[0])
+    assert [re.sub(r"\d+[mhd]$", "N", d) for d in detail[1:]] == [
+        "  F-118 backlog @ branch g — N", "  F-111 backlog @ branch b — N",
+        "  F-119 backlog @ branch h — N", "  F-117 backlog @ branch i — N",
+        "  F-116[31m backlog @ branch j — N",  # escape stripped, corrupt sibling skipped
+        "  F-120 backlog @ branch k — N"]  # the deleted sibling's blob never drops the branch
+    assert "\x1b" not in "\n".join(verbose)
+    p = run_af(root, "status", "-v")  # the pointer in the line must be a real flag
+    assert p.returncode == 0 and "features (" in p.stdout
+
+    # honest limit: no main/master -> no line at all; git failure and the scan
+    # budget render a reason, never silence and never a traceback
+    trunk = repo(tmp_path / "trunk", {"product/features/F-100.md": feat("F-100", "backlog")},
+                 branch="trunk")
+    assert "worktrees" not in status.build_status(trunk)
+    real = status._git
+
+    def flaky(root, *args):
+        if args[0] == "worktree":
+            raise RuntimeError("boom")
+        return real(root, *args)
+    monkeypatch.setattr(status, "_git", flaky)
+    out = status.build_status(root)
+    assert "worktrees (0): local branch scan failed" in out and "Traceback" not in out
+    monkeypatch.setattr(status, "_git", real)
+    monkeypatch.setattr(status, "SCAN_BUDGET", 0)
+    assert "worktrees (0): scan cut after 0 of 8 branches (0s)" in status.build_status(root)
+
+
+def test_where_flag(tmp_path, monkeypatch, capsys):
+    # R7: five exact lines; exit 0 = located (here first, then unmerged local
+    # branches), exit 1 = not located with a distinct reason — never a false
+    # not-found when the scan could not say
+    root = repo(tmp_path / "r", {
+        "src/app.py": "app = 1\n",
+        "product/features/F-100.md": feat("F-100", "shipped", code="[src/app.py]"),
+        "product/features/NFR-001.md": feat("NFR-001", "backlog")})
+    wt_a = tmp_path / "wt_a"
+    ref_with_feature(root, "wt-a", "F-110", "in-progress", 1_700_000_000, worktree=wt_a)
+    ref_with_feature(root, "b", "F-111", "backlog", 1_600_000_000, extra={
+        "product/features/F-100.md": feat("F-100", "in-progress")})  # here wins over a branch
+    ref_with_feature(root, "c", "F-112", "shipped", 1_500_000_000)  # any status locates
+    ref_with_feature(root, "k", "F-120", "backlog", 1_400_000_000,  # blob gone at the ref: skipped, never "unknown"
+                     remove=["product/features/F-100.md"],
+                     extra={"product/features/F-120.md": feat("F-120", "backlog", reqs=BULKY)})
+    assert status.where(root, "F-100") == ("F-100 @ here [main]", 0)
+    assert status.where(root, "NFR-001") == ("NFR-001 @ here [main]", 0)
+    assert status.where(root, "F-110") == (f"F-110 @ {wt_a} [wt-a]", 0)
+    assert status.where(root, "F-111") == ("F-111 @ branch b", 0)
+    assert status.where(root, "F-112") == ("F-112 @ branch c", 0)
+    assert status.where(root, "F-120") == ("F-120 @ branch k", 0)
+    assert status.where(root, "F-999") == (
+        "F-999: not on this checkout or any unmerged local branch", 1)
+    assert status.where(root, "F-4") == ("F-4: not a feature id (F-NNN or NFR-NNN)", 1)
+    trunk = repo(tmp_path / "trunk", {}, branch="trunk")
+    assert status.where(trunk, "F-999") == (
+        "F-999: location unknown (no main or master branch)", 1)
+
+    # a scan that could not finish is a distinct "unknown", never a false not-found
+    real = status._git
+
+    def boom(*a, **k):
+        raise RuntimeError("git gone")
+    monkeypatch.setattr(status, "_git", boom)
+    assert status.where(root, "F-999") == (
+        "F-999: location unknown (local branch scan failed)", 1)
+    monkeypatch.setattr(status, "_git", real)
+    monkeypatch.setattr(status, "SCAN_BUDGET", 0)
+    assert status.where(root, "F-999") == (
+        "F-999: location unknown (scan cut after 0 of 4 branches (0s))", 1)
+    monkeypatch.setattr(status, "SCAN_BUDGET", status.GH_TIMEOUT)
+
+    p = run_af(root, "status", "--where", "F-999")
+    assert (p.returncode, p.stdout) == (
+        1, "F-999: not on this checkout or any unmerged local branch\n")
+    # an exception inside the locator is exit 1 with a reason — never the
+    # dashboard's degraded marker with exit 0, which route text would read as located
+    monkeypatch.setattr(spec, "load_features", boom)
+    monkeypatch.chdir(root)
+    rc = cli.cmd_status(argparse.Namespace(where="F-999", verbose=False))
+    out = capsys.readouterr().out
+    assert rc == 1 and out == "F-999: location unknown (git gone)\n"
+
+
+def test_last_line(tmp_path, monkeypatch):
+    # R9: ' · last <age>: <subject>' rides inside the header (blocked stays at
+    # index 1); age is one coarse unit; subject one line, cut past 60 chars
+    for secs, want in ((59, "0m"), (3599, "59m"), (3600, "1h"), (172799, "47h"),
+                       (172800, "2d"), (-5, "0m")):
+        assert status._age(1000 - secs, now=1000) == want
+    no_gh(monkeypatch)
+    root = repo(tmp_path / "r", {"product/features/F-100.md": feat("F-100", "backlog")})
+    lines = status.build_status(root).splitlines()
+    assert re.fullmatch(r"af status @ main [0-9a-f]{7,} · last \d+[mhd]: init", lines[0])
+    for subject, tail in (("x" * 60, "x" * 60), ("y" * 61, "y" * 59 + "…"),
+                          ("z" * 70, "z" * 59 + "…"), ("bad\x1bsubject", "badsubject")):
+        commit(root, subject, None, "--allow-empty")
+        head = status._head_line(root)
+        assert head.endswith(f": {tail}") and "\x1b" not in head
+    (root / "product" / "af.json").write_text('{"phase": "discovery"}\n', encoding="utf-8")
+    disc = status.build_status(root).splitlines()[0]
+    assert " · last " in disc and disc.endswith(" — DISCOVERY phase")
+    unborn = tmp_path / "unborn"
+    unborn.mkdir()
+    git(unborn, "init", "-q", "-b", "main")
+    assert status._head_line(unborn) == "af status @ (no git)"
+
+
+def test_removable_worktrees(tmp_path, monkeypatch):
+    # R12: linked worktrees on branches already merged into main, newest first,
+    # quoting the command — never the main checkout, the current one, or a
+    # prunable record; locked ones stay listed; nothing is ever deleted
+    no_gh(monkeypatch)
+    root = repo(tmp_path / "r", {"product/features/F-100.md": feat("F-100", "backlog")})
+    w_new, w_old, w_lock, w_gone, w_u = (tmp_path / n for n in
+                                         ("w_new", "w_old", "w_lock", "w_gone", "w_u"))
+    ref_with_feature(root, "m1", "F-130", "backlog", 1_600_000_000, worktree=w_old)
+    ref_with_feature(root, "m2", "F-131", "backlog", 1_700_000_000, worktree=w_new)  # newest, after m1 by name
+    ref_with_feature(root, "m3", "F-132", "backlog", 1_500_000_000, worktree=w_lock)
+    ref_with_feature(root, "p", "F-133", "backlog", 1_400_000_000, worktree=w_gone)
+    ref_with_feature(root, "m0", "F-134", "backlog", 1_300_000_000)
+    ref_with_feature(root, "u", "F-135", "backlog", 1_650_000_000, worktree=w_u)
+    for b in ("m1", "m2", "m3", "p", "m0"):
+        merge(root, b)
+    git(root, "worktree", "lock", str(w_lock))
+    shutil.rmtree(w_gone)
+    before = snap(root)
+
+    def removable(at):
+        return [ln for ln in status.build_status(at).splitlines() if ln.startswith("removable")]
+    cmd = "git worktree remove"
+    assert removable(root) == [f"removable (3): {w_new} — {cmd} {w_new} · {w_old} — {cmd} {w_old}"
+                               f" · {w_lock} — {cmd} {w_lock}"]
+    assert snap(root) == before and w_new.is_dir() and w_lock.is_dir()
+    assert removable(w_new) == [f"removable (2): {w_old} — {cmd} {w_old} · {w_lock} — {cmd} {w_lock}"]
+    link = tmp_path / "link"  # a symlinked root is the same checkout
+    os.symlink(w_new, link)
+    assert removable(link) == removable(w_new)
+    git(root, "checkout", "-q", "m0")  # the main checkout on a merged branch is never listed
+    assert removable(w_u) == removable(root) and str(root) not in removable(w_u)[0]
