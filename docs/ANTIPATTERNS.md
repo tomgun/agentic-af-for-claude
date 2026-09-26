@@ -29,8 +29,8 @@ The plan-review rule existed in 9+ instruction files and was still skipped. The 
 
 ## 4. In-session enforcement is the weakest tier — enforce out-of-session
 
-**Enforcement belongs where the agent's process doesn't run: git hooks, CI, a separate harness. The in-session hook budget is 2.**
-Every mechanism living inside the agent's own session (hooks, skills, memory-seed, trigger tables) proved probabilistic and degraded with context rot. What held: gates firing in processes the agent doesn't manage (pre-commit, pre-push, CI mirror). Any plan adding a third in-session hook must delete one first.
+**Enforcement belongs where the agent's process doesn't run: git hooks, CI, a separate harness. The in-session hook budget is 3 (ADR-001; 2 until its Stop hook lands), and the number yields to the rule below.**
+Every mechanism living inside the agent's own session (hooks, skills, memory-seed, trigger tables) proved probabilistic and degraded with context rot. What held: gates firing in processes the agent doesn't manage (pre-commit, pre-push, CI mirror). An in-session hook earns its slot only if it is state-based (it checks a fact in files or git, never the session's position in a process), readable, fail-closed, names the observed failure it answers, and enters by the promotion rule or an ADR. Any plan adding a hook beyond the budget must delete one first. Take the predecessor's evidence with a grain of salt where it rests on model behaviour (models follow clear prose better now, which argues for fewer blocking hooks, not more); keep it where it rests on mechanism (position-based gates get gamed, false positives breed workarounds — seen again on 2026-09-14 and 2026-09-23 with the current guard).
 
 ## 5. Existence ≠ activation — every installed mechanism must prove it fires
 

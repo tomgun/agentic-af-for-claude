@@ -607,3 +607,29 @@
   verify-fix loop already forbids weakening tests in prose — promote on observed abuse);
   within-feature parallel implementers (shared files and branch → merge handling → engine
   code). Full analysis is session work product; this entry is the durable trace.
+- 2026-09-26 [decision] ADR-001 "Process by default" accepted (product/decisions/ADR-001-process-
+  by-default.md), the first ADR in this repo. Trigger: the human's expectation, stated after the
+  septelligence review, that an installed plugin makes Claude work better than plain Claude —
+  context discipline, the quality lenses, a review, light documentation — without anyone
+  remembering to call a skill; today every one of those sits behind a loop command, and in
+  discovery the plugin is honestly "on and off". Decided: (1) the principle enters VISION Values
+  and the adopter CLAUDE.md block; (2) discovery runs the light loop on every coding turn by
+  default — short proto-plan, lenses inline, test where testable else an `## Untested` ledger
+  line (replaces the test-first refusal), fresh-context diff review before the commit, one
+  `[proto]` LOG line — with `/af:build "<task>"` as the heavy form the session recommends for
+  risky tasks; (3) discovery guarantees the TRACE, not the route: a ~30 LOC fail-closed check
+  (source change in a range ⇒ proto-plan or LOG change in the same range) in the discovery CI
+  job, a discovery pre-commit git hook (revising F-020 R1's no-hooks choice — a solo developer on
+  main has no other wall on this GitHub plan) and a Stop hook; (4) hook budget 2 → 3, and
+  ANTIPATTERNS rule 4 now states the rule the number stood for (state-based, readable,
+  fail-closed, names its observed failure, enters by promotion rule or ADR); the Stop hook reads
+  git state, so the 2026-08-23 "sessions are not work units" objection does not apply — this
+  supersedes that entry by human decision, pre-empting the promotion rule and recorded as such;
+  (5) af init vendors CODE_QUALITY, SECURITY_PRINCIPLES and the seeded lenses into adopters and
+  an always-on lens skill (skills 5 → 6) becomes the lens lines' one home, the implementer
+  template pointing at it; (6) formal repos route by intent from the CLAUDE.md block. Rejected:
+  a PreToolUse hook blocking edits until a plan exists (position-based), heavy ceremony per
+  edit, guaranteeing review by hook (a spawn cannot be forced), keeping "hooks = 2" as a value.
+  The budget change itself (checks.py MAX_HOOKS, CLAUDE.md, ci.yml, test_exactly_two_hooks)
+  lands in the Stop hook's PR, this ADR being its LOG entry. Work: five `[idea]` lines tagged
+  ADR-001, all evolutions (features 25/25).
