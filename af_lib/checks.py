@@ -23,6 +23,12 @@ MAX_HOOKS = 2
 MAX_SKILLS = 8
 MAX_COMMANDS = 12
 MAX_FEATURES = 25
+LOG_PATH = "product/decisions/LOG.md"
+PROTO_GLOB = "product/plans/????-??-??-proto-*.md"
+# discovery trace (F-020 R12): docs, tests, configs and lockfiles are source on
+# purpose — landed = traced, no carve-outs to argue about
+TRACE_EXEMPT = ("product/", ".github/", ".claude/", ".githooks/", "bin/", "af_lib/")
+TRACE_EXEMPT_FILES = ("CLAUDE.md", ".gitignore")
 
 
 @dataclass
@@ -313,6 +319,16 @@ def glob_hits(pattern: str, path: str) -> bool:
     if pattern.endswith("/"):
         return path.startswith(pattern)
     return path == pattern or bool(_glob_re(pattern).match(path))
+
+
+def untraced(added, modified, deleted, renamed):
+    """First source path (sorted) a diff changes without adding/modifying a proto-plan or
+    the LOG, else None. Rename keys are deletions, values changes; a deleted plan is no trace."""
+    changed = set(added) | set(modified) | set(deleted) | set(renamed) | set(renamed.values())
+    source = sorted(p for p in changed
+                    if not p.startswith(TRACE_EXEMPT) and p not in TRACE_EXEMPT_FILES)
+    traced = any(p == LOG_PATH or glob_hits(PROTO_GLOB, p) for p in set(added) | set(modified))
+    return source[0] if source and not traced else None
 
 
 def _touched(root, f, changed) -> bool:

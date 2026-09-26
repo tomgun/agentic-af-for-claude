@@ -64,8 +64,9 @@ def build_parser() -> argparse.ArgumentParser:
                           "changed set; repo-global checks always run")
     chk.add_argument("--strict", action="store_true", help=STRICT_HELP)
     chk.add_argument("--gate", metavar="BASE...HEAD",
-                     help="also run the diff gate checks (F-003) on the given "
-                          "committed range — see docs/gates.md")
+                     help="also run the diff gate checks (F-003) on the committed range "
+                          "(docs/gates.md); in the discovery phase: the trace check over "
+                          "the range, or `staged` for the index (docs/checks.md)")
     chk.set_defaults(func=cmd_check)
     ini = sub.add_parser("init", help="adopt af into this repo: scaffold, git hooks, "
                                       "CI, baseline, vendored checker, self-verified "

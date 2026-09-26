@@ -503,6 +503,103 @@ def test_retro_unwatched(tmp_path):
         retro.unwatched(root)
 
 
+# ---------------------------------------------------------------- R12
+
+
+def test_untraced_classifier():
+    """Breaks seen: the trace computed over every changed path (a DELETED proto-plan
+    counted as a trace); rename keys dropped (src/x.py → bin/x.py passed); the plans
+    glob widened to startswith('product/plans/') (README.md counted as a trace);
+    the glob's `*` crossing '/' (a file inside a proto-plan-named directory counted); the LOG match widened
+    to startswith('product/decisions/') (an ADR counted); sorted() dropped (the
+    five-path ordering row, spread over deleted/added/renamed, reported the wrong
+    first path)."""
+    plan = "product/plans/2026-09-26-proto-y.md"
+    log = "product/decisions/LOG.md"
+    none = set()
+    rows = [
+        ((none, none, none, {}), None),
+        (({"src/x.py"}, none, none, {}), "src/x.py"),
+        (({"src/y.py", plan}, none, none, {}), None),
+        ((none, {"docs/readme.md", log}, none, {}), None),
+        (({"product/BACKLOG.md"}, none, none, {}), None),
+        ((none, none, {"src/x.py"}, {}), "src/x.py"),
+        (({"src/q.py", "product/plans/README.md"}, none, none, {}), "src/q.py"),
+        (({"src/x.py", "product/plans/2026-09-26-proto-x/notes.md"}, none, none, {}), "src/x.py"),
+        (({"src/x.py", "product/decisions/ADR-001.md"}, none, none, {}), "src/x.py"),
+        ((none, none, none, {"src/x.py": "src/w.py"}), "src/w.py"),
+        ((none, none, none, {"src/x.py": "bin/x.py"}), "src/x.py"),
+        ((none, {"src/x.py"}, {"product/plans/2026-09-01-proto-old.md"}, {}), "src/x.py"),
+        (({".gitignore"}, {"CLAUDE.md"}, none, {}), None),
+        (({"src/e.py", "src/c.py"}, none, {"src/a.py"}, {"src/d.py": "src/b.py"}), "src/a.py"),
+        (({"tests/test_a.py"}, none, none, {}), "tests/test_a.py"),
+        ((none, {".github/workflows/x.yml", ".githooks/pre-commit", "af_lib/x.py"}, none, {}),
+         None),
+    ]
+    for args, expect in rows:
+        assert checks.untraced(*args) == expect, args
+
+
+def test_trace_check(tmp_path, monkeypatch):
+    """Breaks seen: the phase route inverted (formal legs ran in discovery — a
+    reverse_ownership finding, never trace); `--cached` dropped (an unstaged worktree
+    edit flagged); unborn detection catching every returncode (a non-repository
+    returned [] instead of raising). The ceiling keeps git's upward discovery from
+    the non-repository case out of any checkout that encloses --basetemp."""
+    monkeypatch.setenv("GIT_CEILING_DIRECTORIES", str(tmp_path))
+    root = discovery(tmp_path / "t")
+    a = commit_all(root, "A: discovery init")
+    write(root, "src/x.py", "x = 1\n")
+    b = commit_all(root, "B: untraced")
+    write(root, "src/y.py", "y = 1\n")
+    proto(root, "2026-09-26", "y")
+    c = commit_all(root, "C: traced")
+    fnds = gate.run_gate(root, f"{a}...{b}")
+    assert [(f.check, f.path) for f in fnds] == [("trace", "src/x.py")]
+    assert "proto-<slug>.md" in fnds[0].message and "product/decisions/LOG.md" in fnds[0].message
+    assert gate.run_gate(root, f"{b}...{c}") == []
+    assert gate.run_gate(root, f"{a}...{c}") == []  # the range is the unit, not the commit
+    # staged: the index against HEAD — never the worktree
+    write(root, "src/z.py", "z = 1\n")
+    git(root, "add", "src/z.py")
+    assert [(f.check, f.path) for f in gate.run_gate(root, "staged")] == [("trace", "src/z.py")]
+    proto(root, "2026-09-26", "z")
+    git(root, "add", "product/plans")
+    assert gate.run_gate(root, "staged") == []
+    git(root, "reset", "-q")
+    write(root, "src/x.py", "x = 2\n")  # unstaged edit, clean index
+    assert gate.run_gate(root, "staged") == []
+    with pytest.raises(ValueError, match=r"BASE\.\.\.HEAD"):
+        gate.run_gate(root, "nope")
+    # unborn HEAD: the first commit is always legal; a non-repository raises (C7)
+    unborn = tmp_path / "u"
+    write(unborn, "product/af.json", '{"phase": "discovery"}\n')
+    write(unborn, "src/a.py", "a = 1\n")
+    git(unborn, "init", "-q")
+    git(unborn, "add", "-A")
+    assert gate.run_gate(unborn, "staged") == []
+    nowhere = tmp_path / "n"
+    write(nowhere, "product/af.json", '{"phase": "discovery"}\n')
+    with pytest.raises(RuntimeError, match="rev-parse"):
+        gate.run_gate(nowhere, "staged")
+    # black-box, by number: exit 1, `af: internal error:` on stderr, nothing on stdout
+    p = run_af(root, "check", "--fast", "--gate", "nope")
+    assert p.returncode == 1 and p.stdout == "", (p.stdout, p.stderr)
+    assert "af: internal error:" in p.stderr and "BASE...HEAD" in p.stderr
+    p = subprocess.run([sys.executable, str(REPO / "bin" / "af"), "check", "--fast",
+                        "--gate", "staged"], cwd=nowhere, capture_output=True, text=True)
+    assert p.returncode == 1 and p.stdout == "" and "af: internal error:" in p.stderr
+    p = run_af(root, "check", "--fast", "--gate", f"{a}...{b}")
+    assert p.returncode == 1 and p.stdout.startswith("trace: src/x.py: untraced")
+    # INVALID af.json routes formal, where `staged` is refused: exit 1 either way, and
+    # the phase finding itself is what `af check --fast` reports (A4)
+    write(root, "product/af.json", '{"phase": "beta"}\n')
+    p = run_af(root, "check", "--fast", "--gate", "staged")
+    assert p.returncode == 1 and p.stdout == "" and "BASE...HEAD" in p.stderr, (p.stdout, p.stderr)
+    p = run_af(root, "check", "--fast")
+    assert p.returncode == 1 and "phase: product/af.json: unparseable" in p.stdout
+
+
 # ---------------------------------------------------------------- R4 (router + skill text)
 
 
