@@ -1,5 +1,5 @@
 ---
-summary: "The loop's user-facing doc — /af:kickoff (F-021): the optional front step, a sparred VISION.md and the formal or discovery exit; /af:spec (F-008): interview + evolve modes, the JSON handoff, honest enforcement splits, the harvest mode of a graduated repo (F-020); /af:plan (F-009): the dialectical review panel, synthesis rule, round cap, the consensus loop (F-022); /af:build (F-012): per-task context assembly, fresh implementer subagents, the bounded verify-fix loop, the spec-less discovery route (F-020); /af:done (F-011): checks-first, the verifier as sole verdict writer, the guarded one-commit flip, the harvest route that ships a graduated prototype (F-020); the self-hosting ratchet"
+summary: "The loop's user-facing doc — /af:kickoff (F-021): the optional front step, a sparred VISION.md and the formal or discovery exit; /af:spec (F-008): interview + evolve modes, the JSON handoff, honest enforcement splits, the harvest mode of a graduated repo (F-020); /af:plan (F-009): the dialectical review panel, synthesis rule, round cap, the consensus loop (F-022), specialist lenses (F-023); /af:build (F-012): per-task context assembly, fresh implementer subagents, the bounded verify-fix loop, the spec-less discovery route (F-020); /af:done (F-011): checks-first, the verifier as sole verdict writer, the guarded one-commit flip, the harvest route that ships a graduated prototype (F-020); the self-hosting ratchet"
 ---
 
 # The workflow loop
@@ -41,7 +41,7 @@ pretends to do the other's job.
 
 | You type | Mode | What happens |
 |---|---|---|
-| `/af:spec` or `/af:spec "an idea"` | interview | The `spec-writing` skill runs the interview (idea → goal → personas → requirements → owns → open questions), emits a JSON handoff, and calls `af spec new --json -` — the backend mints the ID, renders the file, and self-validates by re-parsing its own output |
+| `/af:spec` or `/af:spec "an idea"` | interview | The `spec-writing` skill runs the interview (idea → goal → personas → requirements → owns → lenses → open questions; the lens step lists every `docs/lenses/*.md` intent and the catalog in [spec-format](spec-format.md), recommends `testing` for any feature with owned tests, and the human may decline — F-023), emits a JSON handoff, and calls `af spec new --json -` — the backend mints the ID, renders the file, and self-validates by re-parsing its own output |
 | `/af:spec F-NNN` (or `NFR-NNN`) | evolve | Findings are appended as dated `[Discovered]` entries via `af spec evolve F-NNN --discovered "<one line>"`; the rest of the file stays byte-identical. Requirement rewording is an LLM edit to the same file, validated by `af check --fast --changed` |
 | `/af:spec --harvest` (a freshly graduated repo — see [adoption](adoption.md), "Graduating") | harvest | State-based preconditions: `product/af.json` carries no `phase` key, `product/baseline.json` exists, every feature file other than the starter is `backlog` (re-entrant: a partial run resumes; IDs already present are never re-proposed). ONE fresh subagent reads `git ls-files`, VISION.md, LOG.md, every proto-plan, the Ideas and the code the proto-plans touch, and writes exactly one file — `product/plans/harvest-<YYYY-MM-DD>.json`, a JSON array of `af spec new` handoffs, one per observed capability. Content bar: `must` = observed behaviour; `test` = a command that passes NOW the way `check_tests` runs it (argv, no shell — run before it is written; a refused or red command becomes `"manual": true`, never a fabricated node); `owns` globs name paths in `git ls-files`; `why` quotes the trail. The human confirms, edits, or strikes each proposal; each confirmed entry is piped to `af spec new --json -`, then `af check --fast --changed`; one proposed commit carries the minted files plus the JSON |
 
@@ -117,9 +117,9 @@ accretion — the pattern that killed the predecessor framework.
 
 | You type | What happens |
 |---|---|
-| `/af:plan F-NNN` | The `planning` skill drafts the plan and SAVES it to `product/plans/F-NNN-plan.md` before any review (plans are git artifacts, never conversation state), then spawns the `critic` and `advocate` subagents in parallel — fresh context, exactly five inputs each: the plan, the feature file, VISION.md, ANTIPATTERNS.md, docs/ARCHITECTURE_PRINCIPLES.md, plus `docs/domain/<platform>.md` per matched `platforms:` entry |
-| `/af:plan F-NNN --panel <personas>` | Each named persona joins as an additional reviewer (same five inputs plus a one-line lens, P-numbered findings, same disposition table) alongside critic + advocate, never replacing them |
-| `/af:plan F-NNN --rounds N` | Sets the round cap to N (default 3, ceiling 5; anything else is refused). `--rounds 1` is the forced happy path — a clean first round or `blocked:`, because a round-1 blocker or contest has no audit round. Combinable with `--panel` |
+| `/af:plan F-NNN` | The `planning` skill drafts the plan and SAVES it to `product/plans/F-NNN-plan.md` before any review (plans are git artifacts, never conversation state), then spawns the `critic` and `advocate` subagents in parallel — fresh context, exactly five inputs each: the plan, the feature file, VISION.md, ANTIPATTERNS.md, docs/ARCHITECTURE_PRINCIPLES.md, plus `docs/domain/<platform>.md` per matched `platforms:` entry — and, in the same message, the specialists of the next row |
+| `/af:plan F-NNN` on a feature whose file carries `lenses:` | One `specialist` per lens named in the feature file's `lenses:` field joins critic + advocate, never replacing them — same five inputs plus its lens doc `docs/lenses/<slug>.md` (loaded at the plan's draft too, where `## Design` answers each lens in a `### Lens self-report`; a lens with no doc yet is generated just-in-time under the platform-doc rules and committed with the plan), `<slug>-n` findings, same disposition table, same convergence test. No flag selects reviewers; the field does |
+| `/af:plan F-NNN --rounds N` | Sets the round cap to N (default 3, ceiling 5; anything else is refused). `--rounds 1` is the forced happy path — a clean first round or `blocked:`, because a round-1 blocker or contest has no audit round |
 
 Synthesis follows the pinned rule — accept findings, judge fixes, preserve
 intent; every accepted fix states what it replaces or defers — and lands as a
@@ -154,7 +154,8 @@ tripwires (save-before-review ordering in the router text, the five-input
 contract in the agent definitions, the synthesis rule verbatim, the Review
 contract, the convergence test with its accepting sets asserted against the
 agent files' own verdict lines, the round cap and the sweep of the old
-two-round wording). It never claims a session obeys them: firing is proven
+two-round wording and of the retired persona flag). It never claims a
+session obeys them: firing is proven
 by the activation checkpoint, and whether a real synthesis actually followed
 the rule is owned by the verifier at /af:done and the human merge. The
 `outcome:` line is a text-tier check — read by the /af:build session and by
@@ -165,10 +166,25 @@ only on observed abuse (a plan built without the line, or a hand-written
 cross-check + human merge review), with the promotion rule escalating to a
 CI-run panel only on observed abuse.
 
-Honest label for `--panel`: the checkpoint proves the default panel fires,
-not the persona extension — that path is best-effort until its first real
-use, which is its activation proof and gets recorded as a [Discovered] entry
-when it happens.
+Honest label for lenses: pytest pins the instructions only; that a
+specialist is spawned beside critic + advocate, that its `<slug>-n` findings
+land in the disposition table, that the `### Lens self-report` is present
+and that a missing lens doc is minted with the plan are the four legs of
+F-023's activation checkpoint, recorded as dated Notes entries on that
+feature when observed. Cost bound, stated plainly: `lenses:` absent or empty
+is today's flow — zero specialist spawns anywhere — with exactly one
+always-on exception: the verifier's `untested essentials:` note rides every
+review, lenses or not, as evidence for a later coverage decision and never
+a verdict input. Otherwise every plan round costs 2 + N reviewers, every
+build unit N diff reviewers (2N when a lens fix re-spawns the set) and
+`/af:done` N more, N ≤ 3 recommended — and once `/af:spec` recommends
+`testing` for every feature with owned tests, N ≥ 1 is the expected case,
+not the exception; the human declining at the interview is the lever. The
+`Lens-Review:` commit trailer is best-effort session behaviour: no gate
+checks its presence or format, and three observed omissions on lens-bearing
+commits make a one-line pre-push/CI grep tracked work. `lenses:` replaced
+the persona flag it was reaching for (retired 2026-09-24, having never
+fired).
 
 ## `/af:groom` — backlog grooming (F-010)
 
@@ -200,7 +216,7 @@ code; the platform's subagents do the looping.
 
 | You type | What happens |
 |---|---|
-| `/af:build F-NNN` | The `implementing` skill runs the sequence: state-based preconditions (backlog/in-progress status, `blocked:` null, a reviewed plan whose `## Review` ends with `outcome: converged` — no converged plan, no build — clean tree, and a green baseline `./bin/af check --all --strict`) → branch → per work unit (the plan's file-naming `## Commits` entries, resume derived from git): one fresh implementer subagent spawned with EXACTLY five context inputs (the feature file, its plan, its owns globs, VISION.md, ANTIPATTERNS.md — nothing else), returning results as files (discoveries included: each is recorded in the feature file's Notes via `af spec evolve` before the summary names it) — the implementer template carries ten code-quality lenses (docs/CODE_QUALITY.md) and five security lenses (docs/SECURITY_PRINCIPLES.md), read on demand, never a sixth input → verify with `./bin/af check --all --strict` → on red, a fresh fix subagent from the verbatim failure output, re-run, at most 3 iterations, then stop and report with red work never committed |
+| `/af:build F-NNN` | The `implementing` skill runs the sequence: state-based preconditions (backlog/in-progress status, `blocked:` null, a reviewed plan whose `## Review` ends with `outcome: converged` — no converged plan, no build — clean tree, and a green baseline `./bin/af check --all --strict`) → branch → per work unit (the plan's file-naming `## Commits` entries, resume derived from git): one fresh implementer subagent spawned with EXACTLY five context inputs (the feature file, its plan, its owns globs, VISION.md, ANTIPATTERNS.md — nothing else), returning results as files (discoveries included: each is recorded in the feature file's Notes via `af spec evolve` before the summary names it) — the implementer template carries ten code-quality lenses (docs/CODE_QUALITY.md) and five security lenses (docs/SECURITY_PRINCIPLES.md), read on demand, never a sixth input — plus, when the feature names `lenses:`, one indented Feature lenses line carrying each matched `docs/lenses/<slug>.md`'s Code-time lines verbatim → verify with `./bin/af check --all --strict` → on red, a fresh fix subagent from the verbatim failure output, re-run, at most 3 iterations, then stop and report with red work never committed → after a green verify, one `specialist` (`target: diff`) per matched lens over the working tree, one fix iteration then the human decides (fix, override, defer), the batch commit carrying a `Lens-Review:` trailer (F-023) |
 | `/af:build` (no argument) | `./bin/af backlog next` picks the queue top; the rest is identical. Honest label: no requirement covers no-arg mode — best-effort until first real use, which is its activation proof |
 | `/af:build "<task>"` (discovery phase — `product/af.json` carries `"phase": "discovery"`, see [adoption](adoption.md)) | The spec-less route, keyed on that state: preconditions are a state-based clean tree (an uncommitted same-slug proto-plan plus its `## Touches` paths is the resume state), the test command read from the `Test` line of `./bin/af status` (`unset` → stop and ask; never invented), and a green baseline of that command — skipped only while zero committed proto-plans exist → the SESSION writes the dated proto-plan `product/plans/YYYY-MM-DD-proto-<slug>.md` (Task, Approach, Tests to write, Touches, Open) BEFORE any spawn; an uncommitted same-slug plan is resumed in place → one fresh implementer with the same pinned template under the skill's `## Discovery substitution` (inputs: the proto-plan, VISION.md, LOG.md, the Touches files; the unreduced lens set; plus the test-first rule) → verify with the test command and the same max-3 fix loop; a unit touching none of the "Tests to write" paths is refused; a max-3 STOP lands one line plus the fenced failure tail under `## Open`, so the dashboard shows one open item → exactly one `- <date> [proto] <slug>: <decision>` LOG line → one proposed commit (plan + tests + code + LOG). `/af:build F-NNN` in discovery refuses, naming `./bin/af init --graduate` |
 
@@ -256,11 +272,13 @@ reviewed-sha at merge, and the human owns acceptance (shipped ≠ accepted).
 
 | You type | What happens |
 |---|---|
-| `/af:done F-NNN` | The `completing` skill runs the sequence: preconditions (in-progress status, clean tree) → `af check --all --strict` with stop-on-red (no fix loop here — fixing is `/af:build`'s job, the bounded verify-fix loop lives there) → `manual: true` requirements re-verified with the human, outcomes collected verbatim → the `verifier` subagent (fresh context; the ONLY writer of `verdict:` and `reviewed-sha:`; the verifier reviews against docs/CODE_QUALITY.md and docs/SECURITY_PRINCIPLES.md concepts) replaces the `## Acceptance review` section wholesale → freshness guard (`git rev-parse HEAD` unchanged AND porcelain lists only the feature file) → `status: shipped` + review committed as ONE commit on the feature's own PR |
+| `/af:done F-NNN` | The `completing` skill runs the sequence: preconditions (in-progress status, clean tree) → `af check --all --strict` with stop-on-red (no fix loop here — fixing is `/af:build`'s job, the bounded verify-fix loop lives there) → when the feature names `lenses:`, one `specialist` (`target: diff`) per lens over `BASE...HEAD` before any human step or verifier spawn — any `reject` stops the run: fix by hand or record an override/deferral line, then re-run (F-023) → `manual: true` requirements re-verified with the human, outcomes collected verbatim → the `verifier` subagent (fresh context; the ONLY writer of `verdict:` and `reviewed-sha:`; the verifier reviews against docs/CODE_QUALITY.md and docs/SECURITY_PRINCIPLES.md concepts and, per `lenses:` entry, that `docs/lenses/<slug>.md`'s Code-time lines, citing the lens by name in the requirement's note, plus an always-on `untested essentials:` note) replaces the `## Acceptance review` section wholesale → freshness guard (`git rev-parse HEAD` unchanged AND porcelain lists only the feature file) → `status: shipped` + review committed as ONE commit on the feature's own PR |
 | `/af:done --harvest` (the graduation PR of a freshly graduated repo) | The same sequence once per harvested `backlog` feature, in ID order, with one relaxation whose license is the gate's: `backlog → shipped` directly (WIP untouched), permitted only in a genuine-adoption range where the gate's `new-at-shipped` check demands the verifier's full freshness evidence per feature AND the PR's CI runs that gate. Preconditions, all state-based: ci.yml contains `af check --all --strict --gate` and no `ci.yml.new` exists (a staged graduation CI must be applied first); `product/baseline.json` exists; `BASE` = `origin/main` when an `origin` remote exists, else `main`, and `git ls-tree` at the merge-base shows zero feature files; clean tree; every non-starter feature is `backlog` or `shipped` (shipped skipped, `in-progress` stops naming it). Per feature: `af check --all --strict` stop-on-red → manual outcomes → the verifier with reviewed-sha = that feature's head before its own review+flip commit (the graduation base is refused by the gate: no harvested file exists there) → `chore(F-00N): harvest acceptance review (verifier: match @ <sha>) + shipped flip` → `af check --all --strict` again, now executing the shipped feature's `test:` nodes. A `mismatch` stays `backlog` with its review committed as evidence. Then the starter is retired (`chore(F-001): retire starter — harvest shipped`) and the gate is previewed locally over `BASE...HEAD`; the wall is the PR's CI run |
 
 The exit paths, stated plainly: a red check stops before the verifier ever
-spawns; a `mismatch` verdict is relayed per-requirement, committed as file
+spawns, and so does a specialist's `reject` — before the manual
+re-verification too, so a human's time is never spent on a build the panel
+sends back; a `mismatch` verdict is relayed per-requirement, committed as file
 evidence (a skipped or unfavorable verifier is detectable in git history),
 and the feature stays in-progress; a stale review (any post-review change
 outside the feature file) discards the flip and forces a re-run; an

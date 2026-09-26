@@ -105,6 +105,12 @@ def test_schema_validation(tmp_path):
                 requirements=[{"id": "R1", "must": "x", "manual": True}])
     assert any(e.startswith("id:") for e in validate(f))
 
+    # lenses: optional list of strings — a bare string names the field (F-023)
+    f = Feature(id="F-108", title="x", status="backlog", lenses="testing",
+                owns={"code": [], "tests": [], "docs": []},
+                requirements=[{"id": "R1", "must": "x", "manual": True}])
+    assert any(e.startswith("lenses:") for e in validate(f))
+
 
 def test_duplicate_id(tmp_path):
     write_feature(tmp_path, "F-100-a.md", VALID.format(fid="F-100", title="first"))

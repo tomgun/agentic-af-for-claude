@@ -25,6 +25,7 @@ never how a check judges.
 | `schema` | every `product/features/**/*.md` parses (parse errors are findings) and validates against [spec-format](spec-format.md); errors name path + field. In the formal phase zero feature files / missing `product/features` is itself a finding — the gate never passes vacuously | all files; the vacuous-gate check is repo-global |
 | `duplicate_id` | feature IDs unique repo-wide | repo-global |
 | `refs` | every `owns` glob matches ≥1 existing file (trailing `/` = the directory subtree); `owns.code+tests+docs` all empty is a finding | `in-progress` + `shipped` only; `backlog`/`retired` fully exempt (dead refs stay green — planning precedes code) |
+| `lenses` | every `lenses:` entry resolves to `docs/lenses/<slug>.md` by exact basename equality (a slug carrying a separator or `..` is not a basename); a non-list `lenses:` value is a `schema` finding at every status | `in-progress` + `shipped` only; `backlog`/`retired` exempt — `/af:plan` generates a missing lens doc JIT, so a freshly specced lens is legal until its plan lands |
 | `tests` | each requirement's `test:` command exits 0 — run from repo root as one argument vector (shlex-split, no shell, 300s timeout; timeout or an unrunnable command = failure). Shell operators (`;` `|` `&&` `||` `&` redirects, `$(…)`) are a finding and never execute. Honest label: requirement tests execute repository code by design, the same trust CI extends to `pytest tests/`; CI's token is read-only for that reason | `--all` mode only; `shipped` + `in-progress` features; never `backlog`/`retired`; `manual: true` requirements skipped |
 | `budgets` | component budgets (table below) | repo-global |
 
@@ -32,7 +33,7 @@ never how a check judges.
 
 | Mode | Runs |
 |---|---|
-| `--fast` (default) | schema, duplicate_id, refs, budgets — no test execution, <2s |
+| `--fast` (default) | schema, duplicate_id, refs, lenses, budgets — no test execution, <2s |
 | `--all` | fast set + requirement tests of `shipped` AND `in-progress` features |
 | `--changed` | modifier on either mode: per-feature work (schema of feature files, refs, test execution) restricted to features whose feature file or `owns` globs intersect the changed set (`git diff --name-only origin/main...HEAD`, fallback `HEAD` diff, ∪ staged ∪ untracked). Repo-global checks always run |
 | `--gate BASE...HEAD` | modifier on either mode: additionally runs the diff gate checks (co-change, reverse ownership, shipped protection, status-flip/wip rules, shipped-flip freshness) on the committed range. Gate semantics live in [gates](gates.md). A malformed or unresolvable range is a fail-closed exit 1 |

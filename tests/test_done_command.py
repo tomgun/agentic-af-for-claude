@@ -82,7 +82,9 @@ def test_verifier_writes_acceptance_review():
     # bullets. Positional + full assertions live in
     # tests/test_security_principles.py (F-019 owns them).
     assert "docs/SECURITY_PRINCIPLES.md" in v
-    assert v.count("cite any violated concept by name") == 2
+    # F-023 co-change: the Feature lenses bullet is the third bullet carrying
+    # the pinned phrase (tests/test_lenses.py owns the positional pins).
+    assert v.count("cite any violated concept by name") == 3
 
     # C1 round-trip: the exact example block pinned in the agent file must
     # parse through the REAL gate parser — format drift on either side goes

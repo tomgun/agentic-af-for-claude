@@ -80,6 +80,26 @@ def test_local_queue_loop():
             "approve` line — a crash, a timeout, truncated or malformed "
             "output, or a missing verdict line entirely — as `reject`") in r
 
+    # F-023 co-change: the implementing skill's per-unit lens review is
+    # inherited unmodified, but its "then the human decides" point has no
+    # human here — the step-5 bullet ends the run the auto-reviewer way, and
+    # the STOP sits in that SAME bullet, never inferred from step 5's
+    # closing sentence. Break seen: bullet absent (no `   - ` line names it).
+    lines = ROUTER.splitlines()
+    starts = [i for i, ln in enumerate(lines)
+              if ln.startswith("   - ") and "Lens review" in ln]
+    assert len(starts) == 1, starts
+    body, i = [lines[starts[0]]], starts[0] + 1
+    while i < len(lines) and lines[i].startswith("     "):
+        body.append(lines[i])
+        i += 1
+    b = ws(" ".join(body))
+    assert "the `implementing` skill" in b and "inherited unmodified" in b
+    assert "one fix iteration" in b
+    assert "exactly like an `auto-reviewer` rejection" in b
+    assert "gh pr comment" in b and "STOP THE RUN" in b
+    assert "the human decision point has no human" in b
+
 
 def test_skips_blocked_human_merges():
     # R2: blocked-check ordered first (before spec-check); "skip, surfaced,

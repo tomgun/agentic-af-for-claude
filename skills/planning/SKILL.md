@@ -14,7 +14,19 @@ conversation state.
 
 1. **Load essential context**: the feature file (its requirements ARE the
    scope), product/VISION.md, docs/ANTIPATTERNS.md, and the files the feature
-   `owns`. Nothing else — small batches, essential context.
+   `owns`. Nothing else — small batches, essential context. When the
+   feature's `lenses:` field is set, `docs/lenses/<slug>.md` per entry joins
+   this load — resolved and JIT-generated under the Platform docs rules below,
+   applied with `lenses:` for `platforms:` and `docs/lenses/` for
+   `docs/domain/` (one rule set, referenced never copied): the Load rule, the
+   UNCOMMITTED handling and the JIT fallback apply; lens docs are exempt from
+   the 90-day staleness clause — a project's simplicity or testing questions
+   do not move on a vendor's schedule, and a hand-tuned lens doc is never
+   re-minted by a plan run (regeneration is a human's explicit request). A JIT
+   lens doc follows the lens template in `docs/spec-format.md` and is
+   committed alongside the plan, human-reviewed in the same PR. More than
+   three matched lenses is a named tradeoff line in the plan, never a silent
+   load.
 2. **Draft** the plan into `product/plans/F-NNN-plan.md`
    (`NFR-NNN-plan.md` for NFRs) using the template below. SAVE BEFORE REVIEW —
    the panel reads the file, not your conversation.
@@ -46,6 +58,12 @@ conversation state.
      compare their interfaces. Depth: docs/ARCHITECTURE_PRINCIPLES.md
    - General-purpose vs. special-purpose: push one caller's special case up
      into the caller. Depth: docs/ARCHITECTURE_PRINCIPLES.md
+
+   **Lens self-report.** When `lenses:` is non-empty, `## Design` carries a
+   `### Lens self-report` subsection: one line per matched lens answering
+   that doc's `Self-report:` line. Absent when the feature names no lenses.
+   That lens's `specialist` checks the answer against its `## Plan-time`
+   questions — a missing or evasive line is its finding.
 
    ### Platform docs (domain knowledge)
 
@@ -86,14 +104,20 @@ conversation state.
      platform (every later round's re-spawns carry the same set).
 3. **Panel, round r (r ≥ 1)**: Spawn EVERY reviewer fresh, IN PARALLEL, in
    the foreground (one message, all calls): the `critic` and `advocate`
-   subagents, plus — with `--panel <personas>` — one persona reviewer per
-   name, same inputs plus a one-line persona lens, findings numbered P1..Pn
-   prefixed by the persona name, ending with the critic's verdict vocabulary;
-   persona findings enter the same disposition table and require
-   dispositions like any other. Inputs per reviewer, fresh context, exactly
+   subagents, plus one `specialist` subagent per matched lens (`lens: <slug>`,
+   `target: plan`) in the SAME parallel message, every round — the same five
+   inputs plus `docs/lenses/<slug>.md` plus the matched platform docs;
+   findings `<slug>-1..n` in round 1 and `r<N>-<slug>-k` from round 2
+   (`r2-simplicity-1`, the round prefix supplied by the spawn prompt), the
+   critic's verdict vocabulary; specialist findings enter the same
+   disposition table and its verdicts the convergence test; the fail-closed
+   panel rule below covers a specialist's missing verdict exactly as the
+   critic's. No flag selects reviewers — the feature file's `lenses:` field
+   does. Inputs per reviewer, fresh context, exactly
    five: the plan file, the feature file, product/VISION.md,
    docs/ANTIPATTERNS.md, docs/ARCHITECTURE_PRINCIPLES.md — plus
-   `docs/domain/<slug>.md` per matched platform. From round 2 on the plan
+   `docs/domain/<slug>.md` per matched platform (a specialist alone also
+   holds its own `docs/lenses/<slug>.md`). From round 2 on the plan
    file carries the revision plus all prior `## Review` rounds, and the spawn
    prompt adds this pinned audit sentence (three clauses — a closed set; a
    fourth needs a checkpoint-observed failure, not a review):
@@ -107,9 +131,9 @@ conversation state.
    > disposition names (the disposition table is the authority on what
    > changed) must say why the prior round missed it.
 
-   Finding IDs: round 1 `C1..Cn`, `A1..An`, `P1..Pn`; from round 2 on the
-   prefix `r<N>` — `r2C1`, `r3A2`, `r2P1` — so every ID in the disposition
-   table names its round.
+   Finding IDs: round 1 `C1..Cn`, `A1..An`, `<slug>-1..n`; from round 2 on
+   the prefix `r<N>` — `r2C1`, `r3A2`, `r2-simplicity-1` — so every ID in the
+   disposition table names its round.
 
    **Fail-closed panel.** Synthesis never starts on a partial panel: wait for
    every reviewer's return. A reviewer output lacking its literal verdict
@@ -164,7 +188,7 @@ conversation state.
       a contest.
    3. Else, if the convergence test holds → `converged`. CONVERGED holds when
       all three hold: (a) every reviewer verdict is in its accepting set —
-      critic, persona reviewers and any later specialist reviewer
+      critic and every specialist reviewer
       `shippable | shippable-once-fixed`, advocate `yes | qualified yes`;
       (b) no blocker-severity finding is disposed as rejected or deferred;
       (c) no blocker is open. Open means: raised (new or `upholds`) in this

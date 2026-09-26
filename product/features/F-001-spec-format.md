@@ -38,6 +38,7 @@ workflow — consumes this format, so it ships first and this very file is its f
   runs it against the repo's own spec files on every run (green on main). This PR adds the
   YAML-subset contract + status-semantics/reviewed-sha clarifications to docs/spec-format.md
   (plan-review findings C4/C13, diff-critic finding F4) and flips to shipped.
+- 2026-09-26 [Discovered] Coordinated F-023 edit (2026-09-25, commit ea7efe8): af_lib/spec.py gained the optional `lenses:` frontmatter field — Feature.lenses, `lenses` in _FIELDS, and the optional-list validation loop now covers personas/platforms/lenses with the existing message shape (`lenses: must be a list of strings, got …`); absent = None = valid; the unknown-key policy and every other field are untouched. docs/spec-format.md gained the `lenses` row in the frontmatter table and a `## Lens docs` section: the per-doc template, its shape rules, the 90-day staleness exemption, and the 13-row catalog as a menu (four seeded, the four `none` code-time cells as the anti-mirror rule). tests/test_spec.py pins the non-list value as a `lenses:`-named schema error. af_lib/spec.py is now co-owned with F-023 (an owns overlap, surfaced as info). Rationale: LOG 2026-09-26 (F-023 entry).
 
 ## Acceptance review
 

@@ -191,7 +191,9 @@ between phases.
 - `/af:build "<task>"` builds every prototype task ([workflow](workflow.md)):
   the session writes a dated proto-plan `product/plans/YYYY-MM-DD-proto-<slug>.md`
   BEFORE any code, one fresh implementer runs with the full lens set plus a
-  test-first rule, the verify-fix loop runs the CI test command, and one
+  test-first rule (the always-on code-quality and security lines; discovery
+  has no `lenses:` field, so the Feature lenses line and the specialist
+  review are absent), the verify-fix loop runs the CI test command, and one
   `- <date> [proto] <slug>: <decision>` line lands in `product/decisions/LOG.md`
   — plan + tests + code + LOG line as one human-approved commit. `/af:build
   F-NNN` refuses: there are no features to build.

@@ -289,6 +289,7 @@ class Feature:
     area: Any = None
     personas: Any = None
     platforms: Any = None
+    lenses: Any = None
     owns: Any = None
     requirements: Any = None
     path: str = ""
@@ -296,7 +297,7 @@ class Feature:
 
 
 _FIELDS = ("id", "title", "status", "parent", "blocked", "area",
-           "personas", "platforms", "owns", "requirements")
+           "personas", "platforms", "lenses", "owns", "requirements")
 
 
 def load_features(root):
@@ -368,7 +369,7 @@ def validate(f: Feature) -> list:
         errs.append(f"blocked: must be null or a string, got {f.blocked!r}")
     if f.area is not None and not isinstance(f.area, str):
         errs.append(f"area: must be a string, got {f.area!r}")
-    for opt in ("personas", "platforms"):
+    for opt in ("personas", "platforms", "lenses"):
         v = getattr(f, opt)
         if v is not None and not _is_str_list(v):
             errs.append(f"{opt}: must be a list of strings, got {v!r}")

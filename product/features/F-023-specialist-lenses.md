@@ -1,9 +1,9 @@
 ---
 id: "F-023"
 title: "Specialist lenses"
-status: "backlog"
+status: "in-progress"
 parent: null
-blocked: null
+blocked: "activation checkpoint pending — four legs: plan panel with specialists, JIT lens doc, build lens review + Lens-Review trailer, done diff panel + verifier lens note; runs after this PR merges in-progress; see product/plans/F-023-plan.md Commits 8"
 personas: ["maintainer", "product-owner"]
 owns:
   code: ["agents/specialist.md", "af_lib/spec.py", "af_lib/specgen.py", "af_lib/checks.py"]
@@ -23,7 +23,7 @@ requirements:
     must: "the four altitudes are wired in the skills and routers as content: skills/planning/SKILL.md loads matched lens docs at step 1 by pointer to the platform-doc rules, requires a ### Lens self-report in ## Design, spawns one specialist per matched lens in the same parallel message as critic and advocate, names more than three matched lenses a tradeoff line, and carries no --panel wording (nor do CLAUDE.md, commands/, docs/); skills/implementing/SKILL.md's pinned template carries one indented Feature lenses placeholder line and the per-unit specialist diff pass with one fix iteration, human decision on a standing reject, and the Lens-Review: commit trailer; skills/completing/SKILL.md runs the specialist diff panel before the verifier with stop-on-reject; commands/auto.md documents the fail-closed stop; skills/spec-writing/SKILL.md asks the lens question and recommends testing for every feature with owned tests -- pytest pins the strings and the existing pinned counts (five input lines, ten code-quality lines, five security lines, one for-depth heading) stay intact"
     test: "python3 -m pytest tests/test_lenses.py::test_altitudes_wired -q"
   - id: "R5"
-    must: "activation checkpoint, four legs, recorded as dated Notes entries: (a) a /af:plan run on a feature with two or three lenses spawns the specialists in the same message as critic and advocate, their <slug>-n findings land in the disposition table, a ### Lens self-report is present and the outcome: line closes -- in a scratch repo or the first in-repo feature planned after F-023 ships, since F-023's own plan predates the field; (b) a feature naming an unseeded lens yields a reviewable docs/lenses/<slug>.md committed alongside the plan; (c) a /af:build run shows the Feature lenses line received by the implementer (transcript evidence), a per-unit diff pass, and a Lens-Review: trailer on the commit; (d) a /af:done run shows the diff panel before the verifier and a verifier note citing a lens concept by name"
+    must: "activation checkpoint, four legs, recorded as dated Notes entries: (a) a /af:plan run on a feature with two or three lenses spawns the specialists in the same message as critic and advocate, their <slug>-n findings land in the disposition table, a ### Lens self-report is present and the outcome: line closes -- in a scratch repo or the first in-repo feature planned after F-023's PR merges in-progress with blocked: set, since F-023's own plan predates the field; (b) a feature naming an unseeded lens yields a reviewable docs/lenses/<slug>.md committed alongside the plan; (c) a /af:build run shows the Feature lenses line received by the implementer (transcript evidence), a per-unit diff pass, and a Lens-Review: trailer on the commit; (d) a /af:done run shows the diff panel before the verifier and a verifier note citing a lens concept by name"
     manual: true
 ---
 ## Why
@@ -33,6 +33,11 @@ Reviewer perspectives exist today at three altitudes but are generic and fixed: 
 ## Notes / decisions
 
 - 2026-09-23 seeded at /af:spec
+- 2026-09-24 [Discovered] R5 leg (a) reworded at /af:plan (panel C12): the in-repo candidate is the first feature planned after F-023's PR MERGES in-progress with blocked: set — 'after F-023 ships' was circular, since shipping waits on this very leg (F-018 pattern); plan converged round 1: product/plans/F-023-plan.md
+- 2026-09-25 [Discovered] commit 1 LOC delta is +19 (2854 → 2873), not the plan's ≈16: check_lenses's 4-line docstring counts as code under count_loc; later units' budget arithmetic starts from 2873
+- 2026-09-26 [Discovered] follow-up for F-007: docs/plugin.md:34 names the agent roster as 4 (critic, advocate, verifier, auto-reviewer); agents/specialist.md makes it 5 — the plan's Scope said no doc names a count to fix, that row does; F-007's doc, not this PR's
+- 2026-09-26 [Discovered] unit 6: the spec-writing lens step is numbered 5b (after Owns skeleton), not the plan's 4b — its testing recommendation keys on owns.tests, which the interview elicits at step 5; R4's wording (asks the lens question, recommends testing) is unaffected
+- 2026-09-26 [Discovered] follow-up for F-009: agents/critic.md and agents/advocate.md (F-009's owns.code) gained the Lens docs paragraph in commit 5c9fbdd — the specialist reads docs/lenses/<slug>.md, the fixed pair does not, five inputs stay five — pinned by tests/test_lenses.py's R3 node, but F-009's 2026-09-26 [Decision] line records only the R5/--panel rewrite; the coordinated agent-file edit has no Notes record on its owning feature (F-016-to-F-009 mechanic)
 
 ## Acceptance review
 

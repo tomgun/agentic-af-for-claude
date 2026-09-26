@@ -510,3 +510,68 @@
   precedent, test node renamed `test_review_section_contract`); coordinated edits to
   commands/build.md (F-012), commands/auto.md (F-013) and agents/verifier.md (F-011) are recorded
   in those features' Notes. Plan and its own two-round review: product/plans/F-022-plan.md.
+- 2026-09-26 [decision] F-023 specialist lenses: reviewer perspectives are project-owned docs
+  under `docs/lenses/<slug>.md` — the SECOND gated exception to the plan panel's five-input
+  budget after `docs/domain/` platform docs (F-018 generalised): loaded only on a `lenses:`
+  match, ≤ 6144 bytes per doc, read by that lens's specialist alone, never by critic or
+  advocate. ONE fresh-context `specialist` agent parameterised by `lens: <slug>` and
+  `target: plan | diff` — not a per-lens agent catalog (the predecessor built one in 2026-03,
+  never enabled it, deleted it a day later) and not lens lines inlined into the fixed pair's
+  prompts (nobody's only job would be the lens; diffs would have no lens reviewer at all).
+  `--panel <personas>` retired, never having fired: the feature file's `lenses:` field is what
+  it was reaching for; no flag selects reviewers (F-009 R5 rewritten in place). Commit-stage
+  lens review at all four points — the per-unit diff pass in /af:build, the /af:done diff
+  panel before the verifier, the auto-reviewer's lens bullet, the verifier's per-requirement
+  `Feature lenses:` bullet — is the human's 2026-09-23 decision; the Plan reviewer's dissent
+  (defer the /af:done panel and the per-unit pass until retro evidence) was weighed by the
+  plan panel and declined (A1): the deferral's own precondition can only be produced by the
+  mechanisms it would defer (`Lens-Review:` trailers, the verifier's lens notes), and the
+  per-unit pass is the only commit-time reviewer whose sole job is one lens — the gap the
+  feature names. Distinct jobs stated now so a later deletion is arguable from evidence (A3):
+  the specialist GATES in an ephemeral transcript recorded only as the trailer; the verifier
+  RECORDS the lens note in `## Acceptance review`, the durable artifact; the auto-reviewer is
+  the whole-change safety gate when no human is present. The two overlap pairs (done panel /
+  verifier bullet; /af:auto's inherited unit pass / auto-reviewer bullet) are the first
+  candidates a retro reads `Lens-Review:` trailers against. `lenses:` absent or empty is
+  today's flow at every altitude — zero specialist spawns — with exactly one always-on
+  exception (C7/A2): the verifier's `untested essentials:` note rides every review as
+  evidence for a later coverage decision and never as a verdict input; it names no consumer
+  that does not read it (/af:retro exists and reads no such note today). Lens docs are
+  resolved and JIT-generated under the platform-doc rules but EXEMPT from the 90-day
+  staleness clause (C8): a project's simplicity or testing questions do not move on a
+  vendor's schedule, a hand-tuned lens doc is never re-minted by a plan run, regeneration is
+  a human's explicit request. The `Lens-Review:` commit trailer is best-effort session
+  behaviour, labeled rather than gated (C10): no check reads it; promotion trigger — three
+  observed omissions on lens-bearing commits make a one-line pre-push/CI grep tracked work
+  (LOC named then), never a per-plan patch. The 13-row catalog in docs/spec-format.md is a
+  menu, not a load-out: this repo seeds only the four lenses its own features use
+  (simplicity, ux-usability, resilience, testing); an unseeded catalog slug or a
+  project-specific one is minted JIT at /af:plan, human-reviewed in that plan's PR; the ≤3
+  bound is a plan-time tradeoff line and a spec-time recommendation, not a check (promote on
+  observed abuse). Pedantry valve: a standing specialist `reject` the human overrules is a
+  dated Notes line on the feature — `lens <slug> override: "<Code-time line or finding
+  text>" — <reason>`, or `lens <slug> deferred: "<finding text>" — <where it lands>` — that
+  the specialist matches by the quoted text, so a bare override line suppresses nothing (C1)
+  and the decision lives in git, never in a transcript. Cost, honestly (A7): once /af:spec
+  recommends `testing` for every feature with owned tests, N ≥ 1 specialists is the expected
+  case; the human declining at the interview is the lever; R5 leg (c) records the first
+  observed spawn count. Groom intake, never this PR: `af init` seeding `docs/lenses/` (and
+  `docs/domain/`) into adopting repos — a named lens with no local doc is a real dead
+  reference and `af check` is right to be red; /af:retro reading `Lens-Review:` trailers and
+  `outcome:` lines; the `untested essentials:` notes as the evidence a coverage decision
+  reads. Plan and its one-round review: product/plans/F-023-plan.md; activation proof is the
+  four-leg checkpoint (R5), recorded as dated Notes entries on F-023 when observed.
+- 2026-09-26 [decision] Flip-at-first wording amended — the THIRD occurrence of the green-wall
+  sequencing class (F-016 first, F-018 second per LOG 2026-09-12; F-023 third: R1–R4's
+  node-scoped `test:` commands span six batches and the atomic cure is ~30 files), which
+  fires the 2026-09-12 promotion trigger. commands/build.md and skills/implementing/SKILL.md
+  (c61bf5f) now read: the ONLY status write is `backlog → in-progress`, riding the first
+  content commit whose diff leaves every requirement `test:` command it activates green —
+  when node-scoped test commands span batches, that is the last content commit. Not
+  instruction-as-gate (A6): the gate already exists — `check_tests` binds at
+  `ACTIVE = ("in-progress", "shipped")` and goes red on an early flip — so the amendment
+  makes the instruction match the exit code, not the reverse; tracked as a dated Notes line
+  on F-012, the owning feature the trigger names, never another per-plan deviation.
+  `test_never_done_on_red`'s substring ("riding the first content commit") holds; push
+  discipline unchanged — branch pushed and PR opened only with the flip commit or later at
+  head, `reverse_ownership` judging by HEAD-side status.

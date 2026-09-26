@@ -57,6 +57,7 @@ Security lenses — apply while coding; for depth, each names docs/SECURITY_PRIN
   - Injection awareness: parameterized queries and context-aware escaping wherever untrusted data meets an interpreter — SQL, shell, HTML, paths (docs/SECURITY_PRINCIPLES.md)
   - Least privilege: request the minimum token scope, file permission, or access that works; broadening one is a reported, logged decision (docs/SECURITY_PRINCIPLES.md)
   - Dependency risk: pin versions and treat the lockfile diff as part of the change; report any new dependency added (docs/SECURITY_PRINCIPLES.md)
+  Feature lenses (the feature's lenses: field; omit this line when the field is empty or absent): <the ## Code-time lines of each matched docs/lenses/<slug>.md, verbatim, indented under this line>
 If the unit is ambiguous or the plan conflicts with reality, STOP and
 report the question — never guess (the session escalates via blocked:).
 ```
@@ -98,6 +99,8 @@ Test first: write the failing test, run it red, then make it green — report th
   implementer's summary and the session's `[proto]` LOG line remains their
   durable record — the one Rules line the discovery route cannot honor as
   written.
+- The Feature lenses line is omitted: there is no feature file, hence no
+  `lenses:` field — the implementer runs with the always-on lens set only.
 - The lens lists are unchanged and not repeated here — the template above
   is their one source. The fix-subagent prompt is unchanged except its
   verify command is the project test command (the `Test` line of
@@ -106,9 +109,9 @@ Test first: write the failing test, run it red, then make it green — report th
 ## The loop contract (pinned lines full-line identical to the router)
 
 Per unfinished plan batch: spawn ONE fresh implementer subagent, verify,
-propose the batch commit to the human — every commit is proposed for
-approval, none is made without it. Resume state is derived from git, never
-session memory.
+run the lens review below when `lenses:` is set, then propose the batch
+commit to the human — every commit is proposed for approval, none is made
+without it. Resume state is derived from git, never session memory.
 
 Verify command: `./bin/af check --all --strict` — the wall /af:done demands.
 
@@ -122,6 +125,36 @@ re-plan via /af:plan, never the fix loop. Any other red — given the router's
 green baseline, this unit's regression — enters the fix loop, whose license
 is this unit's changes: fix your diff, never another feature's files.
 
+Lens review: one specialist (target: diff) per matched lens after a green verify, before the commit is proposed — one fix iteration, then the human decides.
+
+Only when the feature's `lenses:` field is non-empty — a feature naming no
+lenses spawns no specialist and goes straight to the commit proposal. Spawn
+the matched specialists IN PARALLEL, foreground, each with the feature file,
+the plan file, `docs/lenses/<slug>.md` and the working tree to review —
+`git diff HEAD` plus untracked paths from `git status --porcelain`, which it
+reads itself. A missing or malformed verdict line counts as `reject`. Any
+`reject` → ONE lens-fix iteration: a fresh fix subagent with the
+fix-subagent prompt above, the specialist findings VERBATIM standing in for
+the failure output; re-verify (a red here enters the ordinary verify-fix
+loop and its max-3 count — the lens-fix iteration is a separate, single
+budget); then re-spawn ALL matched specialists fresh — the diff changed, so
+every earlier `approve` is void. Still `reject` → the human decides,
+findings relayed VERBATIM, three routes: fix by hand and re-run the full
+pass; override — the session records `./bin/af spec evolve <ID>
+--discovered "lens <slug> override: \"<Code-time line or finding text>\" —
+<reason>"` inside the unit and commits (the quoted text is what the
+specialist matches; a bare override naming no finding suppresses nothing);
+or defer — `… --discovered "lens <slug> deferred: \"<finding text>\" —
+<where it lands>"`. The batch commit carries one trailer
+`Lens-Review: <slug>=<approve|fixed|overridden|deferred>[, …]`, absent when
+the feature names no lenses, each value that lens's verdict on the FINAL
+diff (`fixed` = rejected once, approved after the fix). Honest label: no
+gate checks the trailer's presence or format — best-effort session
+behaviour, proven once by the activation checkpoint, with a named promotion
+trigger: three observed omissions on lens-bearing commits make a
+pre-push/CI grep tracked work (a one-line check, its LOC named then), never
+a per-plan patch.
+
 At most 3 fix iterations, then STOP and report — red work is never committed.
 
 An iteration = one fix spawn + one re-run. Still red after 3: relay the
@@ -133,16 +166,21 @@ commit, and hand the decision to the human — fix by hand, re-plan, or set
 
 A feature is never marked done while checks or tests are red — on red the
 loop cannot even reach its own last step. The ONLY status write is
-`backlog → in-progress`, riding the first content commit. The implementer
-never commits; the session never commits without human approval.
+`backlog → in-progress`, riding the first content commit whose diff leaves
+every requirement `test:` command it activates green — when node-scoped test
+commands span batches, that is the last content commit (LOG 2026-09-12); the
+gate already says so — `check_tests` binds at in-progress and goes red on an
+earlier flip, so this wording matches the exit code. The implementer never
+commits; the session never commits without human approval.
 
 ## What is structural, what is prose
 
 - **Structural**: the F-002/F-003 walls the build calls — check exit codes
   (fail-closed), the gate at merge, CI re-running `af check --all --strict`.
 - **Prose + checkpoint + evidence (session-side)**: context minimalism, the
-  fresh-subagent discipline, the max-3 count. pytest pins these as content
-  tripwires; the activation checkpoint proves a fresh session fires them.
+  fresh-subagent discipline, the max-3 count, the lens review and its
+  `Lens-Review:` trailer. pytest pins these as content tripwires; the
+  activation checkpoint proves a fresh session fires them.
 - **Discovery phase**: the structural tier is the tests-pass CI alone — no
   hook, no gate, nothing for `af check` to judge. Proto-plan-first,
   test-first and the "Tests to write" refusal are prose + checkpoint

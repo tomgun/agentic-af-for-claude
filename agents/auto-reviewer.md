@@ -21,6 +21,10 @@ Hunt for:
   structural check, same standard the plan-review critic applies).
 - Scope creep beyond the feature file's own requirements.
 - Secrets or credentials in the diff.
+- Violations of the feature's lens docs: resolve each `lenses:` entry to
+  `docs/lenses/<slug>.md` yourself (read on demand, never pasted) and check
+  the diff against its `## Code-time` lines; a violation is a numbered
+  finding, and a `reject` when it breaks a `must:` or an ANTIPATTERNS rule.
 
 Never re-run `./bin/af check` — that already ran; you are the content-truth
 pass a mechanical check can't do. You never commit, never edit any file, and
