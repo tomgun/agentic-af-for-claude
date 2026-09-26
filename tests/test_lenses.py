@@ -174,3 +174,94 @@ def test_lenses_field_resolves_fail_closed(tmp_path):
     # real repo, library-level: the field is optional — every feature validates
     feats, errs = spec.load_features(REPO)
     assert feats and not errs and all(spec.validate(f) == [] for f in feats)
+
+
+def agent(name):
+    return (REPO / "agents" / f"{name}.md").read_text(encoding="utf-8")
+
+
+def ws(text):
+    """Collapse whitespace so line-wrapped pins match; case preserved."""
+    return re.sub(r"\s+", " ", text)
+
+
+def test_specialist_and_reviewer_contracts():
+    """R3. Genuinely asserts: the one parameterised specialist exists with
+    both targets' inputs, numbering, verdict vocabularies and fail-closed
+    clauses pinned; critic and advocate name the lens rule and keep their
+    platform-doc pin; the verifier's Feature lenses bullet sits inside the
+    Per requirement region after Platform fit and its untested-essentials
+    note rides the mutation-probe bullet; the auto-reviewer resolves lens
+    docs itself; ARCHITECTURE_PRINCIPLES names the second gated exception
+    under its cap; no agent or plan router drifts off five inputs. Cannot
+    assert: a specialist obeys its scope or a verifier writes the note (R5).
+    Breaks seen red: agents/specialist.md absent; verifier's bullet moved
+    below `Then: docs truthfulness`; `suppresses nothing` dropped from the
+    override grammar; `six inputs` written into commands/plan.md."""
+    raw = agent("specialist")
+    assert re.search(r"^name: specialist$", raw, re.M)
+    assert re.search(r"^tools: Read, Grep, Glob, Bash$", raw, re.M)
+    s = ws(raw)
+    for pin in ("one lens, one reviewer", "Fresh context",
+                "`lens: <slug>`", "`target: plan", "`target: diff`",
+                "the plan under review, the feature file, product/VISION.md, "
+                "docs/ANTIPATTERNS.md, docs/ARCHITECTURE_PRINCIPLES.md",
+                "`docs/lenses/<slug>.md`", "`docs/domain/<platform>.md`",
+                "five inputs", "self-enforced discipline",
+                "### Lens self-report", "`<slug>-1..n`", "`r<N>-<slug>-k`",
+                "blocker | major | minor", "suggested fix:",
+                "verdict: shippable | shippable-once-fixed | reject",
+                "counts as `reject` for your lens",
+                "`BASE...HEAD`", "`git diff HEAD`", "`git status --porcelain`",
+                "nothing to review", "## Code-time", "not re-raised",
+                "lens <slug> override:", "lens <slug> deferred:",
+                "suppresses nothing", "verdict: approve | reject",
+                "a missing verdict line entirely — as `reject`",
+                "never write files", "never commit",
+                "never merge a pull request"):
+        assert pin in s, pin
+    # one verdict line per target, and the diff clause is the auto-reviewer's
+    assert s.count("End with exactly one line:") == 2
+
+    for name in ("critic", "advocate"):
+        t = ws(agent(name))
+        assert "Lens docs:" in t, name
+        assert "one `specialist` reviewer per lens" in t, name
+        assert "do not read it" in t, name
+        assert "adds `docs/domain/<platform>.md`" in t, name  # F-018's pin kept
+
+    v = ws(agent("verifier"))
+    per_at, then_at = v.index("Per requirement:"), v.index("Then: docs truthfulness")
+    platform_at, lenses_at = v.index("Platform fit:"), v.index("Feature lenses:")
+    assert per_at < platform_at < lenses_at < then_at
+    bullet = v[lenses_at:then_at]
+    for pin in ("`lenses:` field", "`docs/lenses/<slug>.md` yourself",
+                "## Code-time", "cite any violated concept by name",
+                "A violation that breaks the `must:` is a mismatch",
+                "never silently dropped", "A named lens with no doc"):
+        assert pin in bullet, pin
+    assert v.count("cite any violated concept by name") == 3
+    probe_at = v.index("run at least one mutation probe")
+    assert per_at < probe_at < v.index("untested essentials:") < then_at
+    assert "never a verdict input" in v
+    assert "untested essentials: none" in v  # the pinned example block
+
+    a = ws(agent("auto-reviewer"))
+    hunt = a[a.index("Hunt for:"):a.index("Never re-run")]
+    assert "`lenses:` entry" in hunt and "`docs/lenses/<slug>.md` yourself" in hunt
+    assert "## Code-time" in hunt
+
+    doc = REPO / "docs" / "ARCHITECTURE_PRINCIPLES.md"
+    raw = doc.read_text(encoding="utf-8")
+    assert len(raw.encode("utf-8")) <= 8192, len(raw.encode("utf-8"))
+    d = ws(raw)
+    for pin in ("gated exception", "never stack", "`docs/lenses/`",
+                "the second", f"{LENS_BYTE_CAP}-byte per-doc cap",
+                "never by the critic or advocate"):
+        assert pin in d, pin
+
+    # five-input wording stays consistent across every agent and the router
+    for path in sorted((REPO / "agents").glob("*.md")) + [REPO / "commands" / "plan.md"]:
+        t = ws(path.read_text(encoding="utf-8"))
+        for drift in ("six inputs", "four inputs", "four-input"):
+            assert drift not in t, (path.name, drift)

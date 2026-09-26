@@ -25,7 +25,10 @@ which stays contextually gated (F-018 territory). The panel's always-on input
 budget is five: a sixth always-on input must displace one, never stack;
 matched platform docs (`docs/domain/`, F-018) are the gated exception —
 loaded only on a `platforms:` match and budgeted by their own 10240-byte
-per-doc cap.
+per-doc cap — and matched lens docs (`docs/lenses/`, F-023) the second:
+loaded only on a `lenses:` match, budgeted by a 6144-byte per-doc cap, and
+read by that lens's specialist reviewer alone, never by the critic or
+advocate.
 
 ## Coupling and cohesion
 
