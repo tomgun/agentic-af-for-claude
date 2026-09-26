@@ -633,3 +633,17 @@
   The budget change itself (checks.py MAX_HOOKS, CLAUDE.md, ci.yml, test_exactly_two_hooks)
   lands in the Stop hook's PR, this ADR being its LOG entry. Work: five `[idea]` lines tagged
   ADR-001, all evolutions (features 25/25).
+- 2026-09-26 [decision] Groom: F-024 queued (the only backlog feature; it was unqueued and
+  invisible on the dashboard — the live case the Ideas "second clause" line describes); the
+  ADR-001 F-020 evolution moved to the top of Ideas as the next promotion. Route decided
+  (human, 2026-09-26): the F-020 evolution RE-OPENS the shipped feature — `/af:spec F-020`
+  adds the light-loop requirements with a dated Notes entry (shipped_requirements rule), the
+  plan commit flips `shipped → in-progress` (status_flip needs an owned file in the diff, which
+  the plan's first content commit supplies), then /af:plan, /af:build and /af:done run in full
+  and the verifier re-flips it shipped with a fresh review. First re-open of a shipped feature
+  in this repo. Rejected: hand-driven `fix(F-020)` commits (the route every earlier evolution
+  took — too light for a route rewrite plus a pre-commit hook, a CI check and a checkpoint leg,
+  and it skips the plan panel and the verifier); retiring a feature to mint F-025 (no honest
+  retirement candidate today). Consequence for the queue: `af backlog queue` holds backlog
+  leaf features only, so a re-opened feature is "queued" by its in-progress status, not by a
+  Queue line — the dashboard's blocked/in-progress block is where it shows.
