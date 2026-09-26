@@ -575,3 +575,35 @@
   `test_never_done_on_red`'s substring ("riding the first content commit") holds; push
   discipline unchanged — branch pushed and PR opened only with the flip commit or later at
   head, `reverse_ownership` judging by HEAD-side status.
+- 2026-09-26 [decision] Reviewed the Kipinä CV-bank harness (`kipinasoftware/artificial-
+  septelligence-2026-intent-kttv`, built 2026-09-25 from one prompt on the Anthropic AI-native
+  SDLC playbook: intent.md → spec.md with MoSCoW tags and stable FR/SEC/UX/NFR IDs → plan.md
+  accepted before code → PR under a three-pass REVIEW.md) against VISION and ANTIPATTERNS, the
+  same shape as the 2026-09-23 ECC review. Verdict: strong artifacts, prose-tier enforcement.
+  What made it fast: requirement IDs travelling into plan rows, test names, commits and PR
+  bodies; a plan shaped for parallel humans (one blocking foundation step, lettered tracks with
+  named file ownership, one migration per PR, an optional Should tail per track, departures
+  recorded in the plan's own §8); a mandatory read-only reviewer subagent before every commit;
+  hermetic e2e (fresh DB and random password per run, production build on loopback, seeded demo
+  users, axe checks, a PDF leak test) behind one `npm run verify`; eight hooks with their own
+  self-test, graded block/ask by artifact owner, a fix mode that locks test files until a human
+  lifts it, no agent push ever. Corrected on inspection: the PR screenshots are NOT automated —
+  no committed script produces them, they are ad-hoc PNGs committed under docs/screenshots and
+  linked as raw blobs on the feature branch (alive only because branches are never deleted);
+  the UX skill's "screenshot attached" definition of done is checked by nothing. No CI, no
+  CODEOWNERS, branch protection unavailable on the plan; all 19 PRs merged with zero reviews
+  while REVIEW.md claims both exist (ANTIPATTERNS 5 drift). Adopted as `[idea]` intake via
+  groom, docs-tier or evolutions of shipped features, no new slot (features are 25/25 after
+  F-024): (1) the ux-usability lens and docs/domain/web-app.md carry the screenshot-per-changed-
+  screen rule and the hermetic e2e pattern, so a UI feature is TOLD to ship screenshots where
+  applicable; (2) /af:done puts a `Verified by: <command> → <result>` line and the verdict in
+  the PR body; (3) the implementer names the requirement ID in test names; (4) the planning
+  skill gains track-shaped plans for multi-human parallelism; (5) /af:auto gains a parallel mode
+  — the feature is the unit of parallelism (one branch, one PR, one owns set; disjoint owns is
+  the safety test, derivable before spawning), up to `wip_limit` features at once in
+  worktree-isolated agents, overlapping features wait for the earlier merge, the human still
+  merges; interactive /af:build stays serial because commit approval makes the human the
+  bottleneck twice. Rejected by rule: the fix-mode hook (hooks budget = 2, both taken; the
+  verify-fix loop already forbids weakening tests in prose — promote on observed abuse);
+  within-feature parallel implementers (shared files and branch → merge handling → engine
+  code). Full analysis is session work product; this entry is the durable trace.
