@@ -1,7 +1,7 @@
 ---
 id: "F-023"
 title: "Specialist lenses"
-status: "backlog"
+status: "in-progress"
 parent: null
 blocked: null
 personas: ["maintainer", "product-owner"]
@@ -36,6 +36,7 @@ Reviewer perspectives exist today at three altitudes but are generic and fixed: 
 - 2026-09-24 [Discovered] R5 leg (a) reworded at /af:plan (panel C12): the in-repo candidate is the first feature planned after F-023's PR MERGES in-progress with blocked: set — 'after F-023 ships' was circular, since shipping waits on this very leg (F-018 pattern); plan converged round 1: product/plans/F-023-plan.md
 - 2026-09-25 [Discovered] commit 1 LOC delta is +19 (2854 → 2873), not the plan's ≈16: check_lenses's 4-line docstring counts as code under count_loc; later units' budget arithmetic starts from 2873
 - 2026-09-26 [Discovered] follow-up for F-007: docs/plugin.md:34 names the agent roster as 4 (critic, advocate, verifier, auto-reviewer); agents/specialist.md makes it 5 — the plan's Scope said no doc names a count to fix, that row does; F-007's doc, not this PR's
+- 2026-09-26 [Discovered] unit 6: the spec-writing lens step is numbered 5b (after Owns skeleton), not the plan's 4b — its testing recommendation keys on owns.tests, which the interview elicits at step 5; R4's wording (asks the lens question, recommends testing) is unaffected
 
 ## Acceptance review
 

@@ -22,6 +22,29 @@ human accepts by merging.
    no verifier spawn, no flip. Red is a build problem; /af:done is not
    where building happens (no fix loop — that is `/af:build`'s job, the
    bounded verify-fix loop lives there, not here).
+2b. **Specialist diff panel** (F-023): only when the feature's `lenses:`
+   field is non-empty — a feature naming no lenses goes straight to step 3.
+   Spawn one `specialist` subagent (`lens: <slug>`, `target: diff`) per
+   matched lens IN PARALLEL, foreground, each with the feature file, the
+   plan file, `docs/lenses/<slug>.md` and the range `BASE...HEAD` (`BASE` =
+   `origin/main` when an `origin` remote exists, else `main`), which it
+   reads itself. A missing or malformed verdict line counts as `reject`.
+   Any `reject` → relay the findings VERBATIM and STOP: no manual
+   re-verification, no verifier spawn, no flip, and no fix loop here (the
+   kept rule — fixing is `/af:build`'s job). The panel sits before step 3
+   so the human's manual re-verification is never spent on a build a
+   `reject` sends back. The landing, two human routes: (i) fix by hand on
+   the feature branch, `./bin/af check --all --strict` green, commit with a
+   `Lens-Review:` trailer, re-run `/af:done`; (ii) record the decision —
+   `./bin/af spec evolve <ID> --discovered "lens <slug> override:
+   \"<Code-time line or finding text>\" — <reason>"` or `… --discovered
+   "lens <slug> deferred: \"<finding text>\" — <where it lands>"` —
+   committed, then re-run `/af:done`; the specialist honors the recorded
+   line, so the re-run passes on that finding. A fix large enough to need
+   an implementer is a re-plan item: `/af:plan` adds a `## Commits` entry,
+   which gives `/af:build` a unit, and the `implementing` skill's per-unit
+   lens review runs there. This panel GATES; the verifier's `Feature
+   lenses:` bullet (step 4) RECORDS — the fourth commit-stage lens point.
 3. **Manual re-verification**: each `manual: true` requirement is re-verified
    with the human BEFORE the verifier spawn; outcomes are collected verbatim
    and passed in the spawn prompt. No human answer = unconfirmed → the
@@ -65,10 +88,11 @@ constitution; the flip commit is never made without it.
   flip-own-features, wip limit. CI re-runs the requirement tests
   (`af check --all --strict`).
 - **Prose + checkpoint + evidence (session-side)**: everything above — the
-  ordering, the stop-on-red, the one-writer rule, the manual protocol.
-  pytest pins these as content tripwires; the activation checkpoint proves
-  a fresh session fires them; the committed review is the file evidence
-  that the verifier actually ran (a skipped invocation is detectable).
+  ordering, the stop-on-red, the specialist diff panel and its stop, the
+  one-writer rule, the manual protocol. pytest pins these as content
+  tripwires; the activation checkpoint proves a fresh session fires them;
+  the committed review is the file evidence that the verifier actually ran
+  (a skipped invocation is detectable).
 - **Named residual**: post-review edits to the feature file ITSELF (e.g.
   softening a `must:`) escape both the session staleness check and the
   gate's mirror of it — accepted residual, owned by human merge review.
@@ -96,11 +120,15 @@ What differs per feature, honestly labelled: the reviewed-sha is that
 feature's own head recorded before its review+flip commit (the graduation
 base cannot be it — no harvested file exists there, and the gate refuses a
 reviewed-sha at which the feature file is absent); no plan file exists and
-the verifier is told so; `check_tests` runs only in-progress/shipped nodes,
-so step 2's `af check --all --strict` does not execute a backlog feature's
-own `test:` nodes — they ran at harvest time, run as the verifier's
-mutation probes, and execute under the wall from the flip commit on, which
-is why the post-flip check is the full `./bin/af check --all --strict`. A
+the verifier is told so, as is the specialist — step 2b runs per feature
+naming `lenses:` over the graduation PR's `BASE...HEAD`, a range that is
+never empty (the harvest route runs on a branch off `main` by router
+precondition (c); an empty diff is the specialist's `reject` regardless);
+`check_tests` runs only in-progress/shipped nodes, so step 2's `af check
+--all --strict` does not execute a backlog feature's own `test:` nodes —
+they ran at harvest time, run as the verifier's mutation probes, and
+execute under the wall from the flip commit on, which is why the post-flip
+check is the full `./bin/af check --all --strict`. A
 `mismatch` leaves the feature `backlog`, its review committed as evidence,
 and the run continues with the next ID. After the last feature the starter
 is retired (a dated Notes line satisfies the gate's retire rule) and the

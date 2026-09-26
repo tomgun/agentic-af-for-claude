@@ -22,6 +22,13 @@ JSON handoff and let the backend refuse anything schema-invalid.
 5. **Owns skeleton** — where code, tests, docs will live (globs from repo root;
    trailing `/` = dir/**). Criterion: plausible paths in THIS repo's layout;
    empty lists are legal while status is backlog.
+5b. **Lenses** — which perspectives (≤3) should review this feature's plan
+   and diffs: list the `intent:` line of every existing `docs/lenses/*.md`,
+   then the catalog table in `docs/spec-format.md` for anything unseeded (an
+   unseeded slug is JIT-generated at `/af:plan`, human-confirmed first);
+   recommend `testing` for every feature whose `owns.tests` is non-empty —
+   the human may decline; omit the field honestly. Criterion: each chosen
+   lens names a concern this feature's `must:` lines can violate.
 6. **Open questions** — anything unanswered. Criterion: each lands verbatim in
    `blocked:` — an open question in `blocked:` is a feature; the same question
    resolved by your guess is a defect.
@@ -56,6 +63,7 @@ deterministic subject, a test this feature's own plan creates.
   "title": "short noun phrase",
   "personas": ["optional"],
   "platforms": ["optional"],
+  "lenses": ["optional — at most three recommended"],
   "area": "optional relative subfolder",
   "parent": "optional F-NNN",
   "blocked": "optional — the open questions, verbatim",

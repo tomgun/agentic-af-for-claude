@@ -265,3 +265,94 @@ def test_specialist_and_reviewer_contracts():
         t = ws(path.read_text(encoding="utf-8"))
         for drift in ("six inputs", "four inputs", "four-input"):
             assert drift not in t, (path.name, drift)
+
+
+def surface(*rel):
+    return (REPO.joinpath(*rel)).read_text(encoding="utf-8")
+
+
+def test_altitudes_wired():
+    """R4. Genuinely asserts: the planning skill loads lens docs, requires
+    the self-report, seats specialists in the same parallel message, names
+    >3 lenses a tradeoff, exempts lens docs from staleness and keeps F-022's
+    accepting-set literal; the retired `--panel` literal is gone from every
+    router, skill and doc surface; the implementing template carries ONE
+    indented Feature lenses line while its pinned counts hold (five inputs,
+    ten code-quality lines, five security lines, one for-depth heading); the
+    `Lens review:` line is full-line identical in router and skill, with the
+    fix iteration, full re-spawn, human decision, trailer, override grammar,
+    best-effort label and amended flip wording present; the completing skill
+    places the specialist diff panel before the verifier and the done router
+    names it; /af:auto's stop and the lens review share ONE bullet; the
+    spec-writing skill asks the lens question, recommends `testing` and
+    carries `lenses` in its JSON handoff; the three workflow rows name the
+    step. Cannot assert: any of it fires (R5). Breaks seen red: the
+    completing skill and done router without the panel (unit-6 baseline);
+    `--panel` re-inserted into docs/workflow.md; the auto bullet's
+    `STOP THE RUN` moved to the next paragraph; the Feature lenses line
+    re-indented to column 0 as a `- ` input; `"lenses"` dropped from the
+    spec-writing JSON block."""
+    from tests.test_build_command import ROUTER, SKILL, pinned, template
+
+    p = ws(surface("skills", "planning", "SKILL.md"))
+    for pin in ("`docs/lenses/<slug>.md`", "### Lens self-report",
+                "one `specialist`", "SAME parallel message",
+                "More than three matched lenses", "`r<N>-<slug>-k`",
+                "`r2-simplicity-1`", "exempt from the 90-day",
+                "critic and every specialist reviewer "
+                "`shippable | shippable-once-fixed`, advocate `yes | qualified yes`"):
+        assert pin in p, pin
+
+    swept = ([REPO / "CLAUDE.md"] + sorted((REPO / "commands").glob("*.md"))
+             + sorted((REPO / "skills").glob("**/*.md"))
+             + sorted((REPO / "docs").glob("**/*.md")))
+    for path in swept:
+        assert "--panel" not in path.read_text(encoding="utf-8"), path.relative_to(REPO)
+
+    lines = template().splitlines()
+    lens = [ln for ln in lines if "Feature lenses" in ln]
+    assert len(lens) == 1 and lens[0][0] == " " and not lens[0].lstrip().startswith("- "), lens
+    assert sum(ln.startswith("- ") for ln in lines) == 5
+    assert sum(ln.lstrip().startswith("- ") and ln.endswith("(docs/CODE_QUALITY.md)")
+               for ln in lines) == 10
+    assert sum(ln.lstrip().startswith("- ") and ln.endswith("(docs/SECURITY_PRINCIPLES.md)")
+               for ln in lines) == 5
+    assert sum("for depth:" in ln for ln in lines) == 1
+    assert pinned(SKILL, "Lens review:") == pinned(ROUTER, "Lens review:")
+    i = ws(SKILL)
+    for pin in ("one fix iteration", "re-spawn ALL matched specialists",
+                "the human decides", "Lens-Review:", "lens <slug> override:",
+                "no gate checks the trailer"):
+        assert pin in i, pin
+    for name, text in (("router", ROUTER), ("skill", SKILL)):
+        assert "every requirement `test:` command it activates green" in ws(text), name
+
+    c = ws(surface("skills", "completing", "SKILL.md"))
+    assert c.index("Specialist diff panel") < c.index("spawn the `verifier`")
+    for pin in ("`target: diff`", "`BASE...HEAD`", "counts as `reject`",
+                "relay the findings VERBATIM and STOP", "re-run `/af:done`",
+                "lens <slug> override:", "lens <slug> deferred:", "never empty"):
+        assert pin in c, pin
+    d = ws(surface("commands", "done.md"))
+    assert d.index("specialist diff panel") < d.index("spawn the `verifier`")
+    assert "`BASE...HEAD`" in d and "re-run `/af:done`" in d
+
+    auto = surface("commands", "auto.md").splitlines()
+    start = next(n for n, ln in enumerate(auto) if "**Lens review**" in ln)
+    end = start + 1
+    while end < len(auto) and auto[end].startswith("     "):  # continuation lines only
+        end += 1
+    bullet = ws(" ".join(auto[start:end]))
+    assert "STOP THE RUN" in bullet and "one fix iteration" in bullet, bullet
+
+    raw = surface("skills", "spec-writing", "SKILL.md")
+    s = ws(raw)
+    assert "**Lenses**" in s and "recommend `testing`" in s and "`owns.tests` is non-empty" in s
+    handoff = re.search(r"```json\n(.*?)```", raw, re.S).group(1)
+    assert '"lenses"' in handoff
+
+    rows = {ln.split(" | ")[0]: ln for ln in surface("docs", "workflow.md").splitlines()
+            if ln.startswith("| `/af:")}
+    assert "lenses" in rows['| `/af:spec` or `/af:spec "an idea"`']
+    assert "Lens-Review:" in rows["| `/af:build F-NNN`"]
+    assert "`specialist`" in rows["| `/af:done F-NNN`"]
