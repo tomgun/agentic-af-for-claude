@@ -8,6 +8,7 @@ and substring presence — never prose-quality grading, never a claim that a
 session obeys them. Whether a planner LOADS a lens doc, a specialist actually
 REVIEWS through it, or a verifier CITES a lens concept is R5-checkpoint +
 verifier + human territory — existence is never activation."""
+import re
 import sys
 from pathlib import Path
 
@@ -16,6 +17,103 @@ sys.path.insert(0, str(REPO))
 
 from af_lib import checks, spec, specgen  # noqa: E402
 from tests.test_checks import mini_repo, write  # noqa: E402
+
+
+LENS_DIR = REPO / "docs" / "lenses"
+# R1's closed seed list and the catalog's 13 slugs, exact basenames; the four
+# `none` slugs are the anti-mirror rule (their code-time lines already ride
+# every implementer spawn), applied directory-wide so a JIT doc obeys it too
+LENS_SEEDS = ("simplicity", "ux-usability", "resilience", "testing")
+CATALOG = LENS_SEEDS + ("architecture", "product-value", "security",
+                        "performance", "type-safety", "data", "observability",
+                        "api-compat", "privacy")
+NO_CODE_TIME = ("simplicity", "architecture", "product-value", "security")
+LENS_KEYS = ("lens", "intent", "generated", "model", "sources")
+LENS_BYTE_CAP = 6144
+
+
+def lens_catalog():
+    """The `## Lens docs` table of docs/spec-format.md as
+    {slug: (intent, code-time cell)} — the one source of truth for both."""
+    raw = (REPO / "docs" / "spec-format.md").read_text(encoding="utf-8")
+    # the section embeds the fenced template, whose `## Plan-time` line is
+    # not a heading: skip the fence before cutting at the next heading
+    section = raw.split("## Lens docs", 1)[1].split("```", 2)[2].split("\n## ", 1)[0]
+    rows = re.findall(r"^\| `([a-z-]+)` \| (.+?) \| (none|yes) \|$", section, re.M)
+    return {slug: (intent, cell) for slug, intent, cell in rows}
+
+
+def lens_shape(doc, intents):
+    """Design §1's per-doc shape predicate as the list of violations (empty
+    = on shape) so one assertion names every break; `intents` is the
+    catalog's slug → intent map, asserted verbatim when the slug has a row."""
+    slug, raw = doc.stem, doc.read_text(encoding="utf-8")
+    bad = []
+    if len(raw.encode("utf-8")) > LENS_BYTE_CAP:
+        bad.append(f"over {LENS_BYTE_CAP} bytes")
+    m = re.match(r"---\n(.*?)\n---\n(.*)", raw, re.S)
+    if not m:
+        return bad + ["no frontmatter block"]
+    fm, body = m.groups()
+    bad += [f"frontmatter lacks {k}:" for k in LENS_KEYS
+            if not re.search(rf"^{k}: \S", fm, re.M)]
+    if not re.search(rf"^lens: {re.escape(slug)}$", fm, re.M):
+        bad.append("lens: is not the basename")
+    if not re.search(r"^sources: \[.+\]$", fm, re.M):
+        bad.append("sources: is not a non-empty inline list")
+    intent = re.search(r"^intent: (.+)$", fm, re.M)
+    if slug in intents and (not intent or intent.group(1) != intents[slug]):
+        bad.append("intent: is not the catalog row verbatim")
+    heads = re.findall(r"^## (.*)$", body, re.M)
+    if heads not in (["Plan-time"], ["Plan-time", "Code-time"]):
+        return bad + [f"## headings {heads}, not Plan-time(, Code-time)"]
+    parts = re.split(r"^## .*$", body, flags=re.M)
+    plan = [l for l in parts[1].splitlines() if l.strip()]
+    n = sum(l.startswith("- ") for l in plan)
+    if not 3 <= n <= 7:
+        bad.append(f"{n} plan-time questions, not 3-7")
+    stray = [l for l in plan
+             if not l.startswith(("- ", " ", "Depth:", "Self-report:"))]
+    if stray:
+        bad.append(f"stray plan-time lines {stray}")
+    report = [i for i, l in enumerate(plan) if l.startswith("Self-report:")]
+    if report != [len(plan) - 1]:
+        bad.append("Self-report: is not exactly one line, the last of Plan-time")
+    depth = [i for i, l in enumerate(plan) if l.startswith("Depth:")]
+    if len(depth) > 1 or (depth and report and depth[0] > report[0]):
+        bad.append("Depth: is not one line placed before Self-report:")
+    if slug == "simplicity" and not depth:
+        bad.append("simplicity lacks its Depth: line")
+    if len(heads) == 2:
+        if slug in NO_CODE_TIME:
+            bad.append(f"{slug} carries a ## Code-time section")
+        code = [l for l in parts[2].splitlines() if l.strip()]
+        if not 3 <= len(code) <= 5:
+            bad.append(f"{len(code)} code-time lines, not 3-5")
+        end = f"(docs/lenses/{slug}.md)"
+        off = [l for l in code if not (l.startswith("- ") and l.endswith(end))]
+        if off:
+            bad.append(f"code-time lines off format {off}")
+    return bad
+
+
+def test_seeds_and_catalog_shaped():
+    """R1. Genuinely asserts: the four seeds exist; EVERY docs/lenses/*.md
+    is on Design §1's shape (a JIT doc fails from the moment it lands); the
+    catalog carries all 13 slugs with `none` for exactly the four pinned.
+    Cannot assert: question quality or currency (human PR review), or that
+    a planner loads a doc (R5). Breaks seen red against lens_shape: a
+    ## Code-time section on simplicity; two code-time lines; a code-time
+    line without its pointer; Depth: after Self-report:; a second
+    Self-report:; an intent: off the catalog row; a stray `### ` heading."""
+    catalog = lens_catalog()
+    assert set(CATALOG) <= set(catalog), sorted(set(CATALOG) - set(catalog))
+    assert {s for s, (_, c) in catalog.items() if c == "none"} == set(NO_CODE_TIME)
+    intents = {s: i for s, (i, _) in catalog.items()}
+    for slug in LENS_SEEDS:
+        assert (LENS_DIR / f"{slug}.md").is_file(), slug
+    for doc in sorted(LENS_DIR.glob("*.md")):
+        assert lens_shape(doc, intents) == [], doc.name
 
 
 def lens_feature(fid, status, lenses):
