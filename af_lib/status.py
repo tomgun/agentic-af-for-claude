@@ -14,7 +14,7 @@ from af_lib import backlog, checks, init, spec
 
 GH_TIMEOUT = 3
 SCAN_BUDGET = GH_TIMEOUT  # the bound gh already earned for the same hang risk
-LIVE = ("backlog", "in-progress")
+ACTIVE = ("backlog", "in-progress")  # neither shipped nor retired: rendered elsewhere, competes for PRs
 NO_BASE = "no main or master branch"  # honest limit: no config key for other defaults
 PROTO_GLOB = "????-??-??-proto-*.md"
 _DECISION_RE = re.compile(r"^- \d{4}-\d{2}-\d{2} ")
@@ -41,26 +41,25 @@ def _head_line(root) -> str:
     """`af status @ <branch> <sha> · last <age>: <subject>`; the fragment stays
     inside the header so blocked lines still follow it directly (R2)."""
     try:
-        head = (f"af status @ {_git(root, 'rev-parse', '--abbrev-ref', 'HEAD')} "
-                f"{_git(root, 'rev-parse', '--short', 'HEAD')}")
-        ts, subject = _git(root, "log", "-1", "--format=%ct%x09%s").split("\t", 1)
+        branch = _git(root, "rev-parse", "--abbrev-ref", "HEAD")
+        sha, ts, subject = _git(root, "log", "-1", "--format=%h%x09%ct%x09%s").split("\t", 2)
     except Exception:
         return "af status @ (no git)"
     subject = _line(subject)
-    return (f"{head} · last {_age(int(ts))}: "
+    return (f"af status @ {branch} {sha} · last {_age(int(ts))}: "
             + (subject if len(subject) <= 60 else subject[:59] + "…"))
 
 
 def _worktrees(root) -> list:
     """(path, branch, is_current, is_linked) per checkout on a branch; detached and
     prunable records are skipped, locked ones kept (still the human's to judge)."""
-    here = Path(_git(root, "rev-parse", "--show-toplevel")).resolve()
+    here = Path(_git(root, "rev-parse", "--show-toplevel"))
     out = []
     for i, block in enumerate(_git(root, "worktree", "list", "--porcelain").split("\n\n")):
         fields = dict((ln.split(" ", 1) + [""])[:2] for ln in block.splitlines())
         if "branch" in fields and not {"detached", "prunable"} & fields.keys():
             out.append((fields["worktree"], fields["branch"][len("refs/heads/"):],
-                        Path(fields["worktree"]).resolve() == here, i > 0))
+                        Path(fields["worktree"]) == here, i > 0))
     return out
 
 
@@ -73,10 +72,11 @@ def _branches(root, *args) -> list:
 
 
 def _features_at(root, base, branch) -> list:
-    """(id, status) per feature file the branch adds or changes against base; a file
-    whose blob or frontmatter is broken is skipped, never the branch or the scan (R4)."""
+    """(id, status) per feature file the branch adds or changes against base, a rename
+    seen as D + A so the new path is always read; a path whose blob or frontmatter is
+    broken is skipped, never the branch or the scan (R4)."""
     out = []
-    for path in _git(root, "diff", "--name-only", f"{base}...{branch}",
+    for path in _git(root, "diff", "--name-only", "--no-renames", f"{base}...{branch}",
                      "--", "product/features/").splitlines():
         try:
             data, err = spec.parse_frontmatter(_git(root, "show", f"{branch}:{path}"))
@@ -95,12 +95,11 @@ def _refs(root):
     complete scan, else why it could not say — never collapsed into "nothing elsewhere"."""
     records, removable, note, deadline = [], [], None, time.monotonic() + SCAN_BUDGET
     try:
-        found = {b for b, _ in _branches(root, "refs/heads/main", "refs/heads/master")}
-        base = next((b for b in ("main", "master") if b in found), None)
-        if base is None:
-            return records, removable, NO_BASE
         every = _branches(root, "refs/heads/")
         dates = dict(every)
+        base = next((b for b in ("main", "master") if b in dates), None)
+        if base is None:
+            return records, removable, NO_BASE
         unmerged = [b for b, _ in _branches(root, "refs/heads/", f"--no-merged={base}")]
         worktrees = _worktrees(root)
         current = next((b for _, b, cur, _ in worktrees if cur), None)
@@ -178,51 +177,65 @@ def _plan_position(root, fid):
     return "planned"
 
 
-def _pr_number(root, f, prs):
-    rel = checks._rel(f.path, root)
-    globs = [g for _, g in checks._owns_globs(f)]
-    for pr in prs:
-        files = pr.get("files") if isinstance(pr, dict) else None
-        for entry in files or []:
-            p = entry.get("path") if isinstance(entry, dict) else None
-            if isinstance(p, str) and (
-                    p == rel or any(checks.glob_hits(g, p) for g in globs)):
-                return pr.get("number")
-    return None
+def _attribute(root, features, prs) -> dict:
+    """{feature path: PR number} (the path is the identity load_features guarantees;
+    an id may be schema-invalid and still render), decided once before precedence
+    and only among active features: every one whose own file the PR touches; else
+    the sole one whose owns globs hit; globs shared by several attribute to nobody.
+    gh's first PR wins."""
+    active = [(f, checks._rel(f.path, root), [g for _, g in checks._owns_globs(f)])
+              for f in features if f.status in ACTIVE]
+    out = {}
+    for pr in prs or []:
+        files = {e.get("path") for e in (pr.get("files") or [])
+                 if isinstance(e, dict) and isinstance(e.get("path"), str)} \
+            if isinstance(pr, dict) else set()
+        hits = [f for f, own, _ in active if own in files]
+        if not hits:
+            hits = [f for f, _, globs in active
+                    if any(checks.glob_hits(g, p) for g in globs for p in files)]
+            hits = hits if len(hits) == 1 else []
+        for f in hits:
+            out.setdefault(f.path, pr.get("number"))
+    return out
 
 
-def _position(root, f, prs):
+def _position(root, f, pr):
     """Pinned total precedence: awaiting-human > awaiting-merge > building >
-    plan-approved > planned > counts-only. PR rule scoped to non-shipped/retired."""
+    plan-approved > planned > counts-only; `pr` is the number _attribute decided."""
     if f.blocked is not None:
         return "awaiting-human", None
-    if f.status in ("shipped", "retired"):
+    if f.status not in ACTIVE:
         return None, None
-    if prs:
-        n = _pr_number(root, f, prs)
-        if n is not None:
-            return "awaiting-merge", n
+    if pr is not None:
+        return "awaiting-merge", pr
     if f.status == "in-progress":
         return "building", None
-    if f.status == "backlog":
-        return _plan_position(root, f.id), None
-    return None, None
+    return _plan_position(root, f.id), None
 
 
-def _queue_line(doc, kinds):
+def _queue_line(doc, kinds, features):
     """First live ## Queue entry — parsing and grammar live in af_lib.backlog
     (F-010: ONE parser, status only renders); empty vs missing-section are
-    distinct — drift is visible, never silent."""
+    distinct, and an empty queue names what groom could queue (R8)."""
     if not doc.has_queue:
         return "queue: no ## Queue section in BACKLOG.md"
     for e, k in zip(doc.queue, kinds):
         if k == "live":
             return f"queue top: {e.id} — {_line(e.title)}"
-    return "queue: empty (all stale, malformed, or none)"
+    # no live entry ⇒ no entry names a backlog feature (classify's definition), so all are unqueued
+    unqueued = sorted(_line(f.id) for f in features if f.status == "backlog")
+    parts = [f"unqueued {', '.join(unqueued[:3])}"
+             + (f" +{len(unqueued) - 3}" if len(unqueued) > 3 else "")] if unqueued else []
+    if doc.ideas:
+        parts.append(f"ideas {len(doc.ideas)}")
+    if not parts:
+        return "queue: empty (all stale, malformed, or none)"
+    return f"queue: empty · {' · '.join(parts)} → /af:groom"
 
 
 def _health_line(doc, kinds):
-    """One fail-soft BACKLOG-health line (F-010 C4): dead references and
+    """One fail-soft BACKLOG-health line: dead references and
     malformed ## Queue lines need a groom — the blocking exit codes live in
     `af backlog`, the dashboard only reports. Stale is designed-normal
     (sweep exists for it) and never triggers; healthy -> no line at all."""
@@ -234,7 +247,7 @@ def _health_line(doc, kinds):
 
 
 def _hooks_line(root, features):
-    """Existence-level probe, reports only. Legs (F-007 R6): (1) hooksPath;
+    """Existence-level probe, reports only. Legs: (1) hooksPath;
     (2) hooks/hooks.json parses IF PRESENT — the framework repo carries it,
     adopting repos get their Claude hooks inside the installed plugin, so
     absence is their correct state, while a present-but-corrupt file still
@@ -242,7 +255,7 @@ def _hooks_line(root, features):
     enabledPlugins["af@agentic-af"] entry). Leg 3 is registration intent, a
     knowingly weaker claim than the pre-F-007 settings hooks block (one
     install confirmation stands between intent and firing — docs/status.md).
-    Pending-suffix derived from F-006's loaded status (C6)."""
+    Pending-suffix derived from F-006's loaded status."""
     try:
         hookspath = _git(root, "config", "core.hooksPath")
     except Exception:
@@ -375,7 +388,8 @@ def _discovery_status(root) -> str:
         groups.append(["WIP"] + building)
     open_for = [f"  {_line(slug)}: {_line(q)}" for _, slug, p in plans for q in _open_lines(p)]
     if open_for:
-        groups.append(["Open for you"] + open_for)
+        groups.append([f"Open for you ({len(open_for)})"] + open_for + [
+            "  (answer: strike, check, or remove the line in the commit that resolves it)"])
     log = Path(root) / "product" / "decisions" / "LOG.md"
     decisions = sum(1 for ln in log.read_text(encoding="utf-8", errors="replace").splitlines()
                     if _DECISION_RE.match(ln)) if log.is_file() else 0
@@ -403,7 +417,8 @@ def build_status(root, verbose=False) -> str:
         return _discovery_status(root)
     features, errors = spec.load_features(root)
     prs = _gh_prs(root)
-    derived = [(f,) + _position(root, f, prs) for f in features]
+    attributed = _attribute(root, features, prs)
+    derived = [(f,) + _position(root, f, attributed.get(f.path)) for f in features]
 
     def ids(pos):
         return [f.id for f, p, _ in derived if p == pos]
@@ -426,7 +441,7 @@ def build_status(root, verbose=False) -> str:
     if plan_parts:
         out.append(" · ".join(plan_parts))
     records, removable, note = _refs(root)
-    elsewhere = [r for r in records if r[1] in LIVE]
+    elsewhere = [r for r in records if r[1] in ACTIVE]
     if elsewhere or (note and note != NO_BASE):  # a trunk-default repo gets no line, --where says why
         frags = [_ref_fragment(r) for r in elsewhere[:3]]
         if len(elsewhere) > 3:
@@ -441,7 +456,7 @@ def build_status(root, verbose=False) -> str:
         f"{s} {sum(1 for f in features if f.status == s)}" for s in spec.STATUSES))
     doc = backlog.parse(root)
     kinds = backlog.classify(doc, features)
-    out.append(_queue_line(doc, kinds))
+    out.append(_queue_line(doc, kinds, features))
     health = _health_line(doc, kinds)
     if health:
         out.append(health)

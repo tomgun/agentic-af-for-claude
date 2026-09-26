@@ -26,7 +26,7 @@ render, announced in the header — never a silent switch.
 | building | `building (N): F-NNN, ...` | any |
 | awaiting-merge | `awaiting-merge (N): F-NNN (#PR), ...` | any |
 | plans | `planned: F-NNN, ... · plan-approved: F-NNN, ...` (an empty half is omitted) | any |
-| worktrees | `worktrees (N): <fragment> · <fragment> · <fragment> · +M more: af status -v` — N = features elsewhere, fragments `F-NNN <status> @ <worktree path>` (worktree-backed, first) then `F-NNN <status> @ branch <name>` (bare), each group newest-first by commit date, capped at three; a scan note (`scan cut after N of M branches (3s)`, `local branch scan failed`) is the last fragment. Every id, status, path and branch name passes the one-line sanitizer. `--verbose` keeps the capped line and adds `  <fragment> — <age>` for every record | any backlog / in-progress feature on an unmerged local branch other than the current one, or a scan note — see [worktrees](#worktrees-and-removable-the-local-branch-scan) |
+| worktrees | `worktrees (N): <fragment> · <fragment> · <fragment> · +M more: af status -v` — N = features elsewhere; fragments `F-NNN <status> @ <worktree path>` (worktree-backed, first) then `F-NNN <status> @ branch <name>` (bare), each group newest-first, capped at three, a scan note last; every fragment passes the one-line sanitizer | see [the local-branch scan](#worktrees-and-removable-the-local-branch-scan) |
 | removable | `removable (N): <path> — git worktree remove <path> · ...` — linked worktrees whose branch is already merged into main, newest-first by the branch's commit date; the command is quoted, never run | any — never the main checkout, the current checkout, or a prunable record |
 | counts | `backlog N · in-progress N · shipped N · retired N` | always |
 | queue | see queue grammar below | always |
@@ -42,8 +42,16 @@ render, announced in the header — never a silent switch.
 
 - `blocked:` set → **awaiting-human** (surfaced first, question on one line, any status)
 - `shipped` / `retired` → by-status counts only (never awaiting-merge)
-- open PR whose changed files include the feature's file or hit its `owns` globs
-  → **awaiting-merge** (with the PR number)
+- open PR attributed to the feature → **awaiting-merge** (with the PR number).
+  Attribution is decided once per PR, before precedence, among features that are
+  neither shipped nor retired: every such feature whose own file the PR touches is
+  attributed — so a PR carrying a `[Discovered]` follow-up into another feature's
+  file renders that feature awaiting-merge too, the honest consequence of status
+  changes riding inside the PR; with no own-file hit, the sole such feature whose
+  `owns` globs hit any changed file; a PR hitting only globs shared by several such
+  features attributes to none of them. gh's first PR wins per feature. A blocked
+  feature keeps its PR (awaiting-human wins the render) and the PR is never
+  re-attributed to another feature
 - `in-progress` → **building**
 - `backlog` with `product/plans/<id>-plan.md` → **plan-approved** only when the
   plan's `## Review` section contains a `verdict:` token — the token's VALUE is
@@ -70,8 +78,7 @@ while the feature lived in another worktree). One git scan per render feeds
 - **Worktrees**: `git worktree list --porcelain`. A `detached` or `prunable` record
   (directory gone) is never listed anywhere; a `locked` one is listed as usual —
   another session's lock on a merged branch is still the human's to judge. The main
-  checkout (first porcelain record) is never `removable`, nor is the current one
-  (paths compared resolved on both sides, so a symlinked root is the same checkout).
+  checkout (first porcelain record) is never `removable`, nor is the current one.
 - **Features at a ref**: per unmerged branch, `git diff --name-only <base>...<branch>
   -- product/features/`, each file read at the ref through the one frontmatter parser.
   A file whose blob is gone or whose frontmatter does not parse is skipped — the rest
@@ -110,11 +117,19 @@ Queue parsing is owned by `af_lib/backlog.py` (F-010) — the ONE parser shared
 with `af backlog`; status only renders, it carries no grammar of its own. The
 queue top is the first entry under `## Queue` in `product/BACKLOG.md` matching
 `N. F-NNN — title` (em dash) whose feature is still `backlog` on disk (stale
-and dead entries skipped). Three distinct outputs — drift is visible, never silent:
+and dead entries skipped). Four distinct outputs — drift is visible, never silent:
 
 - `queue top: F-NNN — title` — a live entry found
+- `queue: empty · unqueued F-NNN, F-NNN, F-NNN +N · ideas N → /af:groom` — section
+  exists, no live well-formed entry, and there is something to groom: `unqueued` =
+  every `backlog`-status feature, sorted, three ids then ` +N`; `ideas` = the `## Ideas`
+  entry count; an empty part is omitted. No live entry means no Queue entry names a
+  backlog feature (by `classify`'s definition a stale entry names a feature that has
+  left backlog and a dead entry names no feature at all), so every backlog feature is
+  unqueued — nothing parked can hide behind a stale or dead entry
 - `queue: empty (all stale, malformed, or none)` — section exists, no live
-  well-formed entry (an entry not matching the grammar counts as malformed)
+  well-formed entry (an entry not matching the grammar counts as malformed), no
+  backlog feature and no idea
 - `queue: no ## Queue section in BACKLOG.md` — section (or file) missing
 
 Health line (fail-soft): when the parse finds dead references (a Queue entry
@@ -196,7 +211,7 @@ work`, the `Trail`/`CI`/`Test`/`Checks` block, and the graduate line.
 | header | `af status @ <branch> <short-sha> — DISCOVERY phase`, then `  no specs, no owns gates · tests-pass CI is the only wall` | always |
 | `Recent work` | up to three proto-plans, newest first by filename date then name, `  <date>  <slug>` | any proto-plan |
 | `WIP` | `  <date>  <slug>` padded to a column, then `(uncommitted)`, for every proto-plan untracked or modified per `git status --porcelain -- product/plans` — a task commits plan + tests + code together, so an uncommitted plan is a task started and not landed | any |
-| `Open for you` | `  <slug>: <line>` for every non-blank line under a proto-plan's `## Open` heading (to the next `## ` or EOF) — lines starting `~~` (struck) or `- [x]` (checked) are answered and skipped, and everything inside a fenced ``` block is skipped, so a STOP's one-line failure summary renders as one item, not its tail. This is the discovery-phase `blocked:`; answering = striking, checking, or removing the line in the commit that resolves it | any |
+| `Open for you (N)` | N = open items, then `  <slug>: <line>` for every non-blank line under a proto-plan's `## Open` heading (to the next `## ` or EOF) — lines starting `~~` (struck) or `- [x]` (checked) are answered and skipped, and everything inside a fenced ``` block is skipped, so a STOP's one-line failure summary renders as one item, not its tail — and last the one explainer `  (answer: strike, check, or remove the line in the commit that resolves it)`. This is the discovery-phase `blocked:`; the explainer is the mechanic's only in-session reminder, one line, rendered only when N > 0 | any |
 | `Trail` | `Trail   proto-plans N · decisions N · ideas N` — proto-plan count, `product/decisions/LOG.md` lines matching `- YYYY-MM-DD `, and `## Ideas` entries via the shared `af_lib/backlog.py` parser | always |
 | `CI` | the session-start pull check on the one wall, render-only (never an exit code, never a build-route input). Precedence: `CI      test command marker missing — see docs/adoption.md` (the `# af-test-command` anchor is gone from ci.yml); `CI      test command unset → ./bin/af init --discovery --test CMD` (the placeholder still stands); `CI      unknown (no commits yet)` on an unborn HEAD; otherwise `gh run list --branch <branch> --limit 1` (3 s timeout) → `CI      last run on <branch>: <conclusion or status> (HEAD\|behind: not HEAD) → <url>` — `behind` means the run's head is not the local HEAD, so a green run over unpushed commits never reads as current; an empty list → `CI      no runs for <branch> (workflow runs on main pushes/PRs)`; gh degrading is one returncode switch, three renders: `CI      unknown (gh not installed)`, `CI      unknown (gh exit N — run gh auth status)`, `CI      unknown (gh timed out)` | always |
 | `Test` | `Test    <command>` — the test command CI runs, resolved by `af_lib.init.discovery_test_command` from the marker line in ci.yml (the one grammar; nothing re-parses ci.yml by eye), or `Test    unset → ./bin/af init --discovery --test CMD`, or `Test    marker missing — see docs/adoption.md` | always |

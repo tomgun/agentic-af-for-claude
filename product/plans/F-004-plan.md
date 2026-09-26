@@ -72,6 +72,12 @@ two are never collapsed (C2, A3). Pinned mechanics:
   refs/heads/<name>` resolves. Neither → `([], "no main or master branch")`. No
   config key: a repo whose default branch is named otherwise is the tactical
   tradeoff, named in `docs/status.md` "Honest limits", revisited when an adopter hits it.
+  Build-time resolution of a contradiction between this bullet and §2 (simplicity,
+  batch 1): the no-base note is "not applicable", not "could not say", so the render
+  skips it (a trunk-default adopter would otherwise carry a permanent `worktrees (0):`
+  line it cannot act on without renaming its branch) while `--where` still reports it
+  as its `location unknown` reason. One constant, one comparison; the cheaper shape
+  (render every note, delete the constant) costs that permanent line.
 - **Worktrees**: `git worktree list --porcelain`, parsed into `(path, branch)` records
   from `worktree <path>` / `branch refs/heads/<name>` pairs; a record carrying
   `detached`, `prunable` (directory gone — C13) or no `branch` line is skipped;
@@ -283,10 +289,12 @@ review". `_pr_number`'s deletion removes the third history-shaped comment.
   name or blob that fails UTF-8 decoding inside the scanner (lands in the
   `"local branch scan failed"` note by construction; not asserted, because git
   refuses to create such a ref portably).
-- **simplicity**: new moving parts: 1 (the `--where` flag); files 0, subagents 0,
-  hooks 0, checks 0, config keys 0, frontmatter fields 0, budgets 0 (the CI gate at
-  3000 is the only LOC number; the plan-local stop trigger was deleted —
-  simplicity-1). Deletes/replaces: `_pr_number` and its first-hit loop (replaced by
+- **simplicity**: new moving parts: 2 (the `--where` flag, and the `-v` alias of
+  `--verbose` added at build time because R6's pinned literal `af status -v` named a
+  flag that did not exist — F-004 Notes 2026-09-26); files 0, subagents 0,
+  hooks 0, checks 0, config keys 0, frontmatter fields 0, budgets 0 (the CI gate
+  (`MAX_LOC` in af_lib/checks.py, 3300 since the 2026-09-26 LOG line) is the only LOC
+  number; the plan-local stop trigger was deleted — simplicity-1). Deletes/replaces: `_pr_number` and its first-hit loop (replaced by
   `_attribute`); the `(all stale, malformed, or none)` tail whenever parts exist;
   three review-citing comments. Cheaper alternative considered and refused: §10 C.
 
@@ -304,9 +312,10 @@ Honest re-estimate after review (C5, A4):
 | R8 parts | +7 |
 | R10 | +2 |
 | `_attribute` − `_pr_number` | +2 |
-| **net** | **≈ +97 → ≈ 2970 / 3000** |
+| **net** | **≈ +97 against the CI gate (`MAX_LOC` in af_lib/checks.py, 3300 since the 2026-09-26 LOG line)** |
 
-The one enforced number is the CI gate (`MAX_LOC` 3000). Should the build head exceed
+The one enforced number is the CI gate (`MAX_LOC` in af_lib/checks.py, 3300 since the
+2026-09-26 LOG line). Should the build head exceed
 it, the choice is made now, not under pressure: **first** named deferral by spec
 evolution is R6's `--verbose` per-record block (+8; the capped line already carries
 the count and the `-v` pointer), **second** R12; R6 bare-branch listing, R7, R8 and

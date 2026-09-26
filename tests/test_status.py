@@ -1,5 +1,6 @@
 """F-004: af_lib.status — derived positions, blocked-first, queue/checks/wiring
-probe, fail-soft, quiet golden output, worktree-aware lines, --where, header last.
+probe, fail-soft, quiet golden output, worktree-aware lines, --where, header last,
+empty-queue hint, Open-for-you count, PR attribution before precedence.
 Fixtures are tmp git repos; bin/af runs via subprocess against fixtures only,
 never the real repo."""
 import argparse
@@ -21,17 +22,13 @@ from tests.test_checks import feature, mini_repo, write  # noqa: E402
 PENDING_PLAN = "# Plan\n\n## Review\n\n(panel pending)\n"
 APPROVED_PLAN = "# Plan\n\n## Review\n\nCritic verdict: **approve**\n"
 AUTHOR = ("-c", "user.email=t@example.com", "-c", "user.name=t")
-# git pairs a deleted feature file with a similar added one as a rename, which hides
-# the deletion from --name-only; a file this dissimilar keeps a retire-by-delete a real D
-BULKY = [(f"R{i}", f"requirement {i} stated at length so that git detects no rename", "true")
-         for i in range(1, 9)]
 
 
 def git(cwd, *args, env=None):
     subprocess.run(["git", *args], cwd=cwd, capture_output=True, check=True, env=env)
 
 
-def commit(cwd, msg, date=None, *flags):
+def commit(cwd, msg, *flags, date=None):
     """Fixed-epoch commit dates: every newest-first assertion rests on a date the
     fixture controls, never on the second the test happened to run."""
     env = dict(os.environ, GIT_COMMITTER_DATE=f"{date} +0000",
@@ -73,7 +70,7 @@ def ref_with_feature(root, name, fid, st, date, worktree=None, extra=None, remov
     for rel, text in files.items():
         write(Path(cwd), rel, text)
     git(cwd, "add", "-A")
-    commit(cwd, f"{name}: {fid}", date)
+    commit(cwd, f"{name}: {fid}", date=date)
     if not worktree:
         git(root, "checkout", "-q", prev)
 
@@ -188,10 +185,11 @@ def test_queue_checks_and_wiring_probe(tmp_path, monkeypatch):
     assert "hooks: not wired (F-006 pending)" in out
     assert "checks: ok" in out
 
-    # empty (all stale) vs missing ## Queue section — never conflated
+    # empty (all stale — the R8 hint names the parked features) vs missing
+    # ## Queue section — never conflated
     root = repo(tmp_path / "stale", dict(base, **{"product/BACKLOG.md":
         "# Backlog\n\n## Queue\n\n1. F-200 — shipped already\n"}))
-    assert "queue: empty (all stale, malformed, or none)" in status.build_status(root)
+    assert "queue: empty · unqueued F-006, F-201 → /af:groom" in status.build_status(root)
     root = repo(tmp_path / "noq", dict(base, **{"product/BACKLOG.md":
         "# Backlog\n\nno queue here\n"}))
     assert "queue: no ## Queue section in BACKLOG.md" in status.build_status(root)
@@ -398,6 +396,7 @@ def test_worktree_line(tmp_path, monkeypatch):
     # carries backlog/in-progress features — worktree-backed first (by path),
     # then bare branches newest-first, capped at three, every fragment sanitized
     no_gh(monkeypatch)
+    monkeypatch.setattr(status, "SCAN_BUDGET", 3600)  # ordering never depends on machine speed
     root = repo(tmp_path / "r", {"product/features/F-100.md": feat("F-100", "backlog")})
     wt_a = tmp_path / "wt_a"
     ref_with_feature(root, "a", "F-110", "in-progress", 1_000_000_000, worktree=wt_a)  # oldest
@@ -415,12 +414,11 @@ def test_worktree_line(tmp_path, monkeypatch):
     ref_with_feature(root, "j", "F-116", "backlog", 1_300_000_000, extra={
         "product/features/F-116.md": feat("F-116\x1b[31m", "backlog")})
     ref_with_feature(root, "k", "F-120", "backlog", 1_200_000_000,  # a retire-by-delete: blob gone at the ref
-                     remove=["product/features/F-100.md"],
-                     extra={"product/features/F-120.md": feat("F-120", "backlog", reqs=BULKY)})
+                     remove=["product/features/F-100.md"])
     git(root, "checkout", "-q", "-b", "cur", "main")  # the current checkout's own branch
     write(root, "product/features/F-114.md", feat("F-114", "in-progress"))
     git(root, "add", "-A")
-    commit(root, "cur: F-114", 1_800_000_000)
+    commit(root, "cur: F-114", date=1_800_000_000)
 
     quiet = status.build_status(root)
     lines = quiet.splitlines()
@@ -468,6 +466,7 @@ def test_where_flag(tmp_path, monkeypatch, capsys):
     # R7: five exact lines; exit 0 = located (here first, then unmerged local
     # branches), exit 1 = not located with a distinct reason — never a false
     # not-found when the scan could not say
+    monkeypatch.setattr(status, "SCAN_BUDGET", 3600)  # the cut case re-patches to 0 explicitly
     root = repo(tmp_path / "r", {
         "src/app.py": "app = 1\n",
         "product/features/F-100.md": feat("F-100", "shipped", code="[src/app.py]"),
@@ -478,8 +477,7 @@ def test_where_flag(tmp_path, monkeypatch, capsys):
         "product/features/F-100.md": feat("F-100", "in-progress")})  # here wins over a branch
     ref_with_feature(root, "c", "F-112", "shipped", 1_500_000_000)  # any status locates
     ref_with_feature(root, "k", "F-120", "backlog", 1_400_000_000,  # blob gone at the ref: skipped, never "unknown"
-                     remove=["product/features/F-100.md"],
-                     extra={"product/features/F-120.md": feat("F-120", "backlog", reqs=BULKY)})
+                     remove=["product/features/F-100.md"])
     assert status.where(root, "F-100") == ("F-100 @ here [main]", 0)
     assert status.where(root, "NFR-001") == ("NFR-001 @ here [main]", 0)
     assert status.where(root, "F-110") == (f"F-110 @ {wt_a} [wt-a]", 0)
@@ -505,7 +503,6 @@ def test_where_flag(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(status, "SCAN_BUDGET", 0)
     assert status.where(root, "F-999") == (
         "F-999: location unknown (scan cut after 0 of 4 branches (0s))", 1)
-    monkeypatch.setattr(status, "SCAN_BUDGET", status.GH_TIMEOUT)
 
     p = run_af(root, "status", "--where", "F-999")
     assert (p.returncode, p.stdout) == (
@@ -531,7 +528,7 @@ def test_last_line(tmp_path, monkeypatch):
     assert re.fullmatch(r"af status @ main [0-9a-f]{7,} · last \d+[mhd]: init", lines[0])
     for subject, tail in (("x" * 60, "x" * 60), ("y" * 61, "y" * 59 + "…"),
                           ("z" * 70, "z" * 59 + "…"), ("bad\x1bsubject", "badsubject")):
-        commit(root, subject, None, "--allow-empty")
+        commit(root, subject, "--allow-empty")
         head = status._head_line(root)
         assert head.endswith(f": {tail}") and "\x1b" not in head
     (root / "product" / "af.json").write_text('{"phase": "discovery"}\n', encoding="utf-8")
@@ -570,8 +567,108 @@ def test_removable_worktrees(tmp_path, monkeypatch):
                                f" · {w_lock} — {cmd} {w_lock}"]
     assert snap(root) == before and w_new.is_dir() and w_lock.is_dir()
     assert removable(w_new) == [f"removable (2): {w_old} — {cmd} {w_old} · {w_lock} — {cmd} {w_lock}"]
-    link = tmp_path / "link"  # a symlinked root is the same checkout
-    os.symlink(w_new, link)
-    assert removable(link) == removable(w_new)
+    # added through a symlink alias: the recorded path is the physical one, so the
+    # physical checkout is "current" and the listed path is the physical one
+    wts = tmp_path / "wts"
+    wts.mkdir()
+    os.symlink(wts, tmp_path / "alias")
+    ref_with_feature(root, "m4", "F-136", "backlog", 1_550_000_000, worktree=tmp_path / "alias" / "w_sym")
+    merge(root, "m4")
+    w_sym = wts / "w_sym"
+    assert removable(root) == [f"removable (4): {w_new} — {cmd} {w_new} · {w_old} — {cmd} {w_old}"
+                               f" · {w_sym} — {cmd} {w_sym} · {w_lock} — {cmd} {w_lock}"]
+    assert removable(w_sym) == [f"removable (3): {w_new} — {cmd} {w_new} · {w_old} — {cmd} {w_old}"
+                                f" · {w_lock} — {cmd} {w_lock}"]
     git(root, "checkout", "-q", "m0")  # the main checkout on a merged branch is never listed
+    git(root, "worktree", "add", "-q", str(tmp_path / "w_main"), "main")  # nor main's own worktree
     assert removable(w_u) == removable(root) and str(root) not in removable(w_u)[0]
+    assert "w_main" not in removable(root)[0]
+
+
+def test_queue_empty_hint(tmp_path, monkeypatch):
+    # R8: with no live Queue entry the line names the backlog-status features (three
+    # ids, then +N — never the building F-201) and the Ideas count and points at groom;
+    # an empty part is omitted (an Ideas section with no entry is empty), both empty
+    # keep the old line byte-identical, a live entry or a missing section is
+    # unchanged; a dead entry neither counts as live nor changes the hint
+    no_gh(monkeypatch)
+    parked = {f"product/features/F-10{i}.md": feat(f"F-10{i}", "backlog") for i in range(2, 6)}
+    base = {"src/app.py": "app = 1\n",
+            "product/features/F-200.md": feat("F-200", "shipped", code="[src/app.py]"),
+            "product/features/F-201.md": feat("F-201", "in-progress", code="[src/app.py]")}
+    stale_dead = "## Queue\n\n1. F-200 — stale\n2. F-777 — dead\n"
+    ideas = "\n## Ideas\n\n- [idea] one\n- [idea] two\n"
+
+    def queue_line(name, files):
+        return next(ln for ln in status.build_status(repo(tmp_path / name, files)).splitlines()
+                    if ln.startswith("queue"))
+    assert queue_line("both", dict(base, **parked, **{"product/BACKLOG.md": stale_dead + ideas})) == \
+        "queue: empty · unqueued F-102, F-103, F-104 +1 · ideas 2 → /af:groom"
+    three = {k: v for k, v in parked.items() if "F-105" not in k}
+    assert queue_line("three", dict(base, **three, **{"product/BACKLOG.md": stale_dead})) == \
+        "queue: empty · unqueued F-102, F-103, F-104 → /af:groom"
+    assert queue_line("ideas", dict(base, **{"product/BACKLOG.md": stale_dead + ideas})) == \
+        "queue: empty · ideas 2 → /af:groom"
+    assert queue_line("neither", dict(base, **{"product/BACKLOG.md": stale_dead + "\n## Ideas\n"})) == \
+        "queue: empty (all stale, malformed, or none)"
+    assert queue_line("live", dict(base, **parked, **{
+        "product/BACKLOG.md": "## Queue\n\n1. F-777 — dead\n2. F-103 — next\n" + ideas})) == \
+        "queue top: F-103 — next"
+    assert queue_line("noq", dict(base, **parked, **{"product/BACKLOG.md": "# Backlog\n" + ideas})) == \
+        "queue: no ## Queue section in BACKLOG.md"
+
+
+def test_open_for_you_count_and_explainer(tmp_path, monkeypatch):
+    # R10: the discovery heading counts open ITEMS (not plans) and one explainer
+    # of the strike-to-answer mechanic closes the group; zero open renders no group
+    monkeypatch.setattr(status, "_ci_line", lambda root, test_cmd: "CI      stubbed")  # no gh spawn
+    def proto(slug, open_lines):
+        return f"# Proto-plan: {slug}\n## Task\nt\n## Open\n{open_lines}"
+    root = repo(tmp_path, {"product/af.json": '{"phase": "discovery"}\n',
+                           "product/plans/2026-09-20-proto-a.md": proto("a", ""),
+                           "product/plans/2026-09-20-proto-b.md": proto("b", "")})
+    lines = status.build_status(root).splitlines()
+    assert not any(ln.startswith(("Open for you", "  (answer")) for ln in lines)
+    write(root, "product/plans/2026-09-20-proto-a.md", proto("a", "- score per round?\n- lives?\n"))
+    write(root, "product/plans/2026-09-20-proto-b.md", proto("b", "ship as CLI?\n"))
+    git(root, "add", "-A")
+    commit(root, "questions")
+    lines = status.build_status(root).splitlines()
+    o = lines.index("Open for you (3)")
+    assert lines[o + 1:o + 6] == [
+        "  b: ship as CLI?", "  a: score per round?", "  a: lives?",
+        "  (answer: strike, check, or remove the line in the commit that resolves it)", ""]
+
+
+def test_pr_attribution_shared_globs(tmp_path, monkeypatch):
+    # R11: one PR is attributed before precedence, among active (backlog or
+    # in-progress) features only — every own-file hit; else the sole owns-glob owner;
+    # shared globs → nobody; a blocked feature keeps its PR and renders
+    # awaiting-human; gh's first PR wins
+    def own(n):
+        return f"product/features/F-{n}.md"
+    root = repo(tmp_path, {
+        "docs/shared.md": "s\n", "docs/shared2.md": "s\n", "docs/only.md": "o\n",
+        "docs/only2.md": "o\n", "docs/only3.md": "o\n", "docs/shipped.md": "s\n",
+        "src/b.py": "b\n", "src/c.py": "c\n",
+        own(120): feat("F-120", "in-progress", blocked="which db?", docs="[docs/shared.md]"),
+        own(121): feat("F-121", "in-progress", code="[src/b.py]",
+                       docs="[docs/shared.md, docs/shared2.md]"),
+        own(122): feat("F-122", "in-progress", code="[src/c.py]", docs="[docs/shared2.md]"),
+        own(123): feat("F-123", "shipped", docs="[docs/shared.md, docs/shipped.md]"),
+        own(124): feat("F-124", "in-progress", docs="[docs/only.md]"),
+        own(125): feat("F-125", "in-progress", docs="[docs/only2.md]"),
+        own(126): feat("F-126", "backlog", docs="[docs/only3.md]")})
+    prs = [(1, [own(120), "docs/shared.md"]),     # own file wins over F-121's glob hit
+           (2, ["docs/shared2.md"]),              # shared by two unblocked active owners → nobody
+           (3, ["src/c.py"]),                     # the sole glob owner
+           (4, [own(121), own(122)]),             # two own-file hits both attribute; F-122 keeps #3
+           (5, ["docs/only.md", "docs/shipped.md"]),  # shipped F-123 never competes
+           (6, [own(123), "docs/only2.md"]),      # a shipped own-file hit never blocks the glob owner
+           (7, ["docs/only3.md"])]                # a backlog feature is active: it awaits merge too
+    no_gh(monkeypatch, [{"number": n, "headRefName": f"pr-{n}", "files": [{"path": p} for p in ps]}
+                        for n, ps in prs])
+    lines = status.build_status(root).splitlines()
+    assert lines[1:4] == ["blocked (1):", "  F-120: which db?",
+                          "awaiting-merge (5): F-121 (#4), F-122 (#3), F-124 (#5), F-125 (#6), F-126 (#7)"]
+    assert lines[4].startswith("backlog 1 · in-progress 5 · shipped 1")  # no building, no F-123 line

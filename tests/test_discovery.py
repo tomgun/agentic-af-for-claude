@@ -288,7 +288,7 @@ def test_status_discovery(tmp_path, monkeypatch):
     assert lines[w + 1].startswith("  2026-09-13  hard-mode") \
         and lines[w + 1].endswith("(uncommitted)")
     assert lines[w + 2] == "" and "notes" not in text
-    o = lines.index("Open for you")
+    o = lines.index("Open for you (1)")
     assert lines[o + 1] == "  scoring-and-lives: should lives reset per round or per game?"
     assert "Trail   proto-plans 3 · decisions 3 · ideas 2" in lines
     assert "CI      test command unset → ./bin/af init --discovery --test CMD" in lines
@@ -325,7 +325,7 @@ def test_status_discovery(tmp_path, monkeypatch):
           "```\nFAILED a\nFAILED b\n```\n\tweird\x1b[31m line\n- bulleted question?\n")
     commit_all(root, "stop")
     lines = status.build_status(root).splitlines()
-    o = lines.index("Open for you")
+    o = lines.index("Open for you (4)")
     assert lines[o + 1:o + 5] == [
         "  stop-case: STOP after 3 fix iterations — see tail below",
         "  stop-case: weird[31m line",
@@ -338,8 +338,8 @@ def test_status_discovery(tmp_path, monkeypatch):
     quiet = discovery(tmp_path / "q")
     monkeypatch.setenv("PATH", str(tool_dir(tmp_path, None)))
     lines = status.build_status(quiet).splitlines()
-    for hdr in ("Recent work", "WIP", "Open for you"):
-        assert hdr not in lines
+    for hdr in ("Recent work", "WIP", "Open for you ("):
+        assert not any(ln.startswith(hdr) for ln in lines)
     assert "Trail   proto-plans 0 · decisions 0 · ideas 0" in lines
     # marker removed by hand: both the CI and Test rows say so
     ci = quiet / ".github" / "workflows" / "ci.yml"

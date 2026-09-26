@@ -657,3 +657,11 @@
   vendoring of the starter docs stays with the ADR-001 F-005 Ideas line. Rejected: queue lines
   (af backlog queue holds backlog leaf features only; F-023 is shipped) and a new feature
   (features budget 25/25).
+- 2026-09-26 [decision] Custom LOC budget raised 3000 → 3300 — F-004's evolution batch 1
+  (R6, R7, R9, R12) landed at 2991 (+118 against the plan's +86: the scanner and locator
+  error paths the panel demanded), and batch 2 (R8, R10, R11) plus the queued F-006
+  mini-dashboard evolution (+25) would cross 3000. Raised through the governed path:
+  `MAX_LOC` in af_lib/checks.py, the CLAUDE.md budget line, the docs/checks.md budget row
+  and this line; sized to cover the two queued dashboard evolutions plus one more of the
+  same shape; the next raise needs a deletion list first. The post-v1.1 reserve is
+  whatever remains under 3300 after F-006 lands.
