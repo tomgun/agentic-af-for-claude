@@ -549,7 +549,11 @@ def test_build_discovery_route_text():
                    # F-012 co-change: the template's record-via-af-spec-evolve rule has no
                    # feature file here, so the route must NAME its exception — the [proto]
                    # LOG line stays the discoveries' record (break seen: bullet deleted)
-                   "no feature file for `af spec evolve`", "[proto]` LOG line"):
+                   "no feature file for `af spec evolve`", "[proto]` LOG line",
+                   # F-023 co-change: the template's Feature lenses line has no
+                   # `lenses:` field to read here, so the route must NAME the
+                   # omission (break seen: bullet absent)
+                   "Feature lenses line is omitted", "hence no `lenses:` field"):
         assert needle in sub, needle
 
 

@@ -122,15 +122,18 @@ Sequence:
    feature's own branch → continue (resume path); any OTHER branch → stop
    and say which feature owns it.
 2. If `status: backlog` → flip to `in-progress` riding the FIRST content
-   commit of step 3, never a separate state commit.
+   commit of step 3 whose diff leaves every requirement `test:` command it
+   activates green — when node-scoped test commands span batches, that is
+   the last content commit (LOG 2026-09-12) — never a separate state commit.
 3. Work-unit loop: the plan's `## Commits` entries that name files are the
    units, in order; entries labeled ACTIVATION CHECKPOINT or naming /af:done
    are skipped by those literal markers; an ambiguous entry → stop and ask.
    Resume state is derived from git (`git log --name-only` on the branch vs
    the plan's batches), never session memory; partial overlap → stop and ask
    which batch is next. Per unfinished batch: spawn (step 4), verify
-   (step 5), then propose the batch commit to the human — every commit is
-   proposed for approval, none is made without it.
+   (step 5), lens review when `lenses:` is set (step 5b), then propose the
+   batch commit to the human — every commit is proposed for approval, none
+   is made without it.
 4. Implementer spawn (R1+R2): spawn ONE fresh implementer subagent per unit
    via the platform's agent tool — zero engine code — with the skill's
    pinned template: the five context inputs and nothing else. It returns
@@ -144,6 +147,13 @@ Verify command: `./bin/af check --all --strict` — the wall /af:done demands.
    A red naming a MISSING test file/node is a plan-sequencing bug → stop and
    re-plan via /af:plan, never the fix loop. Any other red (given the green
    baseline, this unit's regression) enters the fix loop.
+5b. Lens review, after a green verify (F-023):
+
+Lens review: one specialist (target: diff) per matched lens after a green verify, before the commit is proposed — one fix iteration, then the human decides.
+
+   Only when `lenses:` is non-empty; the skill carries the contract — the
+   inputs, the single lens-fix iteration, the full re-spawn, the human's
+   three routes and the `Lens-Review:` trailer.
 6. Fix loop (R3): on red, spawn a fresh fix subagent — the pinned template
    PLUS the failure output relayed VERBATIM (last 200 lines) — then re-run
    the verify command.
@@ -153,8 +163,9 @@ At most 3 fix iterations, then STOP and report — red work is never committed.
    Still red after 3: relay the final failure verbatim, leave the working
    tree as evidence, propose NO commit, and hand the decision to the human
    (fix by hand, re-plan, or set `blocked:`).
-7. After the last unit: report the batch commits made AND enumerate every
-   skipped `## Commits` entry by name — silence is permission. An unrun
+7. After the last unit: report the batch commits made — each with its
+   `Lens-Review:` trailer, or none when the feature names no lenses — AND
+   enumerate every skipped `## Commits` entry by name — silence is permission. An unrun
    ACTIVATION CHECKPOINT entry → that human-run checkpoint is the pinned
    next step (set `blocked:` per the plan's convention and stop); recommend
    `/af:done <ID>` ONLY when no checkpoint entry remains unrun. The report
@@ -169,7 +180,10 @@ Hard lines:
 
 - A feature is never marked done while checks or tests are red — on red this
   command cannot even reach its own last step. The ONLY status write is
-  `backlog → in-progress`, riding the first content commit.
+  `backlog → in-progress`, riding the first content commit whose diff leaves
+  every requirement `test:` command it activates green — when node-scoped
+  test commands span batches, that is the last content commit (LOG
+  2026-09-12).
 - NEVER edit BACKLOG.md — queue changes ride only in groom commits.
 - NEVER hand-write `verdict:` or `reviewed-sha:` — those are /af:done's
   verifier's.

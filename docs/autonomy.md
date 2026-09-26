@@ -33,7 +33,8 @@ an empty-`requirements` feature is surfaced as a spec problem ("needs
 `/af:spec`, not `/af:build`") before `/af:plan` ever runs. Any step failing —
 a blocked entry, a spec-check miss, a plan panel ending in a standing
 reject, a build stopping early (fix-loop exhaustion, an unrun ACTIVATION
-CHECKPOINT entry, an `auto-reviewer` rejection), or a `/af:done` mismatch —
+CHECKPOINT entry, an `auto-reviewer` rejection, a standing lens-review
+`reject`), or a `/af:done` mismatch —
 **stops the whole run**, never skips ahead to a later Queue entry: queue
 order is `/af:groom`'s alone to change, never `/af:auto`'s to route around.
 The run report always names how many features shipped-and-PR'd and, on an
@@ -73,7 +74,11 @@ line entirely — as `reject`: a fail-closed default stated explicitly so this
 sole substitute for human approval never becomes the fail-open path
 ANTIPATTERNS #2 warns against. A `reject` is handled identically to any
 other build/done failure: `gh pr comment` with the reason, skip, surfaced,
-stop the run. The plan-file commit is the one exemption — it needs no
+stop the run. The `implementing` skill's per-unit lens review (F-023) is
+inherited the same way: a specialist `reject` still standing after its one
+fix iteration has no human to decide it, so `/af:auto` treats it exactly
+like an `auto-reviewer` rejection — comment, skip, surfaced, stop the run.
+The plan-file commit is the one exemption — it needs no
 `auto-reviewer` pass because it is already adversarially reviewed by the
 critic + advocate panel that just ran.
 

@@ -99,6 +99,18 @@ def test_minimal_context_assembly():
     # tests/test_security_principles.py (F-019's).
     assert ("Security lenses — apply while coding; for depth, each names "
             "docs/SECURITY_PRINCIPLES.md:") in tw
+    # F-023 co-change (content tripwire): the Feature lenses placeholder is
+    # ONE indented template line — the matched docs/lenses/<slug>.md
+    # Code-time lines pasted under it, read on demand like the ten and five
+    # above, never a sixth `- ` input (the EXACTLY-five assertion stays
+    # true); omitted when `lenses:` is empty. Break seen: template without
+    # the line (len == 0).
+    lens_lines = [ln for ln in t.splitlines() if "Feature lenses" in ln]
+    assert len(lens_lines) == 1, lens_lines
+    assert lens_lines[0].startswith(" ")
+    assert not lens_lines[0].lstrip().startswith("- ")
+    assert "docs/lenses/<slug>.md" in lens_lines[0]
+    assert "omit this line when the field is empty or absent" in lens_lines[0]
     # C8: assembly vs reference-following, stated once, plainly
     s = ws(SKILL)
     assert "R1 governs UP-FRONT context assembly" in s

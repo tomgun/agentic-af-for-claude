@@ -39,7 +39,7 @@ if early):
    contest in the cap round, a no-progress stop, or a panel that could not
    report), the planning skill ITSELF sets `blocked:` (its own contract);
    for THIS run: skip, surfaced, STOP THE RUN.
-5. `/af:build <id>` — the `implementing` skill, unmodified, with TWO
+5. `/af:build <id>` — the `implementing` skill, unmodified, with THREE
    additions that are /af:auto's own responsibility layered on top, never
    an edit to the skill itself:
    - The moment /af:auto's own git-state poll (a plain `git log`/`git
@@ -56,6 +56,12 @@ if early):
      commit to the human, /af:auto instead spawns the `auto-reviewer`
      subagent over that pending diff. `reject` → do not commit; treat
      exactly like any other build failure below.
+   - **Lens review** — the `implementing` skill's per-unit specialist pass
+     is inherited unmodified; with no human present, a `reject` still
+     standing after its one fix iteration is treated exactly like an
+     `auto-reviewer` rejection — `gh pr comment` with the findings
+     verbatim, skip, surfaced, STOP THE RUN (fail-closed: the human
+     decision point has no human).
    If /af:build stops early (max-3 fix iterations exhausted, an unrun
    ACTIVATION CHECKPOINT entry in the feature's own plan, or an
    `auto-reviewer` rejection): `gh pr comment` with the verbatim
