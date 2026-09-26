@@ -1,0 +1,47 @@
+---
+id: "F-024"
+title: "Graduating phase: graduation hardens the prototype through the backlog before any shipped spec is unwatched"
+status: "backlog"
+parent: null
+blocked: null
+personas: ["solo developer or small team whose tested idea is now a product and who wants every shipped spec backed by executing tests", "the same team later reading a shipped feature file and trusting that CI would have caught the behaviour breaking"]
+platforms: ["cli-tool"]
+lenses: ["testing", "simplicity"]
+owns:
+  code: ["af_lib/init.py", "af_lib/checks.py", "af_lib/status.py", "af_lib/spec.py", "af_lib/cli.py", "commands/spec.md", "commands/done.md", "skills/spec-writing/SKILL.md", "skills/completing/SKILL.md"]
+  tests: ["tests/test_graduating.py"]
+  docs: ["docs/adoption.md", "docs/workflow.md", "docs/status.md", "docs/checks.md"]
+requirements:
+  - id: "R1"
+    must: "af init --graduate in a discovery-phase repo writes phase = graduating to product/af.json (a mode key survives) instead of dropping the phase, and otherwise performs today's graduation unchanged (baseline = HEAD, hooks, CLAUDE block swap, both ci.yml paths, the formal steps, one [graduate] LOG line that now names the finish command); af_lib.init.phase_valid accepts graduating, and af check, the gate's af.json schema check, af status and the budgets rule treat graduating exactly as the formal phase for every existing check (a feature file is never a finding, the wall and gate run)"
+    test: "python3 -m pytest tests/test_graduating.py::test_graduate_opens_phase -q"
+  - id: "R2"
+    must: "In the graduating phase af spec new exits 1 and writes nothing unless --harvest is passed, the refusal naming the finish command and the hardening queue; --harvest outside the graduating phase is refused the same way (no phase licenses it); af spec evolve is unaffected"
+    test: "python3 -m pytest tests/test_graduating.py::test_spec_new_refused_while_graduating -q"
+  - id: "R3"
+    must: "af init --graduate in a graduating-phase repo is the finish: it first re-runs the idempotent formal steps (so an interrupted graduation completes on rerun), then drops the phase key (removing an empty af.json) and appends one [graduated] LOG line only when every feature file is shipped or retired and af_lib.retro.unwatched is empty; otherwise it exits 1 with nothing written, naming each feature that is not shipped or retired and each shipped feature with empty owns.tests"
+    test: "python3 -m pytest tests/test_graduating.py::test_graduate_finish -q"
+  - id: "R4"
+    must: "af status in a graduating-phase repo renders a GRADUATING header, a hardened N of M line (M = feature files other than the starter, N = those shipped with non-empty owns.tests), the IDs still open with their status, the formal queue and checks lines, and the finish command as the last line; it never renders the discovery dashboard"
+    test: "python3 -m pytest tests/test_graduating.py::test_status_graduating -q"
+  - id: "R5"
+    must: "/af:spec --harvest in a graduating-phase repo (its preconditions now read the graduating phase, not the absent key) sorts every proposal by evidence: a capability with a passing test node keeps today's content bar; one without gets test: nodes naming the file and node the hardening plan will create in a path under the project's test directory (never manual: true for behaviour a test could assert, never a node claimed to pass); confirmed proposals are minted via af spec new --harvest --json -; after the mint the session proposes a separate groom: commit that runs af backlog queue over the untested IDs, following /af:kickoff's precedent"
+    manual: true
+  - id: "R6"
+    must: "/af:done --harvest ships only harvested backlog features whose owns.tests is non-empty and whose test: nodes pass; a harvested feature with empty owns.tests or a test: node that does not yet exist is skipped by name as queued for hardening, not treated as a mismatch, so the verifier's unwatched bullet never rides a harvest review; the starter is retired as today and the route's next line names /af:build or /af:auto over the queue"
+    manual: true
+  - id: "R7"
+    must: "docs/adoption.md's Graduating section, docs/workflow.md's harvest rows, docs/status.md and docs/checks.md describe the graduating phase, its refusals, the hardened line and the finish verbatim to the emitted text, and state plainly which rules are deterministic (R1-R4) and which are session prose observed at the activation checkpoint (R5-R6)"
+    manual: true
+---
+## Why
+
+Graduation today converts the prototype as it is: the harvest turns observed behaviour into shipped feature files, but a capability without tests ships with an honest manual requirement and an empty owns.tests, so its spec is a snapshot of graduation day, not a contract — the code can break and CI stays green, and af retro's unwatched list is a warning nobody is forced to act on. The framework promises shipped = code + tests + docs matching the spec; a graduated prototype is the one place that promise is knowingly skipped, and it is exactly the exit a team takes when the idea proved good and the code is worth keeping. This feature makes graduation do the hardening work through the machinery that already exists: af init --graduate opens a committed graduating phase instead of finishing in one commit; the harvest ships the capabilities that already have passing tests and mints the rest as backlog features whose test nodes name what the hardening plan will write; those features go through the ordinary plan, build and done (or /af:auto over the queue), so a fresh verifier confirms the new tests genuinely assert each must before the flip; new product specs are refused until the debt is paid, which also makes the finish condition derivable from feature status alone; and the finish drops the phase only when every feature is shipped or retired and no shipped feature is unwatched. Decision trail: conversation 2026-09-26 (graduation must do the work, through the backlog, under a phase that stays on while it is not done). Evolves F-020 R5-R7; F-020's discovery route and one-way rule are unchanged.
+
+## Notes / decisions
+
+- 2026-09-26 seeded at /af:spec
+
+## Acceptance review
+
+(pending — written by the verifier at /af:done)
