@@ -92,6 +92,12 @@ designed for LLM consumption while staying human-readable.
 per-task context assembly, frontmatter-first specs. Focused 5–10K contexts outperform
 100K of accumulated drift.
 
+**Process by default (ADR-001).** The plugin takes care of the process; the developer
+just talks to Claude. Nobody has to remember a command to get the framework's quality
+lenses, context discipline, review or light documentation — commands are the explicit
+spelling of what any session in an af repo does by default. Discovery is lighter in
+content (no specs, no owns), never in whether the loop runs.
+
 **Intelligence as core value (post-v1).** Domain-specific knowledge — patterns,
 quality checklists, test strategies — surfaced at the right workflow moment, not
 generic advice frontloaded into context.
@@ -118,6 +124,7 @@ customizations.
 
 - Multi-tool instruction parity (Cursor, Copilot, Codex) — Claude Code–first
 - Custom token-accounting subsystems
-- In-session enforcement beyond 2 hooks
+- In-session enforcement beyond the hook budget (3 under ADR-001; every hook state-based,
+  fail-closed, entered by promotion rule or ADR)
 - IDE plugins or extensions
 - Cloud-hosted agent orchestration
