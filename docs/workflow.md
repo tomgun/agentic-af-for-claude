@@ -1,5 +1,5 @@
 ---
-summary: "The loop's user-facing doc — /af:kickoff (F-021): the optional front step, a sparred VISION.md and the formal or discovery exit; /af:spec (F-008): interview + evolve modes, the JSON handoff, honest enforcement splits, the harvest mode of a graduated repo (F-020); /af:plan (F-009): the dialectical review panel, synthesis rule, round cap, the consensus loop (F-022); /af:build (F-012): per-task context assembly, fresh implementer subagents, the bounded verify-fix loop, the spec-less discovery route (F-020); /af:done (F-011): checks-first, the verifier as sole verdict writer, the guarded one-commit flip, the harvest route that ships a graduated prototype (F-020); the self-hosting ratchet"
+summary: "The loop's user-facing doc — /af:kickoff (F-021): the optional front step, a sparred VISION.md and the formal or discovery exit; /af:spec (F-008): interview + evolve modes, the JSON handoff, honest enforcement splits, the harvest mode of a graduated repo (F-020); /af:plan (F-009): the dialectical review panel, synthesis rule, round cap, the consensus loop (F-022), specialist lenses (F-023); /af:build (F-012): per-task context assembly, fresh implementer subagents, the bounded verify-fix loop, the spec-less discovery route (F-020); /af:done (F-011): checks-first, the verifier as sole verdict writer, the guarded one-commit flip, the harvest route that ships a graduated prototype (F-020); the self-hosting ratchet"
 ---
 
 # The workflow loop
@@ -117,9 +117,9 @@ accretion — the pattern that killed the predecessor framework.
 
 | You type | What happens |
 |---|---|
-| `/af:plan F-NNN` | The `planning` skill drafts the plan and SAVES it to `product/plans/F-NNN-plan.md` before any review (plans are git artifacts, never conversation state), then spawns the `critic` and `advocate` subagents in parallel — fresh context, exactly five inputs each: the plan, the feature file, VISION.md, ANTIPATTERNS.md, docs/ARCHITECTURE_PRINCIPLES.md, plus `docs/domain/<platform>.md` per matched `platforms:` entry |
-| `/af:plan F-NNN --panel <personas>` | Each named persona joins as an additional reviewer (same five inputs plus a one-line lens, P-numbered findings, same disposition table) alongside critic + advocate, never replacing them |
-| `/af:plan F-NNN --rounds N` | Sets the round cap to N (default 3, ceiling 5; anything else is refused). `--rounds 1` is the forced happy path — a clean first round or `blocked:`, because a round-1 blocker or contest has no audit round. Combinable with `--panel` |
+| `/af:plan F-NNN` | The `planning` skill drafts the plan and SAVES it to `product/plans/F-NNN-plan.md` before any review (plans are git artifacts, never conversation state), then spawns the `critic` and `advocate` subagents in parallel — fresh context, exactly five inputs each: the plan, the feature file, VISION.md, ANTIPATTERNS.md, docs/ARCHITECTURE_PRINCIPLES.md, plus `docs/domain/<platform>.md` per matched `platforms:` entry — and, in the same message, the specialists of the next row |
+| `/af:plan F-NNN` on a feature whose file carries `lenses:` | One `specialist` per lens named in the feature file's `lenses:` field joins critic + advocate, never replacing them — same five inputs plus its lens doc `docs/lenses/<slug>.md` (loaded at the plan's draft too, where `## Design` answers each lens in a `### Lens self-report`; a lens with no doc yet is generated just-in-time under the platform-doc rules and committed with the plan), `<slug>-n` findings, same disposition table, same convergence test. No flag selects reviewers; the field does |
+| `/af:plan F-NNN --rounds N` | Sets the round cap to N (default 3, ceiling 5; anything else is refused). `--rounds 1` is the forced happy path — a clean first round or `blocked:`, because a round-1 blocker or contest has no audit round |
 
 Synthesis follows the pinned rule — accept findings, judge fixes, preserve
 intent; every accepted fix states what it replaces or defers — and lands as a
@@ -154,7 +154,8 @@ tripwires (save-before-review ordering in the router text, the five-input
 contract in the agent definitions, the synthesis rule verbatim, the Review
 contract, the convergence test with its accepting sets asserted against the
 agent files' own verdict lines, the round cap and the sweep of the old
-two-round wording). It never claims a session obeys them: firing is proven
+two-round wording and of the retired persona flag). It never claims a
+session obeys them: firing is proven
 by the activation checkpoint, and whether a real synthesis actually followed
 the rule is owned by the verifier at /af:done and the human merge. The
 `outcome:` line is a text-tier check — read by the /af:build session and by
@@ -165,10 +166,16 @@ only on observed abuse (a plan built without the line, or a hand-written
 cross-check + human merge review), with the promotion rule escalating to a
 CI-run panel only on observed abuse.
 
-Honest label for `--panel`: the checkpoint proves the default panel fires,
-not the persona extension — that path is best-effort until its first real
-use, which is its activation proof and gets recorded as a [Discovered] entry
-when it happens.
+Honest label for lenses: pytest pins the instructions only; that a
+specialist is spawned beside critic + advocate, that its `<slug>-n` findings
+land in the disposition table, that the `### Lens self-report` is present
+and that a missing lens doc is minted with the plan are the four legs of
+F-023's activation checkpoint, recorded as dated Notes entries on that
+feature when observed. Cost bound, stated plainly: `lenses:` absent or empty
+is today's flow — zero specialist spawns anywhere; otherwise every plan round
+costs 2 + N reviewers, every build unit N diff reviewers and `/af:done` N
+more, N ≤ 3 recommended. `lenses:` replaced the persona flag it was reaching
+for (retired 2026-09-24, having never fired).
 
 ## `/af:groom` — backlog grooming (F-010)
 

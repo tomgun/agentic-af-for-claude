@@ -198,22 +198,30 @@ def test_review_outcome_line():
         assert pin in v, pin
 
 
-def test_optional_panel_personas():
-    # R5: --panel documented in the router, default panel stated, persona
-    # contract pinned in the skill (C2 — the runtime half is best-effort
-    # until first real use, labeled in docs/workflow.md, never claimed here).
+def test_specialists_join_default_panel():
+    # R5: the router states that specialist reviewers are selected by the
+    # feature file's `lenses:` field, join alongside the default panel and
+    # never replace it, and that no flag selects them; the skill seats one
+    # specialist per matched lens in the same disposition table. The retired
+    # persona flag is absent from both surfaces (the full sweep across
+    # CLAUDE.md, commands/, skills/, docs/ is F-023's node). Whether a real
+    # run spawns them is F-023's checkpoint, never a pytest claim.
     r = ws(ROUTER)
-    assert "--panel <personas>" in r
+    assert "selected by the feature file's `lenses:` field" in r
+    assert "one `specialist` per matched lens" in r
     assert "alongside critic + advocate" in r
     assert "never replacing them" in r
+    assert "there is no flag" in r
+    assert "--panel" not in r
     s = ws(SKILL)
-    assert "P1..Pn" in s  # C2: persona numbering + same table
-    assert "one-line persona lens" in s
+    assert "one `specialist` subagent per matched lens" in s
+    assert "`<slug>-1..n`" in s
+    assert "same disposition table" in s
+    assert "--panel" not in s
 
     # budget DELTAS on the real repo: no budgets finding names commands /
-    # skills / CLAUDE.md / LOC (post-commit-1 counts: 3/12 commands, 2/8
-    # skills; agents are censused above with NO cap — none exists in CI and
-    # none is invented, F-007 C7 precedent).
+    # skills / CLAUDE.md / LOC (agents are censused above with NO cap — none
+    # exists in CI and none is invented, F-007 C7 precedent).
     fnds = checks.check_budgets(REPO)
     assert not [f for f in fnds if "commands" in f.message
                 or "skills" in f.message or "CLAUDE.md" in f.message

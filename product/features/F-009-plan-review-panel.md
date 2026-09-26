@@ -23,8 +23,8 @@ requirements:
     must: "the ## Review section contract (findings-disposition table, per-reviewer verdicts inline, fresh re-spawn each round with prior dispositions audited, no planner override) is pinned in skills/planning/ and pytest-asserted as content; the round cap and convergence test are F-022's (test_round_cap_and_escalation, test_consensus_loop_contract); round-cap compliance in real plans is verifier-owned"
     test: "python3 -m pytest tests/test_plan_command.py::test_review_section_contract -q"
   - id: R5
-    must: "--panel <personas> extends the panel with additional reviewer personas via the router's argument handling, default panel stays critic + advocate — pytest asserts the router documents the flag; no persona-consumption machinery ships (founding decision: optional fields earn machinery via retro evidence), and both surfaces land within CI budgets (commands <=12, skills <=8, asserted as deltas never a global pass)"
-    test: "python3 -m pytest tests/test_plan_command.py::test_optional_panel_personas -q"
+    must: "specialist reviewers selected by the feature file's `lenses:` field join the panel alongside critic + advocate, never replacing them; no `--panel` flag exists on the router (retired 2026-09-24, never fired) — pytest asserts the router states it; both surfaces stay within CI budgets (commands <=12, skills <=8, asserted as deltas never a global pass)"
+    test: "python3 -m pytest tests/test_plan_command.py::test_specialists_join_default_panel -q"
 ---
 ## Why
 
@@ -45,6 +45,7 @@ plan itself in round 2).
 - 2026-08-25 [Discovered] activation checkpoint passed in a fresh session (2026-08-25): /af:plan loaded from the plugin (router -> planning skill) against a scratch repo's own F-001 (af init-seeded); draft saved to the scratch repo's product/plans/ before any spawn, af check relayed verbatim after every write; plugin agents/ resolved as real subagent types (af:critic, af:advocate — general-purpose fallback not needed), spawned in parallel with exactly the four inputs; round 2 legitimately triggered by a contested finding (C5 status flip vs advocate protect set), reviewers re-spawned fresh, round-1 dispositions audited honest, contest resolved (advocate endorsed the override), full disposition table C1-C13/A1-A13, no round 3; verdicts shippable-once-fixed + qualified yes, fixes applied in final synthesis; --panel excluded per contract; one adoption gap observed: af init scaffolds neither product/VISION.md nor docs/ANTIPATTERNS.md, both required panel inputs — seeded manually in the scratch repo
 - 2026-09-01 [Decision] R2 widened from four to five required panel inputs — docs/ARCHITECTURE_PRINCIPLES.md added by F-016, coordinated cross-feature edit, tests updated in the same diff.
 - 2026-09-23 [Decision] R4 generalised in place — the two-round cap became F-022's consensus loop (default 3 rounds, ceiling 5, convergence test, outcome line); R4 keeps the ## Review contract, its test node renamed test_review_section_contract, coordinated cross-feature edit (F-016 precedent), tests updated in the same diff.
+- 2026-09-26 [Decision] R5 rewritten in place — `--panel <personas>` retired (decided at F-023's plan, 2026-09-24; it never fired, so its 2026-08-24 activation proof never came due) in favour of specialist reviewers selected by the feature file's `lenses:` field (F-023); the router, skill and docs/workflow.md are swept of the flag, the test node renamed test_specialists_join_default_panel with its persona pins removed and the budget-delta assertion kept; coordinated cross-feature edit (F-016/F-022 precedent), tests updated in the same diff.
 
 ## Acceptance review
 
