@@ -77,7 +77,8 @@ def build_parser() -> argparse.ArgumentParser:
                            "<path>.new with diff instructions; originals are never touched")
     path.add_argument("--discovery", action="store_true",
                       help="start in the discovery phase: VISION, LOG, BACKLOG Ideas, "
-                           f"proto-plans, tests-only CI — no specs, no gates ({INIT_DOC})")
+                           f"proto-plans, tests + trace CI, a pre-commit trace hook — no "
+                           f"specs ({INIT_DOC})")
     path.add_argument("--graduate", action="store_true",
                       help="discovery → formal: baseline = HEAD, hooks, adopter wall; "
                            f"refused outside the discovery phase ({INIT_DOC})")

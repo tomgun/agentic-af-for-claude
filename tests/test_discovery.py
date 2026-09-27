@@ -74,7 +74,9 @@ def test_init_discovery_scaffold(tmp_path, capsys, monkeypatch):
         assert (root / rel).is_file(), rel
     assert (root / "product" / "plans").is_dir()
     ci = (root / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
-    assert "permissions:" in ci and "contents: read" in ci and "./bin/af" not in ci
+    assert "permissions:" in ci and "contents: read" in ci
+    # one af step, the trace check, and it runs after the project's tests
+    assert ci.count("./bin/af") == 1 and ci.endswith(init.TRACE_STEP)
     lines = ci.splitlines()
     i = lines.index("      " + init.DISCOVERY_TEST_MARKER)
     assert lines[i + 1].strip() == "- run: |" and lines[i + 2].strip() == TEST
@@ -89,12 +91,11 @@ def test_init_discovery_scaffold(tmp_path, capsys, monkeypatch):
     assert settings["enabledPlugins"][init.PLUGIN_KEY] is True
     assert json.loads((root / "product" / "af.json").read_text()) == {"phase": "discovery"}
     assert os.access(root / "bin" / "af", os.X_OK)
-    # nothing formal: no features dir, no baseline, no hooks, hooksPath unset
+    # nothing formal: no features dir, no baseline; exactly one hook, the trace pre-commit
     assert not (root / "product" / "features").exists()
     assert not (root / "product" / "baseline.json").exists()
-    assert not (root / ".githooks").exists()
-    assert subprocess.run(["git", "config", "core.hooksPath"], cwd=root,
-                          capture_output=True, text=True).stdout.strip() == ""
+    assert sorted(p.name for p in (root / ".githooks").iterdir()) == ["pre-commit"]
+    assert out(root, "config", "--local", "core.hooksPath") == ".githooks"
     # the informational run: note first, exit code relayed, never the verdict
     assert first.index("note: running test command once") \
         < first.index("note: test command exited")
@@ -148,11 +149,11 @@ def test_init_discovery_scaffold(tmp_path, capsys, monkeypatch):
     assert "note: test command timed out after 300 s" in capsys.readouterr().out
     monkeypatch.undo()
 
-    # refusals, nothing written: feature file, baseline, .githooks, copied formal block
+    # refusals, nothing written: feature file, baseline, formal pre-push, copied formal block
     for name, setup in (("feat", lambda r: write(r, "product/features/F-001-x.md",
                                                  feature("F-001", "backlog"))),
                         ("base", lambda r: write(r, "product/baseline.json", '{"commit":"x"}')),
-                        ("hooks", lambda r: (r / ".githooks").mkdir()),
+                        ("hooks", lambda r: write(r, ".githooks/pre-push", "#!/bin/sh\n")),
                         ("claude", lambda r: write(r, "CLAUDE.md", init.CLAUDE_BLOCK))):
         r, _ = brownfield(tmp_path / name)
         setup(r)
@@ -318,12 +319,15 @@ def test_status_discovery(tmp_path, monkeypatch):
     assert "Test    exit 0" in lines
     # a WIP scan and Open list scoped to the proto glob; struck/checked/fenced skipped;
     # control characters stripped
+    stub_path = os.environ["PATH"]
+    monkeypatch.setenv("PATH", real_path)  # the trace hook fires on commit: bash, python3
     commit_all(root, "settle")
     proto(root, "2026-09-14", "stop-case",
           "~~answered~~\n- [x] done\n- ~~bulleted strike~~\n"
           "STOP after 3 fix iterations — see tail below\n"
           "```\nFAILED a\nFAILED b\n```\n\tweird\x1b[31m line\n- bulleted question?\n")
     commit_all(root, "stop")
+    monkeypatch.setenv("PATH", stub_path)
     lines = status.build_status(root).splitlines()
     o = lines.index("Open for you")
     assert lines[o + 1:o + 5] == [
@@ -376,8 +380,7 @@ def test_generated_ci_parses_as_yaml():
     """Full parse when PyYAML is present; the shape guard is the CI-side wall."""
     yaml = pytest.importorskip("yaml")
     setup, test = "pip install pytest", "python3 -m pytest -q || [ $? -eq 5 ]"
-    for doc in (init.CI_YML, init._adopter_ci(setup, test),
-                init.CI_HEAD + init.TEST_JOB.format(setup=setup, test=test)):
+    for doc in (init.CI_YML, init._adopter_ci(setup, test), init._discovery_ci(setup, test)):
         _assert_workflow_shape(doc)
         yaml.safe_load(doc)
 
@@ -438,7 +441,8 @@ def test_init_graduate(tmp_path, capsys):
     got = capsys.readouterr().out
     assert ci_p.read_text(encoding="utf-8") == edited
     assert (h / ".github" / "workflows" / "ci.yml.new").read_text(encoding="utf-8") \
-        == init.CI_YML + init.TEST_JOB.format(setup=init.PLACEHOLDER_SETUP, test=TEST)
+        == init.CI_YML + init.TEST_JOB.format(checkout=init.CHECKOUT,
+                                              setup=init.PLACEHOLDER_SETUP, test=TEST)
     assert "todo: apply ci.yml.new before /af:done --harvest" in got
 
     # refusals: byte-identical snapshot AND still graduatable (phase intact)
@@ -487,6 +491,161 @@ def test_init_graduate(tmp_path, capsys):
     assert init.self_verify(formal) == 0
 
 
+# ---------------------------------------------------------------- R13
+
+# today's project-test job, byte for byte: formal and graduated ci.yml never carry the
+# discovery checkout depth or the trace step
+GOLDEN_TEST_JOB = """\
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # af: this project's tests — in discovery the ONE wall (no af check, no gate).
+      # Graduation keeps this job and adds the adopter wall above it.
+      # af-setup-command
+      - run: |
+          {setup}
+      # af-test-command
+      - run: |
+          {test}
+"""
+
+
+def run_hook(root):
+    return subprocess.run([str(root / ".githooks" / "pre-commit")], cwd=root,
+                          stdin=subprocess.DEVNULL, capture_output=True, text=True,
+                          timeout=120)
+
+
+def test_discovery_precommit_trace(tmp_path, capsys, monkeypatch):
+    """Breaks seen: the hook written without `--gate staged`; the hooksPath step
+    skipped (an untraced `git commit` went through); graduation keeping the discovery
+    hook; CHECKOUT_FULL leaking into the formal project-test job; self-verify ignoring
+    the hook's exit code (the `exit 7` hook passed); any exit-1 hook read as the wall
+    firing (an internal error passed); the fires-and-refused outcome
+    reported as FAIL; `--local` dropped (a GLOBAL .husky hooksPath refused init)."""
+    monkeypatch.setenv("GIT_CEILING_DIRECTORIES", str(tmp_path))
+    gconf = tmp_path / "gitconfig"
+    gconf.write_text("[core]\n\thooksPath = .husky\n", encoding="utf-8")
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(gconf))
+    root = tmp_path / "u"  # unborn: self-verify's hook run covers the unborn `staged` path
+    write(root, "app.py", "a = 1\n")
+    git(root, "init", "-q")
+    assert init.run_init(root, discovery=True) == 0
+    got = capsys.readouterr().out
+    assert ("did: self-verify (vendored checker reads the discovery phase; "
+            "pre-commit trace hook fires)") in got
+    hook = root / ".githooks" / "pre-commit"
+    assert hook.read_text(encoding="utf-8") == init.DISCOVERY_HOOK_T and os.access(hook, os.X_OK)
+    assert init.DISCOVERY_HOOK_T.endswith("\nexec ./bin/af check --fast --gate staged\n")
+    assert sorted(p.name for p in hook.parent.iterdir()) == ["pre-commit"]
+    assert out(root, "config", "--local", "core.hooksPath") == ".githooks"
+    ci = (root / init.CI_PATH).read_text(encoding="utf-8")
+    for needle in ('BASE="${{ github.event.pull_request.base.sha || github.event.before }}"',
+                   'case "$BASE" in ""|0000000000000000000000000000000000000000)',
+                   'BASE="origin/${{ github.event.repository.default_branch }}";; esac',
+                   "        with:\n          fetch-depth: 0\n",
+                   './bin/af check --fast --gate "$BASE...HEAD"'):
+        assert needle in ci, needle
+    assert ci.index(init.DISCOVERY_TEST_MARKER) < ci.index(init.TRACE_MARKER)
+    assert "ONE wall" not in ci and "# af: discovery's wall — tests + the af-trace-check step." in ci
+    before = snapshot(root)
+    assert init.run_init(root, discovery=True) == 0
+    assert snapshot(root) == before
+    with pytest.raises(RuntimeError, match="repo is in the discovery phase"):
+        init.run_init(root, upgrade=True)
+    assert snapshot(root) == before
+
+    # the hook: unborn passes; born + untraced source refuses, through git itself too
+    write(root, "src/a.py", "a = 1\n")
+    git(root, "add", "src/a.py")
+    assert run_hook(root).returncode == 0
+    commit_all(root, "baseline")
+    write(root, "src/b.py", "b = 1\n")
+    git(root, "add", "src/b.py")
+    p = run_hook(root)
+    assert p.returncode == 1 and p.stdout.startswith("trace: src/b.py: untraced"), p
+    c = subprocess.run(["git", "-c", "user.email=t@e.co", "-c", "user.name=t", "commit",
+                        "-qm", "untraced"], cwd=root, capture_output=True, text=True)
+    assert c.returncode == 1 and "trace: src/b.py" in c.stdout + c.stderr
+    capsys.readouterr()
+    assert init.self_verify_discovery(root, ran_test=False) == 0
+    got = capsys.readouterr().out
+    assert "trace: src/b.py" in got
+    assert "pre-commit trace hook fires — it refused the staged untraced change, as designed" in got
+    proto(root, "2026-09-26", "b")
+    git(root, "add", "product/plans")
+    assert run_hook(root).returncode == 0
+
+    # self-verify reached directly, never through a rerun that would repair first
+    ci_p = root / init.CI_PATH
+    ci_p.write_text(ci.replace(init.TRACE_MARKER + "\n", ""), encoding="utf-8")
+    assert init.self_verify_discovery(root, ran_test=False) == 0
+    assert "note: ci.yml lacks the af-trace-check step" in capsys.readouterr().out
+    hook.write_text("#!/bin/sh\nexit 7\n", encoding="utf-8")
+    assert init.self_verify_discovery(root, ran_test=False) == 1
+    assert "self-verify: FAIL — .githooks/pre-commit exited 7: no output" in capsys.readouterr().out
+    hook.write_text("#!/bin/sh\necho 'af: internal error: boom' >&2\nexit 1\n", encoding="utf-8")
+    assert init.self_verify_discovery(root, ran_test=False) == 1
+    assert ("self-verify: FAIL — .githooks/pre-commit exited 1: af: internal error: boom"
+            in capsys.readouterr().out)
+    hook.write_text("#!/bin/sh\necho 'lint: src/b.py: trace: bad'\nexit 1\n", encoding="utf-8")
+    assert init.self_verify_discovery(root, ran_test=False) == 1
+    assert ("self-verify: FAIL — .githooks/pre-commit exited 1: lint: src/b.py: trace: bad"
+            in capsys.readouterr().out)
+    hook.unlink()
+    assert init.self_verify_discovery(root, ran_test=False) == 1
+    assert "self-verify: FAIL — .githooks/pre-commit missing or not executable" \
+        in capsys.readouterr().out
+
+    # refusals, nothing written, each with its own message
+    for name, mutate, match in (
+            ("prepush", lambda r: write(r, ".githooks/pre-push", "#!/bin/sh\n"),
+             "already af-managed"),
+            ("foreign", lambda r: write(r, ".githooks/pre-commit", init.DISCOVERY_HOOK_T + "#"),
+             r"\.githooks/pre-commit exists and is not af's"),
+            ("husky", lambda r: git(r, "config", "--local", "core.hooksPath", ".husky"),
+             r"core\.hooksPath is \.husky — af init --discovery would repoint your hooks")):
+        r, _ = brownfield(tmp_path / name)
+        mutate(r)
+        before = snapshot(r)
+        with pytest.raises(RuntimeError, match=match):
+            init.run_init(r, discovery=True)
+        assert snapshot(r) == before, name
+    assert out(tmp_path / "husky", "config", "--local", "core.hooksPath") == ".husky"
+
+    # graduation: init-owned hook → formal wall; formal ci bytes are today's
+    g = discovery(tmp_path / "g", test_cmd=TEST, setup_cmd=SETUP)
+    commit_all(g, "prototype")
+    capsys.readouterr()
+    assert init.run_init(g, graduate=True) == 0
+    got = capsys.readouterr().out
+    assert "did: .githooks/pre-commit (discovery trace hook → formal wall)" in got
+    assert (g / ".githooks" / "pre-commit").read_text(encoding="utf-8") \
+        == init.HOOK_T.format(name="pre-commit")
+    assert (g / ".githooks" / "pre-push").is_file()
+    golden = GOLDEN_TEST_JOB.format(setup=SETUP, test=TEST)
+    assert init.TEST_JOB.format(checkout=init.CHECKOUT, setup=SETUP, test=TEST) == golden
+    assert (g / init.CI_PATH).read_text(encoding="utf-8") == init.expected_ci(g) \
+        == init.CI_HEAD + init.WALL_SETUP.format(setup=SETUP) + init.WALL_GATE + golden
+    # a hand-edited hook stays; the formal one is staged, and the formal self-verify
+    # executing the still-discovery command is the honest exit 1 until it is applied
+    h = discovery(tmp_path / "h", test_cmd=TEST)
+    h_hook = h / ".githooks" / "pre-commit"
+    edited = init.DISCOVERY_HOOK_T + "# mine\n"
+    h_hook.write_text(edited, encoding="utf-8")
+    commit_all(h, "p")
+    capsys.readouterr()
+    assert init.run_init(h, graduate=True) == 1
+    got = capsys.readouterr().out
+    assert h_hook.read_text(encoding="utf-8") == edited
+    assert (h / ".githooks" / "pre-commit.new").read_text(encoding="utf-8") \
+        == init.HOOK_T.format(name="pre-commit")
+    assert ("todo: apply .githooks/pre-commit.new — the formal pre-commit runs "
+            "af check --fast --changed") in got
+    assert "--gate range must be BASE...HEAD" in got
+
+
 # ---------------------------------------------------------------- R8
 
 
@@ -513,8 +672,10 @@ def test_untraced_classifier():
     the glob's `*` crossing '/' (a file inside a proto-plan-named directory counted); the LOG match widened
     to startswith('product/decisions/') (an ADR counted); sorted() dropped (the
     five-path ordering row, spread over deleted/added/renamed, reported the wrong
-    first path)."""
-    plan = "product/plans/2026-09-26-proto-y.md"
+    first path); an exempt prefix matched without its slash or anywhere in the path
+    (binx/, products/, docs/bin/ exempted); the trace read from rename values (a
+    proto-plan arriving by pure rename counted — only added or modified trace)."""
+    plan ="product/plans/2026-09-26-proto-y.md"
     log = "product/decisions/LOG.md"
     none = set()
     rows = [
@@ -535,6 +696,10 @@ def test_untraced_classifier():
         (({"tests/test_a.py"}, none, none, {}), "tests/test_a.py"),
         ((none, {".github/workflows/x.yml", ".githooks/pre-commit", "af_lib/x.py"}, none, {}),
          None),
+        (({"binx/x.py"}, none, none, {}), "binx/x.py"),
+        (({"products/x.md"}, none, none, {}), "products/x.md"),
+        (({"docs/bin/x.md"}, none, none, {}), "docs/bin/x.md"),
+        ((none, {"src/x.py"}, none, {"product/plans/old.md": plan}), "src/x.py"),
     ]
     for args, expect in rows:
         assert checks.untraced(*args) == expect, args
@@ -550,7 +715,9 @@ def test_trace_check(tmp_path, monkeypatch):
     root = discovery(tmp_path / "t")
     a = commit_all(root, "A: discovery init")
     write(root, "src/x.py", "x = 1\n")
-    b = commit_all(root, "B: untraced")
+    git(root, "add", "-A")
+    git(root, "commit", "-qm", "B: untraced", "--no-verify")  # past the trace hook, on purpose
+    b = out(root, "rev-parse", "HEAD")
     write(root, "src/y.py", "y = 1\n")
     proto(root, "2026-09-26", "y")
     c = commit_all(root, "C: traced")
