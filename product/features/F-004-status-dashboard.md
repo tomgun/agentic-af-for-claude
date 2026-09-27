@@ -79,28 +79,165 @@ fail-soft — a bad merge must never brick the dashboard.
 
 ## Acceptance review
 
-- verdict: match
-- reviewed-sha: 84cede4
-- date: 2026-08-23
-- R1: pass — all five positions asserted incl. precedence collisions (blocked>building,
-  PR>building, shipped never merges) plus a byte-level repo snapshot proving nothing
-  is stored.
-- R2: pass — blocked block occupies the lines immediately after the header, question
-  verbatim, everything else strictly after.
-- R3: pass — queue top with stale-skip, empty-vs-missing-section distinction, failing
-  fast-check surfacing, full wiring probe (core.hooksPath + hooks.json +
-  settings-registration, F-006-pending suffix both ways).
-- R4: pass — real subprocess on corrupt frontmatter: exit 0, path under
-  `unparseable (1):`, valid features still render; handler catch-all yields exactly
-  one degraded line exit 0 while `af check` on the same repo still exits 1.
-- R5: pass — golden full-output equality pins the quiet surface; --verbose is a
-  strict superset; gh degrade on nonzero exit AND a 5s hang bounded <4.5s proves the
-  3s timeout.
-- docs: truthful — precedence, queue grammar/three-way, verdict-token-value-ignored,
-  gh degrade + files cap, degraded one-liner + CI consumer, probe semantics,
-  --verbose additivity all match code; checks.md cross-ref and CLAUDE.md
-  session-start line updated.
-- notes: real-repo runs clean (F-004 correctly derived awaiting-merge #9 pre-flip).
-  Pre-flip gate evidence: exactly three reverse_ownership findings on F-004's new
-  files — the gate demanding this flip. Non-blocking observation: no direct test
-  with a non-approve verdict value (documented behavior).
+- verdict: mismatch
+- reviewed-sha: 1321909
+- date: 2026-09-27
+- R1: test_derived_positions asserts all five positions with exact lines plus a
+  byte-level snapshot proving nothing is stored. Probes all RED: awaiting-merge
+  turned into building, blocked check dropped, plan verdict token ignored. The
+  behaviour matches; R11's _attribute now feeds _position without changing its
+  precedence order. untested essentials: a verdict: value other than approve
+  (behaviour is documented, carried over from the 84cede4 review)
+- R2: test_blocked_first pins blocked at index 1 now that the R9 fragment sits in
+  the header, and a hostile blocked: value renders as one line. Probes RED: _line
+  dropped on blocked, blocked block suppressed, header fragment moved to its own
+  line. untested essentials: none
+- R3: test_queue_checks_and_wiring_probe covers queue top with stale-skip, the
+  missing-section line, a failing fast check and every wiring-probe leg. Its
+  stale-only case now asserts the R8 hint. Probes RED: stale counted as live, hooks
+  always wired. Code quality, One source of truth (code history never in a
+  comment): the _hooks_line docstring still says "the pre-F-007 settings hooks
+  block". untested essentials: none new
+- R4: test_fail_soft_corrupt_frontmatter spawns the real CLI (exit 0, unparseable
+  path, valid features render, no Traceback) and asserts the handler catch-all.
+  Probes RED with the mutant loaded into the spawned bin/af through an import hook:
+  unparseable block suppressed, prs: unavailable suppressed. A corrupt file at
+  another ref is skipped (R6 fixture i). untested essentials: none
+- R5: test_quiet_output keeps golden byte-equality with _age pinned to 0m. Probes
+  RED: feature lines printed in quiet mode, last fragment moved to its own line.
+  test_worktree_line spawns `af status -v` once to prove the alias exists.
+  untested essentials: none new
+- R6 (mismatch, spec against behaviour): the must says the line prints "only when
+  at least one local branch ... has" active features, yet the code prints
+  `worktrees (0): local branch scan failed` and `worktrees (0): scan cut after N of M
+  branches (3s)` when zero such branches were found. test_worktree_line asserts both
+  lines. docs/status.md and plan §1/§2 (C2, C4) choose this on purpose and it is the
+  honest "could not say" signal, but the must's exclusive condition is broken as
+  written. Fix: reword R6 to name the note case (a spec edit, no code change).
+  Otherwise the test is strong: 14 probes all RED (--no-merged dropped, current
+  branch kept, status filter off, cap 4, worktree-first sort dropped, oldest-first
+  order, _line dropped on id, corrupt-blob exception propagating, detached listed,
+  non-heads refs read, verbose block dropped, note silenced, no-base note rendered,
+  budget never checked). Fixed commit dates make the ordering deterministic. The
+  real-repo run shows `worktrees (1): F-020 backlog @ …/f-020-light-loop` and its -v
+  age line. Code quality, Naming as compression: the scan's records are positional
+  tuples read as r[1]/r[3]/r[4] in build_status. untested essentials: the 3 s budget
+  is checked only between branches, so one branch with many feature files, or a
+  hung git call (each _git has a 10 s timeout), can run past it; branch names or
+  blobs that are not valid UTF-8
+- R7 (mismatch, behaviour): (a) `af status --where ""` renders the full dashboard
+  and exits 0, because cmd_status tests `if args.where:` for truthiness. That is not
+  one line, and exit 0 reads as "located", the fail-open that C2 and the must
+  forbid (reproduced on this repo, rc=0). (b) When a branch's diff carries
+  product/features/F-115-bad.md with broken frontmatter, `where(root, "F-115")`
+  returns `F-115: not on this checkout or any unmerged local branch`, exit 1. That
+  is a false complete-scan not-found, though the must locates on the diff carrying
+  product/features/F-NNN*.md. _features_at skips the path under a bare `except
+  Exception` and the scan still counts as complete; a file whose name and id
+  disagree shows the same divergence (scratch probe). What passes: test_where_flag
+  asserts every (line, code) tuple exactly, plus one real spawn and the cmd_status
+  exception path. Probes RED: branch checked before here, exit 0 on miss, scan note
+  collapsed into not-found, id validation dropped, active-only filter, bare branch
+  rendered as a path. Real repo: `--where F-004` gives `@ here` rc 0, F-999 gives
+  not-found rc 1, `bogus` gives not-a-feature-id rc 1. Code quality, Fail fast and
+  loud (never swallow an exception): the per-path catch-all in _features_at also
+  swallows git timeouts and turns "could not say" into "nothing". Security,
+  Trust-boundary validation: the argument goes through _line before validation,
+  so `F-1<ESC>00` is normalised to F-100 and located instead of refused (minor).
+  untested essentials: empty argument; corrupt or misnamed feature file at a ref or
+  on the current checkout; argparse usage errors exit 2 (for example `--where` with
+  no value), outside the must's "only non-zero exit"
+- R8: test_queue_empty_hint asserts the exact line for both parts, for the three-id
+  boundary with and without +N, for ideas only, for neither (old line
+  byte-identical), for a live entry beside a dead one, and for a missing section.
+  The building F-201 stays excluded. Probes RED: cap 4, ideas part always shown,
+  in-progress counted as unqueued, hint dropped. The build note on the plan's no-op
+  exclusion holds, because classify defines live as "names a backlog feature".
+  Note: with no ## Queue section the missing-section line wins even when Ideas
+  exist. The docs and plan scope it that way; the must's "no live entry" wording is
+  broader. untested essentials: none
+- R9: test_last_line tabulates _age at every unit boundary including negative, and
+  checks the header regex, subjects of 60, 61 and 70 characters, an ESC in the
+  subject, the discovery suffix and an unborn HEAD rendering `af status @ (no git)`
+  with no fragment. Probes RED: cut at 60 instead of >60, _line dropped, hours
+  boundary moved, `unknown` rendered on failure; the own-line fragment probe goes
+  RED in test_blocked_first. Real header: `… · last 19m: feat(F-004): empty-queue
+  hint, Open-for-you count, PR attri…`. Code quality, Explicit dependencies: _age
+  reads the wall clock through its default, which is acceptable because the
+  decision takes `now`. untested essentials: "repository unavailable" (not a git
+  repo) as distinct from unborn; a detached-HEAD header
+- R10: test_open_for_you_count_and_explainer checks that zero open items render no
+  group and no explainer, and that 3 items across 2 plans give `Open for you (3)`
+  with the items directly beneath and the explainer last. F-020's three labels
+  are relabelled in tests/test_discovery.py (seen passing). Probes RED: plans
+  counted instead of items, explainer dropped, group always rendered.
+  untested essentials: none
+- R11 (mismatch, theater on one clause): the must says "every such feature whose own
+  file the PR touches is attributed". The only multi-own-file PR in the fixture is
+  #4 (F-121 and F-122 own files), and F-122 already holds #3 through setdefault. So
+  mutating _attribute to attribute only the FIRST own-file hit (`for f in hits[:1]`)
+  leaves the test GREEN, and the C9 "every" rule has no test that can fail. Fix:
+  give the second own-file feature no earlier PR in the fixture (or add a third
+  own-file hit) so each attribution of #4 is observable. Other probes all RED:
+  shared glob attributed to the first owner, own-file precedence dropped, shipped
+  competing, last PR wins, blocked feature excluded (its PR re-attributed). The
+  behaviour, read in code, matches every clause. untested essentials: malformed gh
+  entries (non-dict PR, files missing or non-list, number null); a PR whose unique
+  glob hit comes alongside a shared glob hit (attributes to nobody by the "sole"
+  reading, unasserted)
+- R12: test_removable_worktrees checks two and then four merged worktrees
+  newest-first with the exact quoted command, an unmerged worktree absent, a locked
+  one listed, a prunable one absent, the current worktree excluded, a symlink-alias
+  worktree listed by its physical path, the main checkout on a merged branch never
+  listed, a linked worktree on main never listed, and a before/after snapshot
+  (nothing deleted). Probes RED: current listed, main listed, unmerged listed, base
+  listed, oldest-first order, prunable listed, locked skipped, a deleting mutant,
+  command dropped. The C7 reversal holds: a scratch probe through /tmp on macOS shows
+  that worktree porcelain and --show-toplevel both report /private/tmp. Real repo:
+  `removable (2): /Users/tomas/code/agentic-af-f-020 — git worktree remove …`.
+  Security, Injection and OWASP awareness: the quoted `git worktree remove <path>`
+  is not shell-escaped, so a path with spaces or metacharacters yields a
+  copy-paste command that misbehaves (display only, never executed). untested
+  essentials: removable after a scan failure (no line, by construction); two
+  worktrees on one branch (the wt_of dict keeps one)
+- docs: docs/status.md matches behaviour except where noted. (1) The --where table
+  says a malformed argument gives `<arg>: not a feature id` with exit 1, and that
+  these are "the only non-zero exits". False for an empty argument (dashboard,
+  exit 0) and for argparse usage errors (exit 2). (2) "not on this checkout or any
+  unmerged local branch | complete scan, nowhere" is false for a corrupt or
+  misnamed feature file at a ref. (3) "the scan stops after 3 s" holds between
+  branches only (see R6). (4) af_lib/cli.py's status help still says "always exit
+  0", contradicting --where. The same help omits the worktree lines from -v's list.
+  docs/checks.md, CLAUDE.md and LOG record the 3300 budget raise consistently
+  (MAX_LOC 3300; af check --all green at head).
+- Feature lenses: testing (docs/lenses/testing.md Code-time) is violated on "A
+  test that cannot fail … is deleted, not kept": R11's #4 assertion cannot fail
+  under the first-hit mutation. "One behaviour per test" is stretched: each
+  requirement node bundles 6–14 behaviours, named by spec line rather than per
+  behaviour, which is a note and not a verdict input. "No sleeps, wall clock":
+  fixed commit dates, _age pinned, and the SCAN_BUDGET monkeypatch keep the new
+  tests deterministic. The only sleep is the pre-existing R5 gh-hang stub.
+  simplicity (docs/lenses/simplicity.md, Plan-time; it has no Code-time section):
+  it deletes/replaces _pr_number; 2 new moving parts (--where, -v) plus the NO_BASE
+  special case; cheaper alternatives are quoted (§10 C, reword -v); the deletion
+  drill is 6 files, above five and acknowledged (--where declared shared
+  infrastructure); the R10 explainer is a weighed compensating line. No violation.
+- platforms: none declared in F-004's frontmatter, so no domain doc applies
+- plan review: `outcome: converged (round 1)`, and all round-1 verdicts are in
+  their accepting sets (critic and specialists shippable-once-fixed, advocate
+  qualified yes). Accepted dispositions are present in the sections they name. But
+  C7's "§1 resolves both sides" still stands in plan §1 although the build removed
+  the resolve on evidence (feature Notes 2026-09-26), so plan text and code now
+  disagree. §1, the lens self-report and §12 were edited after convergence with no
+  review round. Both are named notes, not verdict inputs.
+- notes: existence ≠ activation. --where, -v, and the worktrees:, removable: and
+  header lines fired on this repo at head (outputs quoted above). Mutation
+  harness: a scratch copy of af_lib/status.py, served to pytest and to the spawned
+  bin/af through a sitecustomize import hook; a no-op baseline stays GREEN and an
+  import bomb goes RED. Code quality, One source of truth: history-shaped comments
+  remain in status.py outside this evolution's ride-along ("byte-identical to
+  pre-F-010", "(F-010 R5)", "pre-F-007 settings hooks block"). Targeted fixes for
+  a match: reword R6's condition; make `--where ""` refuse with exit 1; make
+  --where locate (or answer "location unknown") for an F-NNN*.md path at a ref
+  whose frontmatter fails to parse, and update the docs table to match; make R11's
+  fixture observe every own-file attribution.
