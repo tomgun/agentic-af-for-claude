@@ -89,7 +89,8 @@ def build_parser() -> argparse.ArgumentParser:
     ini.add_argument("--setup", metavar="CMD", type=_one_line,
                      help="with --discovery: the CI dependency-install line")
     ini.set_defaults(func=cmd_init, parser=ini)
-    st = sub.add_parser("status", help="derived dashboard — fail-soft, always exit 0 "
+    st = sub.add_parser("status", help="derived dashboard — fail-soft, the dashboard always "
+                                       "exits 0; --where exits 1 when not located "
                                        "(see docs/status.md)")
     st.add_argument("-v", "--verbose", action="store_true",
                     help="add per-feature lines, the full finding list, and "
@@ -194,11 +195,11 @@ def cmd_status(args) -> int:
     # dashboard != gate: the catch-all lives HERE, not in main() — `check`
     # keeps its fail-closed exit 1; status renders one degraded line, exit 0
     from af_lib import status
-    if args.where:  # the locator's exit code is its answer: never the degraded exit 0
+    if args.where is not None:  # the locator's exit code is its answer: never the degraded exit 0
         try:
             line, code = status.where(Path.cwd(), args.where)
         except Exception as e:
-            line, code = f"{args.where}: location unknown ({' '.join(str(e).split())})", 1
+            line, code = f"{status._line(args.where)}: location unknown ({status._line(e)})", 1
         print(line)
         return code
     try:

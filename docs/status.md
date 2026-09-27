@@ -81,11 +81,17 @@ while the feature lived in another worktree). One git scan per render feeds
   checkout (first porcelain record) is never `removable`, nor is the current one.
 - **Features at a ref**: per unmerged branch, `git diff --name-only <base>...<branch>
   -- product/features/`, each file read at the ref through the one frontmatter parser.
-  A file whose blob is gone or whose frontmatter does not parse is skipped — the rest
-  of the branch and the scan continue (R4's posture extended to refs: a corrupt file on
-  someone else's branch never degrades this checkout's dashboard). Only `backlog` and
-  `in-progress` features render on `worktrees:`; `--where` locates any status.
-- **Time bound**: the scan stops after 3 s (the same bound gh has) and says so —
+  A file whose blob is gone at the ref (the branch deleted it) is skipped — it is not
+  there to render or locate. A file whose frontmatter does not parse never renders — the
+  rest of the branch and the scan continue (R4's posture extended to refs: a corrupt file
+  on someone else's branch never degrades this checkout's dashboard). Only `backlog` and
+  `in-progress` features render on `worktrees:`; `--where` locates any status, by
+  parsed id or by file name (`F-NNN.md`, `F-NNN-*.md`), so a corrupt or misnamed file
+  is still found — the same rule on the current checkout and on a branch. Any other
+  failure reading a file (a timeout, say) fails the scan instead of being skipped.
+- **Time bound**: the 3 s budget (the same bound gh has) is checked between branches,
+  and each git call has its own 10 s subprocess timeout, so one slow branch can run
+  past the budget. A cut says so —
   `worktrees (N): … · scan cut after N of M branches (3s)`, never a silent truncation.
   Any git failure inside the scan renders `local branch scan failed` the same way.
   "Nothing elsewhere" (no line) and "could not say" (a note) are never collapsed.
@@ -99,16 +105,18 @@ feature's R7, never re-worded:
 
 | Line | Exit | Meaning |
 |---|---|---|
-| `F-NNN @ here [<branch>]` | 0 | the feature file is on the current checkout (checked first) |
+| `F-NNN @ here [<branch>]` | 0 | a file with that id or file name is on the current checkout (checked first) |
 | `F-NNN @ <worktree path> [<branch>]` | 0 | on an unmerged local branch checked out in that worktree |
 | `F-NNN @ branch <name>` | 0 | on an unmerged local branch with no worktree |
-| `F-NNN: not on this checkout or any unmerged local branch` | 1 | complete scan, nowhere |
+| `F-NNN: not on this checkout or any unmerged local branch` | 1 | complete scan, no file with that id or file name anywhere |
 | `F-NNN: location unknown (<reason>)` | 1 | the scan failed, was cut, found no main/master branch, or raised — the reason is one line |
-| `<arg>: not a feature id (F-NNN or NFR-NNN)` | 1 | malformed argument |
+| `<arg>: not a feature id (F-NNN or NFR-NNN)` | 1 | the raw argument is not exactly `F-NNN` or `NFR-NNN` (an empty value and one carrying a control character included); `<arg>` is printed sanitized |
 
 Exit 1 always means *not located*; exit 0 always means located with a parseable
-line. These are the only non-zero exits `af status` has — the degraded marker and
-its exit 0 never apply to the locator, so a failure can never read as "located".
+line. Exit 1 is the only non-zero exit `af status` itself returns; argparse usage
+errors (`--where` with no value, an unknown flag) exit 2 before it runs. The
+degraded marker and its exit 0 never apply to the locator, so a failure can never
+read as "located".
 `--verbose` is ignored under `--where`.
 
 ## Queue grammar and BACKLOG health

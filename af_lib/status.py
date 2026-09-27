@@ -72,25 +72,27 @@ def _branches(root, *args) -> list:
 
 
 def _features_at(root, base, branch) -> list:
-    """(id, status) per feature file the branch adds or changes against base, a rename
-    seen as D + A so the new path is always read; a path whose blob or frontmatter is
-    broken is skipped, never the branch or the scan (R4)."""
+    """(file name, id, status) per feature file present at the branch that it adds or
+    changes against base, a rename seen as D + A so the new path is always read. A blob
+    gone at the ref (the branch deleted the file) is skipped: the file is not there to
+    locate. id and status are None when the frontmatter is broken: the file name still
+    locates (R7), the render never shows it, and the branch and scan continue (R4)."""
     out = []
     for path in _git(root, "diff", "--name-only", "--no-renames", f"{base}...{branch}",
                      "--", "product/features/").splitlines():
         try:
             data, err = spec.parse_frontmatter(_git(root, "show", f"{branch}:{path}"))
-        except Exception:
+        except RuntimeError:
             continue
-        if err is None and isinstance(data.get("id"), str) and isinstance(data.get("status"), str):
-            out.append((data["id"], data["status"]))
+        ok = err is None and isinstance(data.get("id"), str) and isinstance(data.get("status"), str)
+        out.append((Path(path).name, data["id"] if ok else None, data["status"] if ok else None))
     return out
 
 
 def _refs(root):
     """The one git scan behind worktrees:/removable:/--where -> (records, removable, note).
-    records = (id, status, branch, worktree path | None, committerdate) per unmerged local
-    branch other than the current one, worktree-backed first, each group newest-first;
+    records = (id, status, branch, worktree path | None, committerdate, file name) per
+    feature file on an unmerged local branch other than the current one, worktree-backed first, each group newest-first;
     removable = linked worktree paths on merged branches, newest-first; note = None on a
     complete scan, else why it could not say — never collapsed into "nothing elsewhere"."""
     records, removable, note, deadline = [], [], None, time.monotonic() + SCAN_BUDGET
@@ -112,30 +114,38 @@ def _refs(root):
             if time.monotonic() >= deadline:
                 note = f"scan cut after {i} of {len(todo)} branches ({SCAN_BUDGET}s)"
                 break
-            records += [(fid, st, branch, wt_of.get(branch), dates[branch])
-                        for fid, st in _features_at(root, base, branch)]
+            records += [(fid, st, branch, wt_of.get(branch), dates[branch], name)
+                        for name, fid, st in _features_at(root, base, branch)]
     except Exception:
         note = "local branch scan failed"
     return sorted(records, key=lambda r: r[3] is None), removable, note
 
 
 def _ref_fragment(r) -> str:
-    fid, st, branch, path, _ = r
+    fid, st, branch, path, _, _ = r
     at = _line(path) if path else f"branch {_line(branch)}"
     return f"{_line(fid)} {_line(st)} @ {at}"
+
+
+def _is_file_of(fid, name, rid) -> bool:
+    """R7's one identity rule, here and on branches: the parsed id (None when unparseable)
+    or the file name F-NNN.md / F-NNN-*.md, so a corrupt or misnamed file still locates."""
+    return rid == fid or name == f"{fid}.md" or name.startswith(f"{fid}-")
 
 
 def where(root, fid) -> tuple:
     """`af status --where` -> (line, exit code): 0 = located (here first, then an unmerged
     local branch), 1 = not located with a distinct reason. Stable interface for route text."""
-    root, fid = Path(root), _line(fid)
-    if not re.fullmatch(spec.ID_PATTERN, fid):
+    root, raw, fid = Path(root), fid, _line(fid)
+    if not re.fullmatch(spec.ID_PATTERN, raw):  # raw: sanitizing first would turn F-1<ESC>00 into an id
         return f"{fid}: not a feature id (F-NNN or NFR-NNN)", 1
-    if any(f.id == fid for f in spec.load_features(root)[0]):
+    features, errors = spec.load_features(root)
+    here = [(Path(f.path).name, f.id) for f in features] + [(Path(e.path).name, None) for e in errors]
+    if any(_is_file_of(fid, name, rid) for name, rid in here):
         return f"{fid} @ here [{_line(_git(root, 'rev-parse', '--abbrev-ref', 'HEAD'))}]", 0
     records, _, note = _refs(root)
-    for rid, _, branch, path, _ in records:
-        if rid == fid:
+    for rid, _, branch, path, _, name in records:
+        if _is_file_of(fid, name, rid):
             return (f"{fid} @ {_line(path)} [{_line(branch)}]" if path
                     else f"{fid} @ branch {_line(branch)}"), 0
     if note:
@@ -216,7 +226,7 @@ def _position(root, f, pr):
 
 def _queue_line(doc, kinds, features):
     """First live ## Queue entry — parsing and grammar live in af_lib.backlog
-    (F-010: ONE parser, status only renders); empty vs missing-section are
+    (ONE parser, status only renders); empty vs missing-section are
     distinct, and an empty queue names what groom could queue (R8)."""
     if not doc.has_queue:
         return "queue: no ## Queue section in BACKLOG.md"
@@ -253,8 +263,8 @@ def _hooks_line(root, features):
     absence is their correct state, while a present-but-corrupt file still
     trips; (3) .claude/settings.json ENABLES the plugin (the specific
     enabledPlugins["af@agentic-af"] entry). Leg 3 is registration intent, a
-    knowingly weaker claim than the pre-F-007 settings hooks block (one
-    install confirmation stands between intent and firing — docs/status.md).
+    knowingly weaker claim than hooks declared in settings (one install
+    confirmation stands between intent and firing — docs/status.md).
     Pending-suffix derived from F-006's loaded status."""
     try:
         hookspath = _git(root, "config", "core.hooksPath")
@@ -478,11 +488,11 @@ def build_status(root, verbose=False) -> str:
         pos = {id(f): p for f, p, _ in derived}
         groups = backlog.group_by_area(features)
         if any(a != backlog.NO_AREA for a in groups):
-            # >=1 feature carries area: -> grouped portfolio view (F-010 R5)
+            # >=1 feature carries area: -> grouped portfolio view
             for area, fs in groups.items():
                 out.append(f"  {area} ({len(fs)}):")
                 out += [f"    {_feature_line(f, pos[id(f)])}" for f in fs]
-        else:  # zero areas: flat view, byte-identical to pre-F-010
+        else:  # zero areas: flat view, so repos without areas see no grouping noise
             out += [f"  {_feature_line(f, p)}" for f, p, _ in derived]
         if prs:
             out.append(f"prs ({len(prs)}):")

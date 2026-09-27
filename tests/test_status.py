@@ -470,7 +470,10 @@ def test_where_flag(tmp_path, monkeypatch, capsys):
     root = repo(tmp_path / "r", {
         "src/app.py": "app = 1\n",
         "product/features/F-100.md": feat("F-100", "shipped", code="[src/app.py]"),
-        "product/features/NFR-001.md": feat("NFR-001", "backlog")})
+        "product/features/NFR-001.md": feat("NFR-001", "backlog"),
+        "product/features/F-130.md": feat("F-130", "backlog"),  # deleted on main and on p below
+        "product/features/F-150.md": "---\nid: [unclosed\n---\nbody\n",  # corrupt here
+        "product/features/F-160-x.md": feat("F-161", "backlog")})  # misnamed here
     wt_a = tmp_path / "wt_a"
     ref_with_feature(root, "wt-a", "F-110", "in-progress", 1_700_000_000, worktree=wt_a)
     ref_with_feature(root, "b", "F-111", "backlog", 1_600_000_000, extra={
@@ -478,6 +481,25 @@ def test_where_flag(tmp_path, monkeypatch, capsys):
     ref_with_feature(root, "c", "F-112", "shipped", 1_500_000_000)  # any status locates
     ref_with_feature(root, "k", "F-120", "backlog", 1_400_000_000,  # blob gone at the ref: skipped, never "unknown"
                      remove=["product/features/F-100.md"])
+    ref_with_feature(root, "m", "F-115", "backlog", 1_300_000_000, extra={
+        "product/features/F-115.md": "---\nid: [unclosed\n---\nbody\n"})  # located by file name
+    ref_with_feature(root, "n", "F-140-slug", "backlog", 1_200_000_000, extra={
+        "product/features/F-140-slug.md": feat("F-141", "backlog")})  # name and id disagree
+    ref_with_feature(root, "q", "F-1400-x", "backlog", 1_250_000_000, extra={
+        "product/features/F-1400-x.md": feat("F-1400", "backlog")})  # newer than n: F-140 must skip it
+    ref_with_feature(root, "p", "F-100", "shipped", 1_100_000_000, extra={
+        "product/features/F-100.md": feat("F-100", "shipped", code="[src/app.py]")},
+        remove=["product/features/F-130.md"])  # p's only change deletes F-130
+    git(root, "rm", "-q", "product/features/F-130.md")
+    commit(root, "main drops F-130", date=1_000_000_000)
+    assert status.where(root, "F-130") == (  # a deleted file is not there to locate
+        "F-130: not on this checkout or any unmerged local branch", 1)
+    assert status.where(root, "F-150") == ("F-150 @ here [main]", 0)  # here uses the file-name rule too
+    assert status.where(root, "F-160") == ("F-160 @ here [main]", 0)
+    assert status.where(root, "F-161") == ("F-161 @ here [main]", 0)
+    assert status.where(root, "F-115") == ("F-115 @ branch m", 0)
+    assert status.where(root, "F-140") == ("F-140 @ branch n", 0)
+    assert status.where(root, "F-141") == ("F-141 @ branch n", 0)
     assert status.where(root, "F-100") == ("F-100 @ here [main]", 0)
     assert status.where(root, "NFR-001") == ("NFR-001 @ here [main]", 0)
     assert status.where(root, "F-110") == (f"F-110 @ {wt_a} [wt-a]", 0)
@@ -487,6 +509,9 @@ def test_where_flag(tmp_path, monkeypatch, capsys):
     assert status.where(root, "F-999") == (
         "F-999: not on this checkout or any unmerged local branch", 1)
     assert status.where(root, "F-4") == ("F-4: not a feature id (F-NNN or NFR-NNN)", 1)
+    assert status.where(root, "") == (": not a feature id (F-NNN or NFR-NNN)", 1)
+    # validated raw, printed sanitized: an escape never normalises into a real id
+    assert status.where(root, "F-1\x1b00") == ("F-100: not a feature id (F-NNN or NFR-NNN)", 1)
     trunk = repo(tmp_path / "trunk", {}, branch="trunk")
     assert status.where(trunk, "F-999") == (
         "F-999: location unknown (no main or master branch)", 1)
@@ -499,18 +524,28 @@ def test_where_flag(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(status, "_git", boom)
     assert status.where(root, "F-999") == (
         "F-999: location unknown (local branch scan failed)", 1)
+
+    def hung_show(root, *args):
+        if args[0] == "show":
+            raise subprocess.TimeoutExpired("git show", 10)
+        return real(root, *args)
+    monkeypatch.setattr(status, "_git", hung_show)  # only a gone blob is skippable
+    assert status.where(root, "F-999") == (
+        "F-999: location unknown (local branch scan failed)", 1)
     monkeypatch.setattr(status, "_git", real)
     monkeypatch.setattr(status, "SCAN_BUDGET", 0)
     assert status.where(root, "F-999") == (
-        "F-999: location unknown (scan cut after 0 of 4 branches (0s))", 1)
+        "F-999: location unknown (scan cut after 0 of 8 branches (0s))", 1)
 
     p = run_af(root, "status", "--where", "F-999")
     assert (p.returncode, p.stdout) == (
         1, "F-999: not on this checkout or any unmerged local branch\n")
+    monkeypatch.chdir(root)
+    rc = cli.cmd_status(argparse.Namespace(where="", verbose=False))  # empty is a value, never "no flag"
+    assert (rc, capsys.readouterr().out) == (1, ": not a feature id (F-NNN or NFR-NNN)\n")
     # an exception inside the locator is exit 1 with a reason — never the
     # dashboard's degraded marker with exit 0, which route text would read as located
     monkeypatch.setattr(spec, "load_features", boom)
-    monkeypatch.chdir(root)
     rc = cli.cmd_status(argparse.Namespace(where="F-999", verbose=False))
     out = capsys.readouterr().out
     assert rc == 1 and out == "F-999: location unknown (git gone)\n"
@@ -650,7 +685,7 @@ def test_pr_attribution_shared_globs(tmp_path, monkeypatch):
     root = repo(tmp_path, {
         "docs/shared.md": "s\n", "docs/shared2.md": "s\n", "docs/only.md": "o\n",
         "docs/only2.md": "o\n", "docs/only3.md": "o\n", "docs/shipped.md": "s\n",
-        "src/b.py": "b\n", "src/c.py": "c\n",
+        "src/b.py": "b\n", "src/c.py": "c\n", "src/d.py": "d\n",
         own(120): feat("F-120", "in-progress", blocked="which db?", docs="[docs/shared.md]"),
         own(121): feat("F-121", "in-progress", code="[src/b.py]",
                        docs="[docs/shared.md, docs/shared2.md]"),
@@ -658,17 +693,20 @@ def test_pr_attribution_shared_globs(tmp_path, monkeypatch):
         own(123): feat("F-123", "shipped", docs="[docs/shared.md, docs/shipped.md]"),
         own(124): feat("F-124", "in-progress", docs="[docs/only.md]"),
         own(125): feat("F-125", "in-progress", docs="[docs/only2.md]"),
-        own(126): feat("F-126", "backlog", docs="[docs/only3.md]")})
+        own(126): feat("F-126", "backlog", docs="[docs/only3.md]"),
+        own(127): feat("F-127", "in-progress", code="[src/d.py]")})
     prs = [(1, [own(120), "docs/shared.md"]),     # own file wins over F-121's glob hit
            (2, ["docs/shared2.md"]),              # shared by two unblocked active owners → nobody
-           (3, ["src/c.py"]),                     # the sole glob owner
-           (4, [own(121), own(122)]),             # two own-file hits both attribute; F-122 keeps #3
+           (3, ["src/d.py"]),                     # the sole glob owner
+           (4, [own(121), own(122)]),             # two own-file hits: each attributed by this PR alone
            (5, ["docs/only.md", "docs/shipped.md"]),  # shipped F-123 never competes
            (6, [own(123), "docs/only2.md"]),      # a shipped own-file hit never blocks the glob owner
-           (7, ["docs/only3.md"])]                # a backlog feature is active: it awaits merge too
+           (7, ["docs/only3.md"]),                # a backlog feature is active: it awaits merge too
+           (8, [own(124)])]                       # F-124 already holds #5: gh's first PR wins
     no_gh(monkeypatch, [{"number": n, "headRefName": f"pr-{n}", "files": [{"path": p} for p in ps]}
                         for n, ps in prs])
     lines = status.build_status(root).splitlines()
     assert lines[1:4] == ["blocked (1):", "  F-120: which db?",
-                          "awaiting-merge (5): F-121 (#4), F-122 (#3), F-124 (#5), F-125 (#6), F-126 (#7)"]
-    assert lines[4].startswith("backlog 1 · in-progress 5 · shipped 1")  # no building, no F-123 line
+                          "awaiting-merge (6): F-121 (#4), F-122 (#4), F-124 (#5), F-125 (#6), F-126 (#7),"
+                          " F-127 (#3)"]
+    assert lines[4].startswith("backlog 1 · in-progress 6 · shipped 1")  # no building, no F-123 line

@@ -83,10 +83,9 @@ two are never collapsed (C2, A3). Pinned mechanics:
   `detached`, `prunable` (directory gone — C13) or no `branch` line is skipped;
   `locked` is ignored (another session's locked worktree on a merged branch is still
   the human's to judge). The **main checkout** is the first record; the **current**
-  checkout is the record whose `Path(path).resolve()` equals
-  `Path(git rev-parse --show-toplevel).resolve()` run from `root` — resolved on both
-  sides because porcelain paths are as recorded at `worktree add` while
-  `--show-toplevel` is resolved (C7: macOS `/tmp` → `/private/tmp`).
+  checkout is the record whose path equals `git rev-parse --show-toplevel` run from
+  `root`, compared as recorded — the build deleted the resolve-both-sides guard on
+  observed evidence that both sides report the physical path (F-004 Notes, 2026-09-26).
 - **Branches**: `git for-each-ref refs/heads/ --sort=-committerdate
   --format=%(refname:short)%09%(committerdate:unix)` once for all local branches, and
   once more with `--no-merged=<base>` for the unmerged set; merged = all − unmerged −
@@ -496,7 +495,7 @@ accepting set, no blocker disposed rejected or deferred, no blocker open → **c
 | C4 | unbounded subprocess fan-out, no time bound (major) | accepted diagnosis; fix judged — §1 adds a 3 s `SCAN_BUDGET` with an explicit `scan cut after N of M branches` note rendered in R6 and `--where` (never silent); `cat-file --batch` refused as 8 LOC for a handful of processes; documented in docs/status.md |
 | C5 / A4 / simplicity-1 | LOC estimate optimistic; plan-local 2960 trigger is a second budget (major / minor) | accepted — §12 re-estimated to +97 (≈2970), the 2960 trigger deleted (one number: the CI gate), the deferral order pre-decided (R6 verbose block, then R12; never bare branches/R7/R8/R11), the post-F-006 arithmetic stated as the human's decision, not pre-authorized |
 | C6 | activation asserted post-merge; injection truncation unbudgeted (major) | accepted half — Commits §6 moves the evidence into the PR body before merge and drops the post-merge feature-file write; rejected half (length test) with reason in §13: no documented platform limit, the F-006 marker is the visibility mechanism |
-| C7 | current-checkout identity by raw path (minor) | accepted — §1 resolves both sides; symlink case in the R12 test |
+| C7 | current-checkout identity by raw path (minor) | accepted — §1 resolves both sides; symlink case in the R12 test — reversed at build time on observed evidence (F-004 Notes 2026-09-26) |
 | C8 | stale/dead entry could hide a parked feature (minor) | rejected with reason — §6: by `classify`'s definition a stale entry never names a backlog feature and a dead entry names none; the RED condition is replaced by a dead-entry case (testing-6b) and the rule is documented beside the queue grammar |
 | C9 | every own-file hit → bystander awaiting-merge (minor) | accepted — §8 names the consequence; test case #4 pins two active own-file hits; docs/status.md precedence row notes it |
 | C10 | R10 test imports F-020's test module (minor) | accepted — Tests: inline discovery fixture via `repo()`; no cross-test import |
