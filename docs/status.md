@@ -135,7 +135,7 @@ work`, the `Trail`/`CI`/`Test`/`Hooks`/`Checks` block, and the graduate line.
 
 | Group | Format | When |
 |---|---|---|
-| header | `af status @ <branch> <short-sha> — DISCOVERY phase`, then `  no specs, no owns gates · tests-pass CI is the only wall` | always |
+| header | `af status @ <branch> <short-sha> — DISCOVERY phase`, then `  no specs, no owns gates · walls: tests-pass CI + the trace check` | always |
 | `Recent work` | up to three proto-plans, newest first by filename date then name, `  <date>  <slug>` | any proto-plan |
 | `WIP` | `  <date>  <slug>` padded to a column, then `(uncommitted)`, for every proto-plan untracked or modified per `git status --porcelain -- product/plans` — a task commits plan + tests + code together, so an uncommitted plan is a task started and not landed | any |
 | `Open for you` | `  <slug>: <line>` for every non-blank line under a proto-plan's `## Open` heading (to the next `## ` or EOF) — lines starting `~~` (struck) or `- [x]` (checked) are answered and skipped, and everything inside a fenced ``` block is skipped, so a STOP's one-line failure summary renders as one item, not its tail. This is the discovery-phase `blocked:`; answering = striking, checking, or removing the line in the commit that resolves it | any |

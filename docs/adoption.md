@@ -138,12 +138,13 @@ is never a synced mirror of the framework's file.
 
 Products rarely start as products. A repo whose design pivots daily gets nothing
 from specs, a review panel and a verifier — but it still deserves the code-quality
-and security lenses, a test-first rule and a decision trail, so that the day it
-becomes real is cheap. The discovery phase is that: **lightness in content, never
-in enforcement**. Three gate-free artifacts (`product/VISION.md`,
-`product/decisions/LOG.md`, `product/BACKLOG.md` Ideas) plus dated proto-plans,
-a spec-less `/af:build "<task>"` that runs the same fresh implementer with the
-same lenses, and one wall: the **trace check** — a commit or range that changes
+and security lenses, a test wherever the code is testable and a decision trail, so
+that the day it becomes real is cheap. The discovery phase is that: **lightness in
+content, never in whether the loop runs**. Three gate-free artifacts
+(`product/VISION.md`, `product/decisions/LOG.md`, `product/BACKLOG.md` Ideas) plus
+dated proto-plans, a light loop every coding turn runs unasked (its heavy form, a
+spec-less `/af:build "<task>"`, runs the same fresh implementer with the same
+lenses), and one wall: the **trace check** — a commit or range that changes
 source must also add or change a proto-plan or the LOG — run by a pre-commit hook
 and by the CI job that runs the project's tests. The phase is one
 committed fact — `"phase": "discovery"` in `product/af.json` (an absent key IS
@@ -173,7 +174,7 @@ typically wants the `|| [ $? -eq 5 ]` form above. `--mode` combines with
 | vision | `product/VISION.md` — a rough template with `## What & why`, `## Who`, `## Not now` (graduation harvests from it) | skip-on-exists |
 | trail | `product/decisions/LOG.md`, `product/BACKLOG.md` (`## Queue`, `## Ideas`), `product/plans/`, `.gitignore` | skip-on-exists |
 | CI | `.github/workflows/ci.yml`: the same read-only-token head as the adopter template (`permissions: contents: read`) and ONE job, `tests` — checkout with `fetch-depth: 0` (the range needs history), the `--setup` line, the `--test` line, then the trace step under its `# af-trace-check` anchor: `./bin/af check --fast --gate "$BASE...HEAD"`, the only `af` step. `BASE` is `github.event.pull_request.base.sha` on a `pull_request` event (the whole PR range on every opened, reopened and synchronize), else `github.event.before` on a `push` (the pushed range — a developer committing straight to the default branch still meets a CI wall), and `origin/<default branch>` (`github.event.repository.default_branch`, never a hard-coded `main`) when `before` is empty or all zeros (a branch-creation push). Each command sits in a `run: \|` block scalar directly under its anchor comment, `# af-setup-command` / `# af-test-command`, so a command holding `: `, `#` or quotes cannot break the YAML, and `af_lib.init.discovery_test_command` reads the first non-blank line after the anchor's `run: \|` — the one grammar `af status` renders as `Test` and `/af:build` reads; nothing re-parses ci.yml by eye. Without a flag the slot holds a placeholder: the test placeholder is `echo "af: set this project's test command — af init --discovery --test CMD" && exit 1` (red until set — never a vacuous green), the setup placeholder is `true  # af: dependency install — af init --discovery --setup CMD` | skip-on-exists. A rerun with `--test`/`--setup` replaces exactly the placeholder line (`did: ci.yml test command set`); a command already set wins over the flag — `skip: ci.yml test command already set (<current command>) — --test not applied; edit .github/workflows/ci.yml by hand` |
-| CLAUDE.md | appends the 5-line **discovery** block, marker inline in line 1; it names `/af:build "<task>"` and the graduation commands on purpose — the route IS the phase's value | marker anywhere → skip |
+| CLAUDE.md | appends the 5-line **discovery** block, marker inline in line 1 (which ends `the trace is the wall`); line 3 points every coding turn at the light loop — `see the implementing skill` — and names its steps (proto-plan first, lenses inline, test where testable else `## Untested`, fresh review, one LOG line) because every session reads the block while a skill loads only when the model chooses it; it names `/af:build "<task>"` as the heavy form for auth/data/security/hard-to-undo work, and the graduation commands on purpose — the loop IS the phase's value | marker anywhere → skip |
 | plugin reference | as formal step 5 | as formal step 5 |
 | phase | merges `{"phase": "discovery"}` (+ `"mode"` with `--mode`) into `product/af.json` | `skip: product/af.json (phase already discovery)` |
 | vendoring | as formal step 8 | as formal step 8 |
@@ -233,19 +234,31 @@ Two recipes: delete `.github/workflows/ci.yml` and rerun `af init --discovery`
 passing `--setup`/`--test` again (the commands are re-read from nothing), or paste
 the `# af-trace-check` step and the `fetch-depth: 0` lines by hand. The first leaves
 an init-owned file that graduation overwrites; a pasted file is a hand edit and
-graduates through the `.new` path below.
+graduates through the `.new` path below. The CLAUDE.md block does not arrive by
+rerun either (the marker skips it), and the older block — line 3 `Build every
+prototype task with /af:build "<task>"` — points sessions at the heavy form only
+and is refused by `--graduate` as an edited block. Delete the five-line block and
+rerun `af init --discovery` (it appends the current one), or paste the current
+lines 1 and 3 over the old ones.
 
 ### Working in discovery
 
-- `/af:build "<task>"` builds every prototype task ([workflow](workflow.md)):
-  the session writes a dated proto-plan `product/plans/YYYY-MM-DD-proto-<slug>.md`
-  BEFORE any code, one fresh implementer runs with the full lens set plus a
-  test-first rule (the always-on code-quality and security lines; discovery
-  has no `lenses:` field, so the Feature lenses line and the specialist
-  review are absent), the verify-fix loop runs the CI test command, and one
-  `- <date> [proto] <slug>: <decision>` line lands in `product/decisions/LOG.md`
-  — plan + tests + code + LOG line as one human-approved commit. `/af:build
-  F-NNN` refuses: there are no features to build.
+- Every coding request runs the light loop, no command needed
+  ([workflow](workflow.md)): the session writes a dated proto-plan
+  `product/plans/YYYY-MM-DD-proto-<slug>.md` (Task, Approach, Tests to write,
+  Touches, Untested, Open) BEFORE any code, applies the code-quality and
+  security lenses while coding, writes a test where the code is testable — else
+  one line under the proto-plan's `## Untested` naming what is untested and why,
+  never a token test — has the diff reviewed in a fresh context, and lands one
+  `- <date> [proto] <slug>: <decision>` line in `product/decisions/LOG.md` —
+  plan + tests + code + LOG line as one human-approved commit.
+- `/af:build "<task>"` is the loop's heavy form, recommended for tasks touching
+  authentication, stored user data, security boundaries or anything hard to
+  undo: one fresh implementer runs with the always-on code-quality and security
+  lines (discovery has no `lenses:` field, so the Feature lenses line and the
+  specialist review are absent) plus the test-where-testable rule, and the
+  verify-fix loop runs the CI test command. `/af:build F-NNN` refuses: there
+  are no features to build.
 - Later ideas go to `product/BACKLOG.md` Ideas (`af backlog idea`); decisions to
   the LOG. Neither is gated.
 - `./bin/af status` is the discovery dashboard ([status](status.md)): recent
@@ -257,10 +270,9 @@ graduates through the `.new` path below.
 - Every commit passes the trace hook, every push and PR the CI trace step (above).
 
 Three sentences to hold onto. **In discovery the tests-pass CI and the trace wall
-enforce, nothing else**: no owns gate exists, and the proto-plan-first rule, the
-test-first rule and the refusal of a unit that touches none of its proto-plan's
-"Tests to write" paths are best-effort session behaviour, observed at the
-activation checkpoint, never a wall. **The wall guarantees the trace, not the
+enforce, nothing else**: no owns gate exists, and the light loop, the
+proto-plan-first rule, the `## Untested` ledger and the review are best-effort
+session behaviour, observed at the activation checkpoint, never a wall. **The wall guarantees the trace, not the
 route**: a source change lands with a proto-plan or a LOG line, and a stub plan
 satisfies it — what the plan says is the session's and the dashboard's to show.
 **An open

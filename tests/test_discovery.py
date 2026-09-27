@@ -283,7 +283,7 @@ def test_status_discovery(tmp_path, monkeypatch):
     text = status.build_status(root)
     lines = text.splitlines()
     assert lines[0].endswith(" — DISCOVERY phase")
-    assert lines[1] == "  no specs, no owns gates · tests-pass CI is the only wall"
+    assert lines[1] == "  no specs, no owns gates · walls: tests-pass CI + the trace check"
     r = lines.index("Recent work")
     assert lines[r + 1:r + 4] == ["  2026-09-13  scoring-and-lives",
                                   "  2026-09-13  hard-mode", "  2026-09-12  project-skeleton"]
@@ -827,8 +827,8 @@ def discovery_block(router):
 
 def test_build_discovery_route_text():
     """Break seen: a router without the route (no F-NNN refusal, no [proto] grammar) and
-    the skill's Test-first rule reworded in one file only. Whether a session writes the
-    plan first and the test first is the activation checkpoint's evidence, never pytest's."""
+    the skill's Test-where-testable rule reworded in one file only. Whether a session
+    writes the plan first and the test first is the activation checkpoint's evidence."""
     router = (REPO / "commands" / "build.md").read_text(encoding="utf-8")
     skill = (REPO / "skills" / "implementing" / "SKILL.md").read_text(encoding="utf-8")
     d = ws(discovery_block(router))
@@ -847,15 +847,16 @@ def test_build_discovery_route_text():
     assert "git checkout -- <the Touches paths>" in d and "never runs it" in d
     assert "- <YYYY-MM-DD> [proto] <slug>: <the one decision this task made>" in d
     assert "ONE commit (proto-plan + tests + code + LOG line)" in d
-    # the test-first rule: one full line, identical in router and skill
-    assert pinned(router, "Test first:") == pinned(skill, "Test first:")
-    assert '"Tests to write" paths is refused' in pinned(skill, "Test first:")
+    # the test rule: one full line, identical in router and skill
+    assert pinned(router, "Test where testable:") == pinned(skill, "Test where testable:")
+    assert "under the proto-plan's ## Untested heading" in pinned(skill, "Test where testable:")
     # the substitution sits outside the pinned template, which still names five inputs
     t = template()
     assert "Discovery substitution" not in t
     assert len([ln for ln in t.splitlines() if ln.startswith("- ")]) == 5
     sub = ws(skill[skill.index("## Discovery substitution"):])
-    for needle in ("product/plans/<YYYY-MM-DD>-proto-<slug>.md", "product/VISION.md",
+    for needle in ("### The light loop", "product/plans/<YYYY-MM-DD>-proto-<slug>.md",
+                   "product/VISION.md",
                    "product/decisions/LOG.md", "## Touches", "nothing else up front",
                    "## Task", "lens lists are unchanged",
                    # F-012 co-change: the template's record-via-af-spec-evolve rule has no
@@ -867,6 +868,38 @@ def test_build_discovery_route_text():
                    # omission (break seen: bullet absent)
                    "Feature lenses line is omitted", "hence no `lenses:` field"):
         assert needle in sub, needle
+
+
+# ---------------------------------------------------------------- R9 (route text)
+
+
+def test_light_loop_route_text():
+    """Breaks seen: the loop line edited in ONE home; the Test-where-testable line
+    reworded in the skill only; block line 3 losing `review` while the loop line keeps
+    it. Text, not behaviour — whether a plain session runs the loop is R15's leg (a)."""
+    router = (REPO / "commands" / "build.md").read_text(encoding="utf-8")
+    skill = (REPO / "skills" / "implementing" / "SKILL.md").read_text(encoding="utf-8")
+    block = init.CLAUDE_DISCOVERY_BLOCK.splitlines()
+    assert len(block) == 5
+    assert block[0].endswith("no specs, no owns gates — the trace is the wall")
+    for token in ("proto-plan", "lenses", "testable", "review", "LOG",
+                  "implementing skill", "## Untested", '/af:build "<task>"'):
+        assert token in block[2], token
+    d = ws(discovery_block(router))
+    assert d.index("Light loop (every coding turn — no command)") < d.index(
+        "Discovery preconditions")
+    for trigger in ("authentication", "stored user data", "security boundaries",
+                    "anything hard to undo"):
+        assert trigger in d, trigger
+    assert "never a token test" in d
+    loop = pinned(router, "Light loop:")
+    assert loop == pinned(skill, "Light loop:")
+    assert "(Task, Approach, Tests to write, Touches, Untested, Open)" in loop
+    assert pinned(router, "Test where testable:") == pinned(skill, "Test where testable:")
+    for text in (router, skill):
+        assert "Test first:" not in text and '"Tests to write" paths is refused' not in text
+    description = next(ln for ln in skill.splitlines() if ln.startswith("description:"))
+    assert "light loop" in description and "with or without /af:build" in description
 
 
 # ---------------------------------------------------------------- R8 (router text)

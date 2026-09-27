@@ -97,12 +97,12 @@ TRACE_STEP = "      " + TRACE_MARKER + """
           ./bin/af check --fast --gate "$BASE...HEAD"
 """
 
-# exactly 5 lines, marker INLINE in line 1; names the /af: route on purpose —
-# in discovery the route is the whole value, so the block must point at it
+# exactly 5 lines, marker INLINE in line 1; line 3 names the loop's steps because every
+# session reads this block, while the skill it points at loads only when the model chooses
 CLAUDE_DISCOVERY_BLOCK = """\
-## Agentic AF <!-- af --> — DISCOVERY phase: prototype under principles; no specs, no owns gates yet
+## Agentic AF <!-- af --> — DISCOVERY phase: prototype under principles; no specs, no owns gates — the trace is the wall
 Run `./bin/af status` first each session — it shows the phase, recent proto-plans, open questions.
-Build every prototype task with `/af:build "<task>"`: proto-plan first, test first, one LOG line.
+Every coding turn runs the light loop (see the implementing skill): proto-plan first, lenses inline, test where testable else ## Untested, fresh review, one LOG line. Heavy form for auth/data/security/hard-to-undo work: /af:build "<task>".
 Later work → `product/BACKLOG.md` Ideas; decisions → `product/decisions/LOG.md`; no feature files.
 Graduate to specs + gates: `./bin/af init --graduate`, then `/af:spec --harvest`, `/af:done --harvest`.
 """

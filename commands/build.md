@@ -15,9 +15,23 @@ phase`). The argument is free text — `/af:build "<task>"`. An
 graduate first: ./bin/af init --graduate". Formal preconditions 1–3 and the
 branch/status-flip steps have no feature to act on and do not apply; the
 fresh implementer, the fix loop and the hard lines apply unchanged. Honest
-label: in discovery ONLY the tests-pass CI enforces — proto-plan-first,
-test-first and the "Tests to write" refusal below are best-effort session
-behaviour observed at the activation checkpoint.
+label: in discovery two walls enforce — the tests-pass CI and the trace
+check (the pre-commit hook over the index, the CI step over the pushed or
+PR range: a source change lands with a proto-plan or a LOG line). The
+light loop below, proto-plan-first and test-where-testable are best-effort
+session behaviour observed at the activation checkpoint.
+
+Light loop (every coding turn — no command):
+
+Light loop: proto-plan first (Task, Approach, Tests to write, Touches, Untested, Open) → lenses inline → test where testable, else one line under ## Untested → fresh-context review of the diff → one [proto] LOG line → one commit (plan + tests + code + LOG).
+
+It runs inline, in the session, for any coding request in a discovery-phase
+repo — no `/af:` command needed; the preconditions and sequence below are
+its heavy form, `/af:build "<task>"` (a fresh implementer subagent, the
+max-3 fix loop). Recommend the heavy form, never require it, for tasks
+touching authentication, stored user data, security boundaries or anything
+hard to undo (a migration, a public API, a deletion). An untestable spike
+lands with an `## Untested` line, never a token test.
 
 Discovery preconditions:
 
@@ -43,8 +57,8 @@ Discovery sequence:
 
 1. Proto-plan first — the SESSION writes
    `product/plans/<YYYY-MM-DD>-proto-<slug>.md` (slug = kebab-case of the
-   task, ≤5 words) BEFORE any spawn, from this template; the `## Open` body
-   stays empty unless a question exists:
+   task, ≤5 words) BEFORE any spawn, from this template; the `## Untested`
+   and `## Open` bodies stay empty unless a ledger line or a question exists:
    ```
    # Proto-plan: <slug> — <YYYY-MM-DD>
    ## Task
@@ -55,6 +69,7 @@ Discovery sequence:
    <the failing tests, by behaviour — written before the code>
    ## Touches
    <files created or changed>
+   ## Untested
    ## Open
    ```
    Resume: an UNCOMMITTED proto-plan with the same slug is resumed —
@@ -66,14 +81,11 @@ Discovery sequence:
    skill's `## Discovery substitution` — the same lens set, the proto-plan's
    `## Task` as the work unit, and one added rule:
 
-Test first: write the failing test, run it red, then make it green — report the red run in your summary; a unit touching none of the proto-plan's "Tests to write" paths is refused.
+Test where testable: write the failing test, run it red, then make it green — report the red run in your summary; where the code is not testable, add one line under the proto-plan's ## Untested heading naming what is untested and why.
 
 3. Verify = the test command. Red → the fix loop of step 6 below, unchanged
    (fresh fix subagent, failure tail verbatim, the same max-3 line and its
-   stop consequence), its verify command being the test command. A unit
-   whose diff touches NO path named in the proto-plan's `## Tests to write`
-   (written before the spawn — the state-based definition of "no test
-   change") is a red of its own kind: stop and report, never accept. On a
+   stop consequence), its verify command being the test command. On a
    max-3 STOP the session appends under the proto-plan's `## Open` one line
    — `STOP after 3 fix iterations — see tail below` — followed by the
    failure tail (last 20 lines) in a fenced block, so the next session's

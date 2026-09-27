@@ -1,6 +1,6 @@
 ---
 name: implementing
-description: Build one feature between /af:plan and /af:done — per-task context assembly, a fresh implementer subagent per work unit returning results as files, and a bounded verify-fix loop with stop-on-red — the implementing knowledge behind /af:build (formal route and the spec-less discovery substitution)
+description: Build one feature between /af:plan and /af:done — per-task context assembly, a fresh implementer subagent per work unit returning results as files, and a bounded verify-fix loop with stop-on-red — the implementing knowledge behind /af:build (formal route and the spec-less discovery substitution); in a discovery-phase repo the light loop any coding turn runs, with or without /af:build
 ---
 
 # Implementing — small batches with essential context
@@ -80,10 +80,26 @@ intact.
 
 ## Discovery substitution (F-020)
 
+### The light loop
+
 In a discovery-phase repo (`product/af.json` carries `"phase": "discovery"`)
-`/af:build "<task>"` has no feature file, plan or owns to name, so the
-session sends the SAME pinned template with these substitutions and nothing
-else changed:
+every coding turn runs this loop, asked or not:
+
+Light loop: proto-plan first (Task, Approach, Tests to write, Touches, Untested, Open) → lenses inline → test where testable, else one line under ## Untested → fresh-context review of the diff → one [proto] LOG line → one commit (plan + tests + code + LOG).
+
+The SESSION runs it inline for an ordinary task: the proto-plan from the
+router's template, the two lens blocks of the template above applied while
+coding, the test command from the `Test` line of `./bin/af status`, a
+fresh-context review of the diff before the commit is proposed, the
+`[proto]` LOG line, the commit proposal. The fresh implementer subagent is
+the HEAVY form — `/af:build "<task>"` — recommended, never required, for
+tasks touching authentication, stored user data, security boundaries or
+anything hard to undo (a migration, a public API, a deletion).
+
+### The heavy form: `/af:build "<task>"`
+
+It has no feature file, plan or owns to name, so the session sends the SAME
+pinned template with these substitutions and nothing else changed:
 
 - `<ID>` = the task's slug; `<branch>` = the current branch.
 - The five context inputs become `product/plans/<YYYY-MM-DD>-proto-<slug>.md`
@@ -93,7 +109,7 @@ else changed:
 - "Work unit" = the proto-plan's `## Task`, verbatim.
 - Rules gain exactly one line:
 
-Test first: write the failing test, run it red, then make it green — report the red run in your summary; a unit touching none of the proto-plan's "Tests to write" paths is refused.
+Test where testable: write the failing test, run it red, then make it green — report the red run in your summary; where the code is not testable, add one line under the proto-plan's ## Untested heading naming what is untested and why.
 
 - There is no feature file for `af spec evolve`, so discoveries stay in the
   implementer's summary and the session's `[proto]` LOG line remains their
@@ -181,10 +197,11 @@ commits; the session never commits without human approval.
   fresh-subagent discipline, the max-3 count, the lens review and its
   `Lens-Review:` trailer. pytest pins these as content tripwires; the
   activation checkpoint proves a fresh session fires them.
-- **Discovery phase**: the structural tier is the tests-pass CI alone — no
-  hook, no gate, nothing for `af check` to judge. Proto-plan-first,
-  test-first and the "Tests to write" refusal are prose + checkpoint
-  evidence, never a wall (docs/adoption.md).
+- **Discovery phase**: the structural tier is the tests-pass CI plus the
+  trace check (the pre-commit hook over the index, the CI step over the
+  range) — it guarantees the trace, not the route. Proto-plan-first, the
+  `## Untested` ledger, the review and the loop-by-default are prose +
+  checkpoint evidence, never a wall (docs/adoption.md).
 - **Named residual**: a session that lies about having spawned a subagent
   leaves no file evidence either way — accepted, bounded by the gate (red
   work cannot merge) and human merge review. Closing it with bookkeeping

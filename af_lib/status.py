@@ -257,7 +257,7 @@ def _discovery_status(root) -> str:
     plans = _proto_plans(root)
     wip = _uncommitted(root)
     groups = [[_head_line(root) + " — DISCOVERY phase",
-               "  no specs, no owns gates · tests-pass CI is the only wall"]]
+               "  no specs, no owns gates · walls: tests-pass CI + the trace check"]]
     if plans:
         groups.append(["Recent work"] + [f"  {d}  {_line(slug)}" for d, slug, _ in plans[:3]])
     building = [f"  {d}  {_line(slug):<28} (uncommitted)" for d, slug, p in plans
