@@ -262,7 +262,9 @@ def test_gate_accepts_phase_key(tmp_path):
 
 
 def test_status_discovery(tmp_path, monkeypatch):
-    """Break seen: the ## Open parser not skipping fenced blocks (20 open items)."""
+    """Breaks seen: the ## Open parser not skipping fenced blocks (20 open items); the
+    Hooks row reading the formal hook bytes, dropping its bytes, executable or hooksPath
+    conjunct, or merging its two NOT-armed renders."""
     root = discovery(tmp_path / "s")
     proto(root, "2026-09-12", "project-skeleton")
     proto(root, "2026-09-13", "scoring-and-lives",
@@ -291,9 +293,11 @@ def test_status_discovery(tmp_path, monkeypatch):
     assert lines[w + 2] == "" and "notes" not in text
     o = lines.index("Open for you")
     assert lines[o + 1] == "  scoring-and-lives: should lives reset per round or per game?"
-    assert "Trail   proto-plans 3 · decisions 3 · ideas 2" in lines
+    assert "Trail   proto-plans 3 · decisions 3 · ideas 2 · open 1 · untested 0" in lines
+    assert "Untested" not in lines
     assert "CI      test command unset → ./bin/af init --discovery --test CMD" in lines
     assert "Test    unset → ./bin/af init --discovery --test CMD" in lines
+    assert "Hooks   trace hook armed" in lines
     assert "Checks  ok" in lines
     assert lines[-1] == f"Graduate when ready: {init.GRADUATE_CMD}"
     for absent in ("backlog ", "queue", "prs", "hooks:", "in-progress", "shipped"):
@@ -342,9 +346,27 @@ def test_status_discovery(tmp_path, monkeypatch):
     quiet = discovery(tmp_path / "q")
     monkeypatch.setenv("PATH", str(tool_dir(tmp_path, None)))
     lines = status.build_status(quiet).splitlines()
-    for hdr in ("Recent work", "WIP", "Open for you"):
+    for hdr in ("Recent work", "WIP", "Open for you", "Untested"):
         assert hdr not in lines
-    assert "Trail   proto-plans 0 · decisions 0 · ideas 0" in lines
+    assert "Trail   proto-plans 0 · decisions 0 · ideas 0 · open 0 · untested 0" in lines
+    # the Hooks pull check: a clone has the file but not the local hooksPath; a
+    # non-af hook must not send the developer to a rerun that refuses
+    hook = quiet / ".githooks" / "pre-commit"
+
+    def hooks_row():
+        return [ln for ln in status.build_status(quiet).splitlines() if ln.startswith("Hooks")]
+    assert hooks_row() == ["Hooks   trace hook armed"]
+    hook.chmod(0o644)
+    assert hooks_row() == ["Hooks   trace hook NOT armed → ./bin/af init --discovery"]
+    hook.chmod(0o755)
+    git(quiet, "config", "--local", "--unset", "core.hooksPath")
+    assert hooks_row() == ["Hooks   trace hook NOT armed → ./bin/af init --discovery"]
+    git(quiet, "config", "core.hooksPath", ".githooks")
+    hook.write_text(init.DISCOVERY_HOOK_T.replace("exec", "exec "), encoding="utf-8")
+    assert hooks_row() == ["Hooks   trace hook NOT armed: .githooks/pre-commit is not af's "
+                           "(docs/adoption.md)"]
+    hook.unlink()
+    assert hooks_row() == ["Hooks   trace hook NOT armed → ./bin/af init --discovery"]
     # marker removed by hand: both the CI and Test rows say so
     ci = quiet / ".github" / "workflows" / "ci.yml"
     ci.write_text(ci.read_text(encoding="utf-8").replace(init.DISCOVERY_TEST_MARKER, "# x"),
@@ -363,6 +385,32 @@ def test_status_discovery(tmp_path, monkeypatch):
     assert lines[0].endswith(" — phase: INVALID af.json")
     assert "checks: 1 finding(s)" in lines
     assert any(ln.startswith("  phase: product/af.json:") for ln in lines)
+
+
+# ---------------------------------------------------------------- R10
+
+
+def test_status_untested_ledger(tmp_path, monkeypatch):
+    """Breaks seen: the parser fed ## Open for both groups; a struck line counted; one
+    plan counted only; the Trail's open and untested counts swapped."""
+    root = discovery(tmp_path / "u")
+    write(root, "product/plans/2026-09-21-proto-a.md",
+          "## Task\nt\n## Untested\nsound mix\x1b[2J by ear only\n~~struck~~\n- [x] checked\n"
+          "```\nfenced tail\n```\n## Open\n")
+    write(root, "product/plans/2026-09-20-proto-b.md",
+          "## Task\nt\n## Untested\n- title screen feel — no display in CI\n")
+    write(root, "product/plans/2026-09-19-proto-c.md",
+          "## Task\nt\n## Untested\n## Open\nkeep the retro palette?\n")
+    proto(root, "2026-09-18", "d")  # no ## Untested heading at all: legal
+    monkeypatch.setenv("PATH", str(tool_dir(tmp_path, None)))
+    lines = status.build_status(root).splitlines()
+    u = lines.index("Untested")
+    assert lines[u + 1:u + 4] == ["  a: sound mix[2J by ear only",
+                                  "  b: title screen feel — no display in CI", ""]
+    o = lines.index("Open for you")
+    assert lines[o + 1:o + 3] == ["  c: keep the retro palette?", ""]
+    assert any(ln.startswith("Trail   ") and ln.endswith(" · open 1 · untested 2")
+               for ln in lines)
 
 
 # ---------------------------------------------------------------- R5

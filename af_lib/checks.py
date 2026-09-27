@@ -65,8 +65,7 @@ def check_nonempty(root, features, errors) -> list:
 
 
 def check_discovery(features, errors) -> list:
-    """Discovery phase (F-020): the wall is inverted — any feature file, parsed
-    or not, is the finding; specs begin at graduation."""
+    """Discovery phase: any feature file, parsed or not, is a finding — specs begin at graduation."""
     return [Finding("phase", path, "feature file present in discovery phase — "
                     f"graduate first: {init.GRADUATE_CMD}")
             for path in sorted([f.path for f in features] + [e.path for e in errors])]

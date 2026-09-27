@@ -131,7 +131,7 @@ the formal contract has nothing to count. `build_status` returns a grouped rende
 instead — same fail-soft handler, same exit 0, same zero-state rule (nothing is
 written). Groups are separated by one blank line; a group with nothing to show
 vanishes entirely, header included, so the common quiet state is header, `Recent
-work`, the `Trail`/`CI`/`Test`/`Checks` block, and the graduate line.
+work`, the `Trail`/`CI`/`Test`/`Hooks`/`Checks` block, and the graduate line.
 
 | Group | Format | When |
 |---|---|---|
@@ -139,19 +139,24 @@ work`, the `Trail`/`CI`/`Test`/`Checks` block, and the graduate line.
 | `Recent work` | up to three proto-plans, newest first by filename date then name, `  <date>  <slug>` | any proto-plan |
 | `WIP` | `  <date>  <slug>` padded to a column, then `(uncommitted)`, for every proto-plan untracked or modified per `git status --porcelain -- product/plans` — a task commits plan + tests + code together, so an uncommitted plan is a task started and not landed | any |
 | `Open for you` | `  <slug>: <line>` for every non-blank line under a proto-plan's `## Open` heading (to the next `## ` or EOF) — lines starting `~~` (struck) or `- [x]` (checked) are answered and skipped, and everything inside a fenced ``` block is skipped, so a STOP's one-line failure summary renders as one item, not its tail. This is the discovery-phase `blocked:`; answering = striking, checking, or removing the line in the commit that resolves it | any |
-| `Trail` | `Trail   proto-plans N · decisions N · ideas N` — proto-plan count, `product/decisions/LOG.md` lines matching `- YYYY-MM-DD `, and `## Ideas` entries via the shared `af_lib/backlog.py` parser | always |
+| `Untested` | `  <slug>: <line>` for every line under a proto-plan's `## Untested` heading, across all proto-plans in `Recent work` order — the ledger of what a task left untested and why (R10). Same parser and same strike-to-answer mechanic as `Open for you` (struck, checked and fenced lines skipped); a plan with no `## Untested` heading, or an empty one, contributes nothing | any |
+| `Trail` | `Trail   proto-plans N · decisions N · ideas N · open N · untested N` — proto-plan count, `product/decisions/LOG.md` lines matching `- YYYY-MM-DD `, `## Ideas` entries via the shared `af_lib/backlog.py` parser, and the row counts of `Open for you` and `Untested` (`0` is rendered) | always |
 | `CI` | the session-start pull check on the one wall, render-only (never an exit code, never a build-route input). Precedence: `CI      test command marker missing — see docs/adoption.md` (the `# af-test-command` anchor is gone from ci.yml); `CI      test command unset → ./bin/af init --discovery --test CMD` (the placeholder still stands); `CI      unknown (no commits yet)` on an unborn HEAD; otherwise `gh run list --branch <branch> --limit 1` (3 s timeout) → `CI      last run on <branch>: <conclusion or status> (HEAD\|behind: not HEAD) → <url>` — `behind` means the run's head is not the local HEAD, so a green run over unpushed commits never reads as current; an empty list → `CI      no runs for <branch> (workflow runs on main pushes/PRs)`; gh degrading is one returncode switch, three renders: `CI      unknown (gh not installed)`, `CI      unknown (gh exit N — run gh auth status)`, `CI      unknown (gh timed out)` | always |
 | `Test` | `Test    <command>` — the test command CI runs, resolved by `af_lib.init.discovery_test_command` from the marker line in ci.yml (the one grammar; nothing re-parses ci.yml by eye), or `Test    unset → ./bin/af init --discovery --test CMD`, or `Test    marker missing — see docs/adoption.md` | always |
+| `Hooks` | the session-start pull check on the trace hook — `core.hooksPath` is local git config, so a clone, a second machine or a worktree has the file and no wiring. `Hooks   trace hook armed` when `.githooks/pre-commit` is byte-identical to the hook `af init --discovery` writes, is executable, AND `git config --local core.hooksPath` is `.githooks`; `Hooks   trace hook NOT armed: .githooks/pre-commit is not af's (docs/adoption.md)` when the file exists with other bytes (a rerun would refuse, so the row does not send you there); otherwise `Hooks   trace hook NOT armed → ./bin/af init --discovery` (missing, not executable, or hooksPath not `.githooks` — the rerun rewires; a foreign hooksPath makes the rerun refuse with its own message) | always |
 | `Checks` | `Checks  ok`, or `Checks  N finding(s)` + first 3 findings indented — the same phase-aware fast set as `checks:` under a different label (in discovery any feature file is a finding, see [checks](checks.md)) | always |
 | graduate | `Graduate when ready: ./bin/af init --graduate` | always, last |
 
-Never rendered in discovery: the status-counts line, `queue:`, `prs:`, `hooks:`,
+Never rendered in discovery: the status-counts line, `queue:`, `prs:`, the formal
+`hooks:` wiring probe (the `Hooks` row above checks the discovery trace hook instead),
 blocked/building/awaiting-merge — no `gh pr list` call is made, and `--verbose` adds
 nothing. A proto-plan is exactly a file matching
 `product/plans/YYYY-MM-DD-proto-<slug>.md` (slug = filename minus date, `-proto-`,
-`.md`); nothing else in `product/plans/` counts for `Recent work` or `WIP`.
+`.md`; the one glob is `af_lib.checks.PROTO_GLOB`, shared with the trace check);
+nothing else in `product/plans/` counts for `Recent work`, `WIP`, `Open for you` or
+`Untested`.
 
-Every repo- or gh-derived fragment in this render — slug, `Open` line, `Test` command,
+Every repo- or gh-derived fragment in this render — slug, `Open` and `Untested` line, `Test` command,
 CI conclusion and url, finding message — passes through the same one-line sanitizer
 as the formal render's `blocked:` questions: collapsed to one line, control
 characters stripped, because the SessionStart hook injects the dashboard as agent
