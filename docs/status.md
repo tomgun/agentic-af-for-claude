@@ -145,8 +145,8 @@ naming a feature id that does not exist) or malformed lines (a non-blank,
 non-entry line inside `## Queue`), exactly ONE extra line renders after the
 queue line — `backlog: N dead (F-XXX, ...), M malformed — groom needed`, with
 a zero count omitted. Stale entries never trigger it (stale is designed-normal;
-`af backlog sweep` exists for it), and a healthy backlog renders no line —
-output byte-identical to pre-F-010. The dashboard only reports; the blocking
+`af backlog sweep` exists for it), and a healthy backlog renders no health line at
+all. The dashboard only reports; the blocking
 exit codes live in `af backlog` itself.
 
 ## Checks
@@ -202,8 +202,8 @@ elsewhere under the capped `worktrees:` line. Nothing else ever prints more.
 Area grouping (F-010 R5): when at least one feature carries `area:`, the
 `features (N):` section groups via the shared `group_by_area` — one
 `  <area> (N):` header per area (sorted, `(no area)` last) with the
-per-feature lines indented beneath it. With zero areas the flat view stays
-byte-identical to pre-F-010.
+per-feature lines indented beneath it. With zero areas the section stays one flat
+per-feature list with no area headers.
 
 ## Discovery phase render
 

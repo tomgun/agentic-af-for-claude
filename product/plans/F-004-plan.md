@@ -147,7 +147,7 @@ removable (1): /Users/t/code/agentic-af-f-020 — git worktree remove /Users/t/c
 ```
 
 Newest-first by the branch's committerdate; several joined with ` · `. Never the main
-checkout (first porcelain record), never the current one (resolved-path comparison),
+checkout (first porcelain record), never the current one (recorded path compared as recorded),
 never the base branch, never a prunable record. Nothing is executed or deleted — the
 line quotes the command the human runs.
 
@@ -436,7 +436,7 @@ step re-greps each (C14) — a miss is a plan amendment, never an invention.
   path absent; the same through a **symlink** to that worktree as `root` → still
   absent (C7); the main checkout never listed; a prunable record (directory removed
   after `worktree add`) absent (C13). RED against: dropping the current/main
-  exclusion; comparing unresolved paths; listing unmerged or prunable.
+  exclusion; comparing any path other than the recorded one; listing unmerged or prunable.
 - **Tripwires kept**: `test_fail_soft_corrupt_frontmatter` (degraded marker, exit 0)
   unchanged; the real-repo run in the PR body is the dogfood evidence (this repo has a
   merged-branch worktree today).

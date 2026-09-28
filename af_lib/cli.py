@@ -93,8 +93,8 @@ def build_parser() -> argparse.ArgumentParser:
                                        "exits 0; --where exits 1 when not located "
                                        "(see docs/status.md)")
     st.add_argument("-v", "--verbose", action="store_true",
-                    help="add per-feature lines, the full finding list, and "
-                         "the full PR list")
+                    help="add per-feature lines, the full finding list, the full "
+                         "PR list, and every worktrees: record with its age")
     st.add_argument("--where", metavar="F-NNN",
                     help="locate one feature: here, a worktree, or an unmerged local "
                          "branch — one line; exit 1 = not located (docs/status.md)")

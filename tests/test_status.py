@@ -4,6 +4,7 @@ empty-queue hint, Open-for-you count, PR attribution before precedence.
 Fixtures are tmp git repos; bin/af runs via subprocess against fixtures only,
 never the real repo."""
 import argparse
+import itertools
 import os
 import re
 import shutil
@@ -101,6 +102,13 @@ def run_af(cwd, *args, path=None):
 def snap(root):
     return {p: p.read_bytes() for p in sorted(root.rglob("*"))
             if p.is_file() and ".git" not in p.parts}
+
+
+def cut_after_first_branch(monkeypatch, budget):
+    """A stepping clock, no sleeps: the scan deadline passes once one branch is read."""
+    monkeypatch.setattr(status, "SCAN_BUDGET", budget)
+    ticks = itertools.count(0, budget * 2 / 3)
+    monkeypatch.setattr(status.time, "monotonic", lambda: next(ticks))
 
 
 def test_derived_positions(tmp_path, monkeypatch):
@@ -201,20 +209,31 @@ def test_queue_checks_and_wiring_probe(tmp_path, monkeypatch):
     out = status.build_status(root)
     assert "checks: 1 finding(s)" in out and "refs:" in out and "gone.py" in out
 
-    # wired (F-007 R6) = hooksPath .githooks + hooks.json parses IF present +
-    # settings ENABLING the plugin (the specific enabledPlugins entry)
-    root = repo(tmp_path / "wired", dict(base, **{
-        "hooks/hooks.json": "{}\n",
-        ".claude/settings.json": '{"enabledPlugins": {"af@agentic-af": true}}\n'}))
-    git(root, "config", "core.hooksPath", ".githooks")
-    assert "hooks: wired" in status.build_status(root)
+    # wired = hooksPath .githooks + hooks.json parses IF present + settings
+    # ENABLING the plugin (the specific enabledPlugins entry); each not-wired case
+    # below satisfies every other leg, so only the named leg can unwire it
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", os.devnull)  # "unset" means unset, whatever HOME holds
+    monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
+    enabled = '{"enabledPlugins": {"af@agentic-af": true}}\n'
 
+    def hooks_line(name, hookspath=".githooks", hooks_json="{}\n", settings=enabled):
+        files = dict(base, **{".claude/settings.json": settings})
+        if hooks_json is not None:
+            files["hooks/hooks.json"] = hooks_json
+        root = repo(tmp_path / name, files)
+        if hookspath is not None:
+            git(root, "config", "core.hooksPath", hookspath)
+        return [ln for ln in status.build_status(root).splitlines() if ln.startswith("hooks:")]
+    assert hooks_line("wired") == ["hooks: wired"]
     # adopter shape: NO hooks/hooks.json (hooks live inside the installed
     # plugin) — absence is the correct state, still wired
-    root = repo(tmp_path / "adopter", dict(base, **{
-        ".claude/settings.json": '{"enabledPlugins": {"af@agentic-af": true}}\n'}))
-    git(root, "config", "core.hooksPath", ".githooks")
-    assert "hooks: wired" in status.build_status(root)
+    assert hooks_line("adopter", hooks_json=None) == ["hooks: wired"]
+    unwired = ["hooks: not wired (F-006 pending)"]
+    assert hooks_line("nopath", hookspath=None) == unwired
+    assert hooks_line("otherpath", hookspath="hooks") == unwired
+    assert hooks_line("badjson", hooks_json="{not json\n") == unwired
+    assert hooks_line("disabled", settings='{"enabledPlugins": {"af@agentic-af": false}}\n') == unwired
+    assert hooks_line("otherplugin", settings='{"enabledPlugins": {"af@other": true}}\n') == unwired
 
     # pending-suffix derives from F-006's status: shipped F-006 -> bare line
     root = repo(tmp_path / "f6ship", dict(base, **{
@@ -340,7 +359,7 @@ def test_backlog_health_line(tmp_path, monkeypatch):
     assert "backlog: 1 malformed — groom needed" in status.build_status(root)
 
     # healthy and stale-only backlogs stay silent (stale is designed-normal;
-    # sweep exists for it) — output byte-identical to pre-F-010
+    # sweep exists for it) — no health line at all
     root = repo(tmp_path / "ok", dict(base, **{"product/BACKLOG.md":
         "## Queue\n\n1. F-201 — live\n"}))
     assert "groom needed" not in status.build_status(root)
@@ -396,6 +415,7 @@ def test_worktree_line(tmp_path, monkeypatch):
     # carries backlog/in-progress features — worktree-backed first (by path),
     # then bare branches newest-first, capped at three, every fragment sanitized
     no_gh(monkeypatch)
+    budget = status.SCAN_BUDGET
     monkeypatch.setattr(status, "SCAN_BUDGET", 3600)  # ordering never depends on machine speed
     root = repo(tmp_path / "r", {"product/features/F-100.md": feat("F-100", "backlog")})
     wt_a = tmp_path / "wt_a"
@@ -460,13 +480,17 @@ def test_worktree_line(tmp_path, monkeypatch):
     monkeypatch.setattr(status, "_git", real)
     monkeypatch.setattr(status, "SCAN_BUDGET", 0)
     assert "worktrees (0): scan cut after 0 of 8 branches (0s)" in status.build_status(root)
+    cut_after_first_branch(monkeypatch, budget)  # a cut keeps what was already read
+    assert "worktrees (1): F-118 backlog @ branch g · scan cut after 1 of 8 branches (3s)" \
+        in status.build_status(root).splitlines()
 
 
 def test_where_flag(tmp_path, monkeypatch, capsys):
     # R7: five exact lines; exit 0 = located (here first, then unmerged local
     # branches), exit 1 = not located with a distinct reason — never a false
     # not-found when the scan could not say
-    monkeypatch.setattr(status, "SCAN_BUDGET", 3600)  # the cut case re-patches to 0 explicitly
+    budget = status.SCAN_BUDGET
+    monkeypatch.setattr(status, "SCAN_BUDGET", 3600)  # the cut cases re-patch it explicitly
     root = repo(tmp_path / "r", {
         "src/app.py": "app = 1\n",
         "product/features/F-100.md": feat("F-100", "shipped", code="[src/app.py]"),
@@ -536,6 +560,8 @@ def test_where_flag(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(status, "SCAN_BUDGET", 0)
     assert status.where(root, "F-999") == (
         "F-999: location unknown (scan cut after 0 of 8 branches (0s))", 1)
+    cut_after_first_branch(monkeypatch, budget)  # a feature on a branch read before the cut locates
+    assert status.where(root, "F-110") == (f"F-110 @ {wt_a} [wt-a]", 0)
 
     p = run_af(root, "status", "--where", "F-999")
     assert (p.returncode, p.stdout) == (

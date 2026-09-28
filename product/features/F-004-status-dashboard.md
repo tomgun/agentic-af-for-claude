@@ -82,6 +82,7 @@ fail-soft — a bad merge must never brick the dashboard.
 - 2026-09-27 [Discovered] Fix batch (2026-09-27, plan text): section 1 now states the current checkout is compared as recorded, but the C7 row of the plan's disposition table still reads 'accepted, section 1 resolves both sides'; left unedited because this unit allowed one plan sentence only
 - 2026-09-27 [Discovered] Fix batch 2 (2026-09-27, R7): supersedes the 'here check left as the unit scoped it' line -- the current-checkout check and the branch scan now share one identity rule (_is_file_of: parsed id, or file name F-NNN.md / F-NNN-*.md), so a corrupt or misnamed file here locates as here; a feature file whose blob is gone at the ref is skipped entirely, never located on the branch that deleted it
 - 2026-09-27 [Discovered] lens testing deferred: "test_where_flag now asserts about 20 separate locator behaviours in one function" — lands with the next R7 edit: split into named tests over a module-scoped fixture (the shared multi-branch fixture is costly to build, so the split is its own change).
+- 2026-09-28 [Discovered] Fix batch 3 (2026-09-28, plan text): supersedes the 2026-09-27 'C7 row left unedited' line -- commit f37248c edited the C7 row to note the build-time reversal, and this batch rewords plan lines 150 and 439 to the as-recorded comparison, so the plan no longer states a resolved-path comparison anywhere
 
 ## Acceptance review
 
