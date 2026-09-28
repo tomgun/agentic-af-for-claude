@@ -28,7 +28,9 @@ Light loop: proto-plan first (Task, Approach, Tests to write, Touches, Untested,
 It runs inline, in the session, for any coding request in a discovery-phase
 repo — no `/af:` command needed; the preconditions and sequence below are
 its heavy form, `/af:build "<task>"` (a fresh implementer subagent, the
-max-3 fix loop). Recommend the heavy form, never require it, for tasks
+max-3 fix loop). Its review is step 3b below in both forms — one fresh
+auto-reviewer with `target: discovery`, never skipped inline. Recommend the
+heavy form, never require it, for tasks
 touching authentication, stored user data, security boundaries or anything
 hard to undo (a migration, a public API, a deletion). An untestable spike
 lands with an `## Untested` line, never a token test.
@@ -97,6 +99,18 @@ Test where testable: write the failing test, run it red, then make it green — 
    human answers an `## Open` question, strike or remove ITS line in the
    resolving commit (`~~…~~` or `- [x]`) — never append a "Resolved…" line:
    every unstruck line under `## Open` renders as an open item.
+3b. Review, after the green verify and before step 4: spawn ONE fresh
+   auto-reviewer subagent with `target: discovery` — the spawn prompt
+   carries the proto-plan path, `product/VISION.md`, and the two lens
+   blocks of the implementing skill's template PASTED VERBATIM (the skill
+   is loaded in this session; an adopter repo has no `skills/` path to
+   resolve); it reads `git diff HEAD` plus untracked paths itself. Relay
+   its numbered findings VERBATIM; its last line is
+   `verdict: approve | reject`, and a missing or malformed verdict line
+   counts as reject. On reject the human decides: fix (re-verify, then
+   re-review with one fresh reviewer — the diff changed), override (the
+   step-4 LOG line gains `; override: <finding n> — <reason>`), or defer
+   (one line under the proto-plan's `## Open`). Never a silent proceed.
 4. The session appends exactly one line to `product/decisions/LOG.md`:
    `- <YYYY-MM-DD> [proto] <slug>: <the one decision this task made>`.
 5. Propose ONE commit (proto-plan + tests + code + LOG line) to the human;

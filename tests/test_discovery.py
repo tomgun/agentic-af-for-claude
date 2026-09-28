@@ -895,11 +895,52 @@ def test_light_loop_route_text():
     loop = pinned(router, "Light loop:")
     assert loop == pinned(skill, "Light loop:")
     assert "(Task, Approach, Tests to write, Touches, Untested, Open)" in loop
+    proto_template = router[router.index("# Proto-plan: <slug>"):router.index("Resume: an")]
+    headings = [ln.strip() for ln in proto_template.splitlines() if ln.strip().startswith("## ")]
+    assert headings == ["## Task", "## Approach", "## Tests to write", "## Touches",
+                        "## Untested", "## Open"], headings
     assert pinned(router, "Test where testable:") == pinned(skill, "Test where testable:")
     for text in (router, skill):
         assert "Test first:" not in text and '"Tests to write" paths is refused' not in text
     description = next(ln for ln in skill.splitlines() if ln.startswith("description:"))
     assert "light loop" in description and "with or without /af:build" in description
+
+
+# ---------------------------------------------------------------- R11 (review step text)
+
+
+def test_discovery_review_step_text():
+    """Breaks seen: step 3b moved after the LOG-line step; the paste clause replaced by a
+    `skills/…` path; the verdict line vocabulary changed in the agent file only. Text,
+    not behaviour — whether a session spawns the reviewer is R15's leg (a)."""
+    router = (REPO / "commands" / "build.md").read_text(encoding="utf-8")
+    skill = ws((REPO / "skills" / "implementing" / "SKILL.md").read_text(encoding="utf-8"))
+    raw_agent = (REPO / "agents" / "auto-reviewer.md").read_text(encoding="utf-8")
+    agent = ws(raw_agent)
+    verdict = "`verdict: approve | reject`"
+    description = next(ln for ln in raw_agent.splitlines() if ln.startswith("description:"))
+    assert "with target: discovery" in description
+    target = agent[agent.index("Discovery target"):agent.index("Output, and nothing else")]
+    for needle in ("`target: discovery`", "the proto-plan path", "`product/VISION.md`",
+                   "pasted into the prompt verbatim", "never resolve a `skills/` path",
+                   "`git diff HEAD`", "`## Untested`", "names at least one lens line"):
+        assert needle in target, needle
+    assert verdict in agent[agent.index("Output, and nothing else"):]
+    d = ws(discovery_block(router))
+    verify, review, log = (d.index("3. Verify = the test command"), d.index("3b. Review"),
+                           d.index("4. The session appends"))
+    assert verify < review < log
+    step = d[review:log]
+    for needle in ("`target: discovery`", "PASTED VERBATIM",
+                   "Relay its numbered findings VERBATIM", verdict,
+                   "missing or malformed verdict line counts as reject", "fix (",
+                   "override (", "defer (", "; override: <finding n> — <reason>",
+                   "Never a silent proceed"):
+        assert needle in step, needle
+    assert "skills/implementing" not in step
+    # the inline form names the same mechanism, never a generic "review"
+    assert "Its review is step 3b below in both forms" in d
+    assert "the router's step 3b: one auto-reviewer with `target: discovery`" in skill
 
 
 # ---------------------------------------------------------------- R8 (router text)

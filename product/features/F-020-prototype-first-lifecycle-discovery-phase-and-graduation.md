@@ -1,9 +1,9 @@
 ---
 id: "F-020"
 title: "Prototype-first lifecycle (discovery phase and graduation)"
-status: "backlog"
+status: "in-progress"
 parent: null
-blocked: null
+blocked: "activation checkpoint pending (R15, R14) — five legs in a scratch discovery repo from this branch via --plugin-dir, each Notes entry naming its model: (a) plain request runs the light loop, (b) untestable spike lands an Untested line, (c) hook and CI refuse an untraced change, (d) /af:build \"<task>\" heavy form, (e) harvest quotes the ledger; see product/plans/F-020-plan.md Commits 5"
 personas: ["solo developer or small team starting a new product (e.g. a game) as a prototype", "the same team later deciding the product is real and must stop breaking silently", "a prototyping developer who just talks to Claude and expects the installed plugin to carry the process (ADR-001)"]
 platforms: ["cli-tool"]
 lenses: ["testing", "simplicity"]
@@ -105,6 +105,9 @@ Products rarely start as products; they start as a prototype whose design pivots
 - 2026-09-27 [Discovered] Commit 4a (2026-09-27): the discovery dashboard header's second line now reads 'no specs, no owns gates · walls: tests-pass CI + the trace check' (af_lib/status.py, pinned in test_status_discovery and docs/status.md), closing the Commit 3 note; CLAUDE block line 1 ends 'the trace is the wall'; LOC stays 2959 (string edits only)
 - 2026-09-27 [Discovered] Commit 4a (2026-09-27): the loop line, the skill's light-loop paragraph, CLAUDE block line 3 and docs/workflow.md + docs/adoption.md name 'a fresh-context review of the diff' before the commit, but the recipe (router step 3b, agents/auto-reviewer.md target: discovery) lands in Commit 4b — between 4a and 4b the step is named without its mechanism (ANTIPATTERNS 14, interim inside one PR); 4a words it generically and names no step number or agent target so 4b only adds
 - 2026-09-27 [Discovered] Commit 4a (2026-09-27) gate co-ownership: this unit edits code co-owned by shipped features whose docs move but whose tests do not — F-004 (af_lib/status.py; docs/status.md moved, tests/test_status.py not), F-005 and F-015 (af_lib/init.py; docs/adoption.md moved, their tests not), F-012 (commands/build.md, skills/implementing/SKILL.md; docs/workflow.md moved, tests/test_build_command.py not) — expect co_change findings on the 4a commit unless waived as in 27ae407; F-024 (backlog) co-owns init.py/status.py too
+- 2026-09-27 [Discovered] Commit 4b (2026-09-27): the Commit 4a interim gap is closed — commands/build.md step 3b (one fresh auto-reviewer, target: discovery, lens blocks PASTED VERBATIM, fix/override/defer) sits between the green verify and the LOG line, agents/auto-reviewer.md carries the Discovery target, and the router's light-loop paragraph and the skill's light-loop paragraph now name step 3b as the inline form's review too (skills/implementing/SKILL.md joined the batch for that one phrase); test_discovery_review_step_text pins all three, test_light_loop_route_text gains the proto-plan template's six-heading order (Untested between Touches and Open); LOC stays 2959 (prose + tests)
+- 2026-09-27 [Discovered] Commit 4b (2026-09-27) gate co-ownership: this unit edits code co-owned by shipped features whose tests do not move — F-008 (commands/spec.md, skills/spec-writing/SKILL.md; docs/workflow.md moved, tests/test_spec_command.py not), F-012 (commands/build.md, skills/implementing/SKILL.md; docs/workflow.md moved, tests/test_build_command.py not), F-013 (agents/auto-reviewer.md; neither tests/test_auto.py nor docs/autonomy.md moved) — expect co_change findings on the 4b commit unless waived as in 27ae407; F-024 (backlog) co-owns commands/spec.md and skills/spec-writing/SKILL.md
+- 2026-09-27 [Discovered] Commit 4b (2026-09-27): the discovery reviewer's hunt list drops the ANTIPATTERNS item, not only the feature-file and lenses: items the plan's D5 named — docs/ANTIPATTERNS.md is a plugin file absent from an adopter's tree and R11's inputs are the proto-plan, VISION.md and the pasted lens lines only; the reviewer hunts correctness bugs and secrets from the shared list plus the four discovery items
 
 ## Acceptance review
 

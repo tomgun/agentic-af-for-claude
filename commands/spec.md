@@ -22,7 +22,8 @@ the source); NEVER hand-write a feature file's frontmatter.
    - Spawn ONE fresh subagent whose ONLY write is
      `product/plans/harvest-<YYYY-MM-DD>.json` — results as a file, committed
      with the PR as evidence. Its inputs: `git ls-files`, `product/VISION.md`,
-     `product/decisions/LOG.md`, every `product/plans/*-proto-*.md`,
+     `product/decisions/LOG.md`, every `product/plans/*-proto-*.md` and
+     its non-struck `## Untested` lines (discovery's declared test gaps),
      `product/BACKLOG.md` (Ideas), the IDs + titles of the feature files
      already present (nothing is re-proposed), and the code the proto-plans'
      `## Touches` name. Its output: a JSON array of `af spec new` handoffs

@@ -90,7 +90,8 @@ Light loop: proto-plan first (Task, Approach, Tests to write, Touches, Untested,
 The SESSION runs it inline for an ordinary task: the proto-plan from the
 router's template, the two lens blocks of the template above applied while
 coding, the test command from the `Test` line of `./bin/af status`, a
-fresh-context review of the diff before the commit is proposed, the
+fresh-context review of the diff before the commit is proposed (the
+router's step 3b: one auto-reviewer with `target: discovery`), the
 `[proto]` LOG line, the commit proposal. The fresh implementer subagent is
 the HEAVY form — `/af:build "<task>"` — recommended, never required, for
 tasks touching authentication, stored user data, security boundaries or
