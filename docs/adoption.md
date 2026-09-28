@@ -151,6 +151,30 @@ committed fact — `"phase": "discovery"` in `product/af.json` (an absent key IS
 the formal phase; `"formal"` is never a value) — read by `af check`, `af status`
 and the gate's schema check through the one reader `af_lib.init.read_phase`.
 
+### How it works: from a plain request to a traced commit
+
+Nothing intercepts a prompt. A plain "add a scoring function" reaches the loop
+through text the session is guaranteed or likely to read, and one deterministic
+check makes sure the result leaves a trace whatever the session did.
+
+| Piece | Lives in | What it does | Tier |
+|---|---|---|---|
+| CLAUDE.md block | 5 lines `af init --discovery` appends | Read by every session. Line 3 names the loop's steps and points at the implementing skill, so the loop survives a session that never loads the skill | prose |
+| implementing skill | plugin `skills/implementing/SKILL.md`, `### The light loop` | Its description matches any coding turn in a discovery repo; the body carries the recipe and the code-quality and security lens lines | prose |
+| build router | plugin `commands/build.md`, discovery route | The canonical steps: proto-plan template, test where testable else `## Untested`, step 3b review, `[proto]` LOG line, one commit. `/af:build "<task>"` runs the same steps with a fresh implementer subagent and a max-3 fix loop | prose |
+| discovery reviewer | plugin `agents/auto-reviewer.md`, `target: discovery` | A fresh context reads the diff against the proto-plan, VISION and the pasted lens lines; numbered findings, one verdict line; the human decides on reject | prose |
+| dashboard | plugin SessionStart hook → `./bin/af status` | Injected into every session's context: the phase, open questions, the `## Untested` ledger and whether the trace hook is armed on this clone; informs, never blocks | derived |
+| trace hook | `.githooks/pre-commit` → `./bin/af check --fast --gate staged` | Refuses a commit whose staged source change carries no proto-plan or LOG change | wall |
+| CI trace step | `.github/workflows/ci.yml`, after the project tests | The same check over the PR or pushed range: the backstop for `--no-verify`, merges and unwired clones | wall |
+| harvest | plugin `commands/spec.md` + `skills/spec-writing/SKILL.md` | At graduation, reads every `## Untested` line and never proposes a passing test for an untested behaviour | prose |
+
+The three prose homes carry one loop line, pinned identical by
+`tests/test_discovery.py`, so the texts cannot drift apart silently. The walls
+guarantee only the trace: a stub proto-plan satisfies them, and whether a session
+really plans, tests and reviews is observed at the activation checkpoint, never
+enforced. If plain sessions skip the loop, the named next step is a structural
+reminder (a Stop hook, F-006's evolution), not more prose.
+
 ### Starting in discovery
 
 ```
@@ -219,6 +243,12 @@ limits:
 - `--no-verify` bypasses any git hook — which is why the CI step exists.
 - A push whose `before` commit is not in the fetched history (a force push) cannot be
   diffed: the step exits 1 with `af: internal error: …`, never a silent pass.
+- The first push of the default branch has no base: `before` is all zeros, the
+  fallback `origin/<default branch>` is the pushed commit itself, and the range is
+  empty. History before `af init` is legitimately untraced, and every commit since
+  went through the hook, so the gap is only commits made with `--no-verify` before
+  that first push. Later pushes and every branch-creating push of another branch get
+  a real range.
 - An INVALID `product/af.json` stops every commit
   ([why](gates.md#discovery-phase-the-trace-check)); `./bin/af check --fast` names the
   cause — the `phase` finding on `product/af.json`.
