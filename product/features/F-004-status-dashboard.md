@@ -86,164 +86,148 @@ fail-soft — a bad merge must never brick the dashboard.
 ## Acceptance review
 
 - verdict: mismatch
-- reviewed-sha: 1321909
-- date: 2026-09-27
-- R1: test_derived_positions asserts all five positions with exact lines plus a
-  byte-level snapshot proving nothing is stored. Probes all RED: awaiting-merge
-  turned into building, blocked check dropped, plan verdict token ignored. The
-  behaviour matches; R11's _attribute now feeds _position without changing its
-  precedence order. untested essentials: a verdict: value other than approve
-  (behaviour is documented, carried over from the 84cede4 review)
-- R2: test_blocked_first pins blocked at index 1 now that the R9 fragment sits in
-  the header, and a hostile blocked: value renders as one line. Probes RED: _line
-  dropped on blocked, blocked block suppressed, header fragment moved to its own
-  line. untested essentials: none
-- R3: test_queue_checks_and_wiring_probe covers queue top with stale-skip, the
-  missing-section line, a failing fast check and every wiring-probe leg. Its
-  stale-only case now asserts the R8 hint. Probes RED: stale counted as live, hooks
-  always wired. Code quality, One source of truth (code history never in a
-  comment): the _hooks_line docstring still says "the pre-F-007 settings hooks
-  block". untested essentials: none new
-- R4: test_fail_soft_corrupt_frontmatter spawns the real CLI (exit 0, unparseable
-  path, valid features render, no Traceback) and asserts the handler catch-all.
-  Probes RED with the mutant loaded into the spawned bin/af through an import hook:
-  unparseable block suppressed, prs: unavailable suppressed. A corrupt file at
-  another ref is skipped (R6 fixture i). untested essentials: none
-- R5: test_quiet_output keeps golden byte-equality with _age pinned to 0m. Probes
-  RED: feature lines printed in quiet mode, last fragment moved to its own line.
-  test_worktree_line spawns `af status -v` once to prove the alias exists.
-  untested essentials: none new
-- R6 (mismatch, spec against behaviour): the must says the line prints "only when
-  at least one local branch ... has" active features, yet the code prints
-  `worktrees (0): local branch scan failed` and `worktrees (0): scan cut after N of M
-  branches (3s)` when zero such branches were found. test_worktree_line asserts both
-  lines. docs/status.md and plan §1/§2 (C2, C4) choose this on purpose and it is the
-  honest "could not say" signal, but the must's exclusive condition is broken as
-  written. Fix: reword R6 to name the note case (a spec edit, no code change).
-  Otherwise the test is strong: 14 probes all RED (--no-merged dropped, current
-  branch kept, status filter off, cap 4, worktree-first sort dropped, oldest-first
-  order, _line dropped on id, corrupt-blob exception propagating, detached listed,
-  non-heads refs read, verbose block dropped, note silenced, no-base note rendered,
-  budget never checked). Fixed commit dates make the ordering deterministic. The
-  real-repo run shows `worktrees (1): F-020 backlog @ …/f-020-light-loop` and its -v
-  age line. Code quality, Naming as compression: the scan's records are positional
-  tuples read as r[1]/r[3]/r[4] in build_status. untested essentials: the 3 s budget
-  is checked only between branches, so one branch with many feature files, or a
-  hung git call (each _git has a 10 s timeout), can run past it; branch names or
-  blobs that are not valid UTF-8
-- R7 (mismatch, behaviour): (a) `af status --where ""` renders the full dashboard
-  and exits 0, because cmd_status tests `if args.where:` for truthiness. That is not
-  one line, and exit 0 reads as "located", the fail-open that C2 and the must
-  forbid (reproduced on this repo, rc=0). (b) When a branch's diff carries
-  product/features/F-115-bad.md with broken frontmatter, `where(root, "F-115")`
-  returns `F-115: not on this checkout or any unmerged local branch`, exit 1. That
-  is a false complete-scan not-found, though the must locates on the diff carrying
-  product/features/F-NNN*.md. _features_at skips the path under a bare `except
-  Exception` and the scan still counts as complete; a file whose name and id
-  disagree shows the same divergence (scratch probe). What passes: test_where_flag
-  asserts every (line, code) tuple exactly, plus one real spawn and the cmd_status
-  exception path. Probes RED: branch checked before here, exit 0 on miss, scan note
-  collapsed into not-found, id validation dropped, active-only filter, bare branch
-  rendered as a path. Real repo: `--where F-004` gives `@ here` rc 0, F-999 gives
-  not-found rc 1, `bogus` gives not-a-feature-id rc 1. Code quality, Fail fast and
-  loud (never swallow an exception): the per-path catch-all in _features_at also
-  swallows git timeouts and turns "could not say" into "nothing". Security,
-  Trust-boundary validation: the argument goes through _line before validation,
-  so `F-1<ESC>00` is normalised to F-100 and located instead of refused (minor).
-  untested essentials: empty argument; corrupt or misnamed feature file at a ref or
-  on the current checkout; argparse usage errors exit 2 (for example `--where` with
-  no value), outside the must's "only non-zero exit"
-- R8: test_queue_empty_hint asserts the exact line for both parts, for the three-id
-  boundary with and without +N, for ideas only, for neither (old line
-  byte-identical), for a live entry beside a dead one, and for a missing section.
-  The building F-201 stays excluded. Probes RED: cap 4, ideas part always shown,
-  in-progress counted as unqueued, hint dropped. The build note on the plan's no-op
-  exclusion holds, because classify defines live as "names a backlog feature".
-  Note: with no ## Queue section the missing-section line wins even when Ideas
-  exist. The docs and plan scope it that way; the must's "no live entry" wording is
-  broader. untested essentials: none
-- R9: test_last_line tabulates _age at every unit boundary including negative, and
-  checks the header regex, subjects of 60, 61 and 70 characters, an ESC in the
-  subject, the discovery suffix and an unborn HEAD rendering `af status @ (no git)`
-  with no fragment. Probes RED: cut at 60 instead of >60, _line dropped, hours
-  boundary moved, `unknown` rendered on failure; the own-line fragment probe goes
-  RED in test_blocked_first. Real header: `… · last 19m: feat(F-004): empty-queue
-  hint, Open-for-you count, PR attri…`. Code quality, Explicit dependencies: _age
-  reads the wall clock through its default, which is acceptable because the
-  decision takes `now`. untested essentials: "repository unavailable" (not a git
-  repo) as distinct from unborn; a detached-HEAD header
+- reviewed-sha: f37248c
+- date: 2026-09-28
+- R1: test_derived_positions asserts all five positions as exact lines, plus a
+  byte snapshot proving nothing is stored. Probes RED: awaiting-merge turned into
+  building, and the plan `verdict:` token ignored (any `## Review` counts as
+  approval). Behaviour matches: _attribute decides the PR, and _position keeps the
+  pinned precedence. untested essentials: a `verdict:` value other than approve
+  (the value is ignored by design, as docs/status.md states)
+- R2: test_blocked_first pins blocked at index 1, directly after the header that
+  now carries the R9 fragment, and checks that a hostile blocked: value renders as
+  one line. Probes RED: _line dropped on blocked:, building line inserted before
+  blocked. untested essentials: none
+- R3 (mismatch, theater on the wiring probe's core.hooksPath clause): the node
+  catches a stale entry counted as live (probe RED) and a suppressed checks block
+  (RED). But every negative leg of the wiring probe stays GREEN under this node:
+  - `hookspath = ".githooks"`, so core.hooksPath is ignored: GREEN
+  - a corrupt hooks/hooks.json no longer unwiring: GREEN
+  - `enabledPlugins["af@agentic-af"]` accepting any value: GREEN
+  The only not-wired fixture (f6ship) has neither hooksPath nor settings, so only
+  the settings-absent leg can be observed. The must names core.hooksPath
+  explicitly. The same hooksPath mutant goes RED in F-007's
+  tests/test_hooks.py::test_wiring_probe_in_status (partials nopath / badjson /
+  disabled), but that node is not R3's `test:`. The behaviour itself matches, as
+  read in _hooks_line. Fix: add the nopath / badjson / disabled not-wired cases to
+  test_queue_checks_and_wiring_probe, or name both nodes in R3's `test:`.
+  untested essentials (under R3's node): hooksPath unset, corrupt hooks.json,
+  plugin disabled or wrong plugin
+- R4: test_fail_soft_corrupt_frontmatter spawns the real bin/af (exit 0, the
+  unparseable path listed, valid features rendered, no Traceback) and asserts the
+  handler catch-all. Probes RED with the mutant served to the spawned process:
+  unparseable block suppressed, `prs: unavailable` suppressed. untested
+  essentials: none
+- R5: test_quiet_output keeps golden byte-equality with _age pinned. Probe RED:
+  the verbose block printed in quiet mode. `af status -v` is spawned once in
+  test_worktree_line to prove the alias exists. untested essentials: none
+- R6: the reworded must now names the failed or cut scan note case, and the code,
+  docs and test agree on it. test_worktree_line survives 14 probes, all RED:
+  - cap 4; worktree-first sort dropped; oldest-first branch order
+  - current branch kept; --no-merged dropped; status filter off (shipped rendered)
+  - _line dropped on the fragment; detached records admitted
+  - verbose block dropped; budget never checked
+  - failed-scan note silenced; zero-record note hidden; no-base note rendered
+  - corrupt frontmatter raising
+  On the real repo it renders `worktrees (1): F-020 backlog @ …/f-020-light-loop`.
+  Code quality, Naming as compression / Illegal states unrepresentable: scan
+  records are 6-tuples read positionally (r[1], r[3], r[4]) in build_status (a
+  note). The 3 s budget is checked between branches only, and docs/status.md now
+  states that truthfully. untested essentials: non-UTF-8 branch names or blobs
+- R7: the previous mismatch is fixed:
+  - `--where ""` refuses with exit 1 (cli now tests `is not None`).
+  - The raw argument is validated before sanitising, so `F-1<ESC>00` is refused.
+  - One identity rule, _is_file_of (parsed id, or file name F-NNN.md /
+    F-NNN-*.md), is shared by the here check and the branch scan. A corrupt or
+    misnamed file locates, a gone blob is skipped, and only RuntimeError is
+    skippable (a timeout fails the scan).
+  test_where_flag survives 13 probes, all RED:
+  - file-name rule dropped; loose prefix (F-140 matching F-1400-x)
+  - here check ignoring unparseable files; here check matching ids only
+  - sanitised argument validated; every exception swallowed; gone blob kept
+  - branch checked before here; scan note collapsed into not-found
+  - exit 0 on a miss; bare branch rendered as a path
+  - cli back to `if args.where:`; cli exception path exiting 0
+  On the real repo, F-004 gives `@ here` (rc 0), F-999 gives not-found (rc 1),
+  `""` and `bogus` give not-a-feature-id (rc 1), and a bare `--where` exits 2
+  (argparse).
+  Wording note: read literally, the must's `F-NNN*.md` would match F-1400-x.md for
+  F-140. The code and docs use the stricter, correct F-NNN.md / F-NNN-*.md rule,
+  which the test pins. Rewording the must at the next evolve is recommended.
+  Code quality, Fail fast and loud: `except RuntimeError: continue` in
+  _features_at also skips a `git show` that fails for a reason other than a
+  deleted blob (a note).
+  untested essentials: `rev-parse --abbrev-ref HEAD` failing after a here match
+  (the answer is location unknown with exit 1, although the file was located)
+- R8: test_queue_empty_hint checks exact lines for both parts, the three-id
+  boundary with and without +N, ideas only, neither (old line byte-identical), a
+  live entry beside a dead one, and a missing section. Probes RED: cap 4,
+  in-progress counted as unqueued, ideas part always shown, groom pointer dropped,
+  empty line changed. The all-backlog shortcut holds by classify's definition, as
+  documented. untested essentials: none
+- R9: test_last_line tabulates _age at the unit boundaries including a negative
+  value, and checks 60, 61 and 70 character subjects, an ESC in the subject, the
+  discovery suffix and an unborn HEAD. Probes RED: cut at `< 60`, _line dropped,
+  hour boundary `<=`, day boundary moved to 24h, `unknown` rendered on failure.
+  Code quality, Explicit dependencies: _age defaults to the wall clock, but the
+  decision takes `now` (acceptable). untested essentials: a non-git directory as
+  distinct from unborn; a detached-HEAD header
 - R10: test_open_for_you_count_and_explainer checks that zero open items render no
   group and no explainer, and that 3 items across 2 plans give `Open for you (3)`
-  with the items directly beneath and the explainer last. F-020's three labels
-  are relabelled in tests/test_discovery.py (seen passing). Probes RED: plans
-  counted instead of items, explainer dropped, group always rendered.
-  untested essentials: none
-- R11 (mismatch, theater on one clause): the must says "every such feature whose own
-  file the PR touches is attributed". The only multi-own-file PR in the fixture is
-  #4 (F-121 and F-122 own files), and F-122 already holds #3 through setdefault. So
-  mutating _attribute to attribute only the FIRST own-file hit (`for f in hits[:1]`)
-  leaves the test GREEN, and the C9 "every" rule has no test that can fail. Fix:
-  give the second own-file feature no earlier PR in the fixture (or add a third
-  own-file hit) so each attribution of #4 is observable. Other probes all RED:
-  shared glob attributed to the first owner, own-file precedence dropped, shipped
-  competing, last PR wins, blocked feature excluded (its PR re-attributed). The
-  behaviour, read in code, matches every clause. untested essentials: malformed gh
-  entries (non-dict PR, files missing or non-list, number null); a PR whose unique
-  glob hit comes alongside a shared glob hit (attributes to nobody by the "sole"
-  reading, unasserted)
-- R12: test_removable_worktrees checks two and then four merged worktrees
-  newest-first with the exact quoted command, an unmerged worktree absent, a locked
-  one listed, a prunable one absent, the current worktree excluded, a symlink-alias
-  worktree listed by its physical path, the main checkout on a merged branch never
-  listed, a linked worktree on main never listed, and a before/after snapshot
-  (nothing deleted). Probes RED: current listed, main listed, unmerged listed, base
-  listed, oldest-first order, prunable listed, locked skipped, a deleting mutant,
-  command dropped. The C7 reversal holds: a scratch probe through /tmp on macOS shows
-  that worktree porcelain and --show-toplevel both report /private/tmp. Real repo:
-  `removable (2): /Users/tomas/code/agentic-af-f-020 — git worktree remove …`.
-  Security, Injection and OWASP awareness: the quoted `git worktree remove <path>`
-  is not shell-escaped, so a path with spaces or metacharacters yields a
-  copy-paste command that misbehaves (display only, never executed). untested
-  essentials: removable after a scan failure (no line, by construction); two
-  worktrees on one branch (the wt_of dict keeps one)
-- docs: docs/status.md matches behaviour except where noted. (1) The --where table
-  says a malformed argument gives `<arg>: not a feature id` with exit 1, and that
-  these are "the only non-zero exits". False for an empty argument (dashboard,
-  exit 0) and for argparse usage errors (exit 2). (2) "not on this checkout or any
-  unmerged local branch | complete scan, nowhere" is false for a corrupt or
-  misnamed feature file at a ref. (3) "the scan stops after 3 s" holds between
-  branches only (see R6). (4) af_lib/cli.py's status help still says "always exit
-  0", contradicting --where. The same help omits the worktree lines from -v's list.
-  docs/checks.md, CLAUDE.md and LOG record the 3300 budget raise consistently
-  (MAX_LOC 3300; af check --all green at head).
-- Feature lenses: testing (docs/lenses/testing.md Code-time) is violated on "A
-  test that cannot fail … is deleted, not kept": R11's #4 assertion cannot fail
-  under the first-hit mutation. "One behaviour per test" is stretched: each
-  requirement node bundles 6–14 behaviours, named by spec line rather than per
-  behaviour, which is a note and not a verdict input. "No sleeps, wall clock":
-  fixed commit dates, _age pinned, and the SCAN_BUDGET monkeypatch keep the new
-  tests deterministic. The only sleep is the pre-existing R5 gh-hang stub.
-  simplicity (docs/lenses/simplicity.md, Plan-time; it has no Code-time section):
-  it deletes/replaces _pr_number; 2 new moving parts (--where, -v) plus the NO_BASE
-  special case; cheaper alternatives are quoted (§10 C, reword -v); the deletion
-  drill is 6 files, above five and acknowledged (--where declared shared
-  infrastructure); the R10 explainer is a weighed compensating line. No violation.
-- platforms: none declared in F-004's frontmatter, so no domain doc applies
-- plan review: `outcome: converged (round 1)`, and all round-1 verdicts are in
-  their accepting sets (critic and specialists shippable-once-fixed, advocate
-  qualified yes). Accepted dispositions are present in the sections they name. But
-  C7's "§1 resolves both sides" still stands in plan §1 although the build removed
-  the resolve on evidence (feature Notes 2026-09-26), so plan text and code now
-  disagree. §1, the lens self-report and §12 were edited after convergence with no
-  review round. Both are named notes, not verdict inputs.
-- notes: existence ≠ activation. --where, -v, and the worktrees:, removable: and
-  header lines fired on this repo at head (outputs quoted above). Mutation
-  harness: a scratch copy of af_lib/status.py, served to pytest and to the spawned
-  bin/af through a sitecustomize import hook; a no-op baseline stays GREEN and an
-  import bomb goes RED. Code quality, One source of truth: history-shaped comments
-  remain in status.py outside this evolution's ride-along ("byte-identical to
-  pre-F-010", "(F-010 R5)", "pre-F-007 settings hooks block"). Targeted fixes for
-  a match: reword R6's condition; make `--where ""` refuse with exit 1; make
-  --where locate (or answer "location unknown") for an F-NNN*.md path at a ref
-  whose frontmatter fails to parse, and update the docs table to match; make R11's
-  fixture observe every own-file attribution.
+  with the explainer last. Probes RED: plans counted instead of items, explainer
+  dropped, group always rendered. untested essentials: none
+- R11: the previous theater is fixed. F-127 now holds #3, so each of the two
+  own-file hits of PR #4 is observable only through #4, and #8 pins gh's
+  first-PR-wins. Probes all RED:
+  - first own-file hit only (the earlier GREEN probe); last PR wins
+  - own-file precedence dropped; shared glob attributed to its first owner
+  - blocked feature excluded, so its PR is re-attributed; shipped feature competing
+  - blocked feature rendered with its PR
+  untested essentials: malformed gh entries (non-dict PR, missing files, null
+  number); a PR with a unique glob hit plus a shared glob hit
+- R12: test_removable_worktrees probes RED: current listed, main checkout listed,
+  unmerged listed, base listed, oldest-first order, prunable listed, locked skipped.
+  "Nothing is ever deleted" rests on the test's before/after snapshot, as read; a
+  deleting-mutant probe was not run because the permission classifier denied its
+  command text. Security, Injection and OWASP awareness: the quoted removal
+  command is not shell-escaped (display only, never executed; a note). On the real
+  repo it renders `removable (2): /Users/tomas/code/agentic-af-f-020 — … ·
+  …/agentic-af-mut — …`. untested essentials: a freshly added worktree whose branch
+  has no commits beyond main counts as merged and is listed (true to the must,
+  possibly surprising)
+- docs: docs/status.md matches behaviour as implemented. Checked against code and
+  probes: the --where table (identity rule, empty and control-character refusal,
+  the exit-2 argparse carve-out), the time-bound paragraph, and the gone-blob and
+  corrupt-file rules. af_lib/cli.py's status help now says the dashboard exits 0
+  and --where exits 1. Notes:
+  - The -v help still omits the worktree detail lines.
+  - The history-shaped phrase "byte-identical to pre-F-010" remains in
+    docs/status.md and in a test comment.
+  MAX_LOC 3300 is consistent across af_lib/checks.py, CLAUDE.md and
+  docs/checks.md, and `af check --all` is ok at head.
+- Feature lenses:
+  - testing (docs/lenses/testing.md Code-time), "write boundary and error-path
+    cases": violated for R3 (above).
+  - testing, "one behaviour per test": test_where_flag asserts about 20 behaviours.
+    Recorded in Notes as `lens testing deferred:`; a named note, not a verdict
+    input.
+  - testing, "no sleeps, wall clock": holds (fixed commit dates, _age pinned,
+    SCAN_BUDGET patched). The only sleep is the pre-existing gh-hang stub.
+  - simplicity (docs/lenses/simplicity.md Plan-time; the lens has no Code-time
+    section): _pr_number is replaced and the C7 resolve guard deleted; the new
+    parts (--where, -v, NO_BASE) are counted and justified in Notes. No violation.
+- platforms: none declared, so no domain doc applies
+- plan review: `outcome: converged (round 1)`; all round-1 verdicts are in their
+  accepting sets, and accepted dispositions are present. Named notes:
+  - Plan §1 now says "compared as recorded" and the C7 row notes the reversal, but
+    plan line 150 still says "(resolved-path comparison)" and line 439 "comparing
+    unresolved paths".
+  - The 2026-09-27 Notes line "C7 row … left unedited" is stale, because f37248c
+    edited the row.
+  - The plan was edited after convergence with no review round.
+- notes: existence ≠ activation. --where, -v, the worktrees: and removable: lines
+  and the header fired on this repo at head. Mutation harness: scratch copies of
+  af_lib/status.py (and af_lib/cli.py for two probes), served to pytest and the
+  spawned bin/af through a sitecustomize import hook. A no-op mutant stays GREEN
+  and an import bomb goes RED. Targeted fix for a match: make R3's `test:` observe
+  the core.hooksPath, hooks.json and plugin-enabled not-wired legs.
