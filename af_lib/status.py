@@ -232,7 +232,7 @@ def _queue_line(doc, kinds, features):
         return "queue: no ## Queue section in BACKLOG.md"
     for e, k in zip(doc.queue, kinds):
         if k == "live":
-            return f"queue top: {e.id} — {_line(e.title)}"
+            return f"queue top: {_line(e.id)} — {_line(e.title)}"
     # no live entry ⇒ no entry names a backlog feature (classify's definition), so all are unqueued
     unqueued = sorted(_line(f.id) for f in features if f.status == "backlog")
     parts = [f"unqueued {', '.join(unqueued[:3])}"
@@ -297,8 +297,9 @@ _CTRL = re.compile(r"[\x00-\x08\x0b-\x1f\x7f]")
 
 
 def _line(text) -> str:
-    """Repository-derived text (blocked:, queue titles, finding messages) reaches
-    the agent as session context via the SessionStart hook: one line, no control
+    """Every repository- or gh-derived fragment (ids, statuses, areas, questions,
+    titles, PR fields, finding messages) reaches the agent as session context via
+    the SessionStart hook: one line, no control
     characters, so file content cannot imitate the dashboard's own structure."""
     return _CTRL.sub("", " ".join(str(text).split()))
 
@@ -307,7 +308,7 @@ def _feature_line(f, p) -> str:
     o = f.owns if isinstance(f.owns, dict) else {}
     counts = "/".join(str(len(o[k])) if isinstance(o.get(k), list) else "0"
                       for k in ("code", "tests", "docs"))
-    return f"{f.id} {f.status} {p or '-'} owns {counts}"
+    return f"{_line(f.id)} {_line(f.status)} {p or '-'} owns {counts}"
 
 
 def _proto_plans(root) -> list:
@@ -431,21 +432,21 @@ def build_status(root, verbose=False) -> str:
     derived = [(f,) + _position(root, f, attributed.get(f.path)) for f in features]
 
     def ids(pos):
-        return [f.id for f, p, _ in derived if p == pos]
+        return [_line(f.id) for f, p, _ in derived if p == pos]
 
     # INVALID af.json is routed as formal (strict) but announced, never silent
     out = [_head_line(root) + (" — phase: INVALID af.json" if phase is init.INVALID else "")]
     blocked = [f for f, p, _ in derived if p == "awaiting-human"]
     if blocked:
         out.append(f"blocked ({len(blocked)}):")
-        out += [f"  {f.id}: {_line(f.blocked)}" for f in blocked]
+        out += [f"  {_line(f.id)}: {_line(f.blocked)}" for f in blocked]
     building = ids("building")
     if building:
         out.append(f"building ({len(building)}): " + ", ".join(building))
     merging = [(f.id, n) for f, p, n in derived if p == "awaiting-merge"]
     if merging:
         out.append(f"awaiting-merge ({len(merging)}): "
-                   + ", ".join(f"{fid} (#{n})" for fid, n in merging))
+                   + ", ".join(f"{_line(fid)} (#{_line(n)})" for fid, n in merging))
     plan_parts = [f"{pos}: " + ", ".join(ids(pos))
                   for pos in ("planned", "plan-approved") if ids(pos)]
     if plan_parts:
@@ -490,11 +491,11 @@ def build_status(root, verbose=False) -> str:
         if any(a != backlog.NO_AREA for a in groups):
             # >=1 feature carries area: -> grouped portfolio view
             for area, fs in groups.items():
-                out.append(f"  {area} ({len(fs)}):")
+                out.append(f"  {_line(area)} ({len(fs)}):")
                 out += [f"    {_feature_line(f, pos[id(f)])}" for f in fs]
         else:  # zero areas: flat view, so repos without areas see no grouping noise
             out += [f"  {_feature_line(f, p)}" for f, p, _ in derived]
         if prs:
             out.append(f"prs ({len(prs)}):")
-            out += [f"  #{pr.get('number')} {pr.get('headRefName')}" for pr in prs]
+            out += [f"  #{_line(pr.get('number'))} {_line(pr.get('headRefName'))}" for pr in prs]
     return "\n".join(out)

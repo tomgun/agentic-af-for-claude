@@ -433,8 +433,8 @@ step re-greps each (C14) — a miss is a plan amendment, never an invention.
   dates → `removable (2): <newer path> — git worktree remove <newer path> · <older …>`;
   a worktree on an unmerged branch absent; a **locked** merged worktree listed
   (testing-6d); `build_status(root=<a merged worktree>)` (it is now current) → that
-  path absent; the same through a **symlink** to that worktree as `root` → still
-  absent (C7); the main checkout never listed; a prunable record (directory removed
+  path absent; a worktree **added through a symlink alias** → listed, and absent when
+  it is current, under its physical path (C7); the main checkout never listed; a prunable record (directory removed
   after `worktree add`) absent (C13). RED against: dropping the current/main
   exclusion; comparing any path other than the recorded one; listing unmerged or prunable.
 - **Tripwires kept**: `test_fail_soft_corrupt_frontmatter` (degraded marker, exit 0)

@@ -36,6 +36,11 @@ render, announced in the header — never a silent switch.
 | prs | `prs: unavailable` | only when gh degrades |
 | unparseable | `unparseable (N):` then one `  <path>: <error>` per file | any parse errors |
 
+Every repository- or gh-derived fragment on these lines and under `--verbose` —
+feature id, status, area, `blocked:` question, queue title, PR number and branch,
+finding message, path — passes through the one-line sanitizer, so a frontmatter
+`id:` carrying a newline cannot start a dashboard line of its own.
+
 ## Derived position precedence (pinned total order, nothing stored)
 
 **awaiting-human > awaiting-merge > building > plan-approved > planned > counts-only**
@@ -216,7 +221,7 @@ work`, the `Trail`/`CI`/`Test`/`Checks` block, and the graduate line.
 
 | Group | Format | When |
 |---|---|---|
-| header | `af status @ <branch> <short-sha> — DISCOVERY phase`, then `  no specs, no owns gates · tests-pass CI is the only wall` | always |
+| header | `af status @ <branch> <short-sha> · last <age>: <subject> — DISCOVERY phase` (the formal header's ` · last …` fragment, same rules), then `  no specs, no owns gates · tests-pass CI is the only wall` | always |
 | `Recent work` | up to three proto-plans, newest first by filename date then name, `  <date>  <slug>` | any proto-plan |
 | `WIP` | `  <date>  <slug>` padded to a column, then `(uncommitted)`, for every proto-plan untracked or modified per `git status --porcelain -- product/plans` — a task commits plan + tests + code together, so an uncommitted plan is a task started and not landed | any |
 | `Open for you (N)` | N = open items, then `  <slug>: <line>` for every non-blank line under a proto-plan's `## Open` heading (to the next `## ` or EOF) — lines starting `~~` (struck) or `- [x]` (checked) are answered and skipped, and everything inside a fenced ``` block is skipped, so a STOP's one-line failure summary renders as one item, not its tail — and last the one explainer `  (answer: strike, check, or remove the line in the commit that resolves it)`. This is the discovery-phase `blocked:`; the explainer is the mechanic's only in-session reminder, one line, rendered only when N > 0 | any |
