@@ -142,7 +142,11 @@ def where(root, fid) -> tuple:
     features, errors = spec.load_features(root)
     here = [(Path(f.path).name, f.id) for f in features] + [(Path(e.path).name, None) for e in errors]
     if any(_is_file_of(fid, name, rid) for name, rid in here):
-        return f"{fid} @ here [{_line(_git(root, 'rev-parse', '--abbrev-ref', 'HEAD'))}]", 0
+        try:
+            branch = _line(_git(root, "rev-parse", "--abbrev-ref", "HEAD"))
+        except Exception:  # the file already located it; an unreadable name must not un-locate it
+            branch = "HEAD unknown"
+        return f"{fid} @ here [{branch}]", 0
     records, _, note = _refs(root)
     for rid, _, branch, path, _, name in records:
         if _is_file_of(fid, name, rid):
@@ -192,14 +196,13 @@ def _attribute(root, features, prs) -> dict:
     an id may be schema-invalid and still render), decided once before precedence
     and only among active features: every one whose own file the PR touches; else
     the sole one whose owns globs hit; globs shared by several attribute to nobody.
-    gh's first PR wins."""
+    gh's first PR wins. `prs` holds only well-formed entries (build_status)."""
     active = [(f, checks._rel(f.path, root), [g for _, g in checks._owns_globs(f)])
               for f in features if f.status in ACTIVE]
     out = {}
-    for pr in prs or []:
+    for pr in prs:
         files = {e.get("path") for e in (pr.get("files") or [])
-                 if isinstance(e, dict) and isinstance(e.get("path"), str)} \
-            if isinstance(pr, dict) else set()
+                 if isinstance(e, dict) and isinstance(e.get("path"), str)}
         hits = [f for f, own, _ in active if own in files]
         if not hits:
             hits = [f for f, _, globs in active
@@ -427,7 +430,9 @@ def build_status(root, verbose=False) -> str:
     if phase == "discovery":
         return _discovery_status(root)
     features, errors = spec.load_features(root)
-    prs = _gh_prs(root)
+    gh = _gh_prs(root)
+    # a PR is a dict with a number, checked once here: nothing else can attribute or list
+    prs = [pr for pr in gh or [] if isinstance(pr, dict) and isinstance(pr.get("number"), int)]
     attributed = _attribute(root, features, prs)
     derived = [(f,) + _position(root, f, attributed.get(f.path)) for f in features]
 
@@ -479,7 +484,7 @@ def build_status(root, verbose=False) -> str:
     else:
         out.append("checks: ok")
     out.append(_hooks_line(root, features))
-    if prs is None:
+    if gh is None:
         out.append("prs: unavailable")
     if errors:
         out.append(f"unparseable ({len(errors)}):")

@@ -110,7 +110,7 @@ feature's R7, never re-worded:
 
 | Line | Exit | Meaning |
 |---|---|---|
-| `F-NNN @ here [<branch>]` | 0 | a file with that id or file name is on the current checkout (checked first) |
+| `F-NNN @ here [<branch>]` | 0 | a file with that id or file name is on the current checkout (checked first); `<branch>` is `HEAD unknown` when the branch name cannot be read — the file decides the match, so it stays located |
 | `F-NNN @ <worktree path> [<branch>]` | 0 | on an unmerged local branch checked out in that worktree |
 | `F-NNN @ branch <name>` | 0 | on an unmerged local branch with no worktree |
 | `F-NNN: not on this checkout or any unmerged local branch` | 1 | complete scan, no file with that id or file name anywhere |
@@ -184,7 +184,9 @@ injects the dashboard (that check gated F-007's own acceptance).
 subprocess timeout is the formal render's ONLY gh touchpoint (`_gh_prs`; the
 discovery render's `CI` line is the second and last one, sharing the timeout).
 Missing gh, nonzero exit, or timeout → `prs: unavailable`, and the dashboard is
-complete minus the PR-derived positions. Caveat: gh caps `files` at 100 per PR, so a mega-PR's
+complete minus the PR-derived positions. An entry that is not an object with an
+integer `number` is not a PR: it attributes nothing and never lists under
+`--verbose`. Caveat: gh caps `files` at 100 per PR, so a mega-PR's
 changes beyond the first 100 files can miss awaiting-merge attribution.
 
 ## Degraded marker (fail-soft is dashboard-only; gates stay fail-closed)
