@@ -191,8 +191,9 @@ changes beyond the first 100 files can miss awaiting-merge attribution.
 
 ## Degraded marker (fail-soft is dashboard-only; gates stay fail-closed)
 
-Any internal error renders exactly one line — `status: degraded — <error>` —
-and still exits 0: the dashboard must never brick a session. `af status` exits 0
+Any internal error renders exactly one line — `status: degraded — <error>`, the
+error text sanitized like every other fragment, even when the status module
+itself fails to import — and still exits 0: the dashboard must never brick a session. `af status` exits 0
 even with findings or unparseable files in the output (`--where` is the one
 exception: its exit code is its answer, above). CI is the machine
 consumer of the marker: the `wall` job runs `./bin/af status` and fails if the

@@ -3,6 +3,7 @@ Fail-closed: any internal error prints one line to stderr and exits 1."""
 from __future__ import annotations
 
 import argparse
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -194,8 +195,8 @@ def cmd_backlog(args) -> int:
 def cmd_status(args) -> int:
     # dashboard != gate: the catch-all lives HERE, not in main() — `check`
     # keeps its fail-closed exit 1; status renders one degraded line, exit 0
-    from af_lib import status
     if args.where is not None:  # the locator's exit code is its answer: never the degraded exit 0
+        from af_lib import status
         try:
             line, code = status.where(Path.cwd(), args.where)
         except Exception as e:
@@ -203,10 +204,17 @@ def cmd_status(args) -> int:
         print(line)
         return code
     try:
+        from af_lib import status
         print(status.build_status(Path.cwd(), verbose=args.verbose))
     except Exception as e:
-        print("status: degraded — " + " ".join(str(e).split()))
+        print("status: degraded — " + _degraded(e))
     return 0
+
+
+def _degraded(error) -> str:
+    """The marker is session context like the dashboard it replaces: one line, no
+    control characters. Local, not status._line: it must work when status cannot import."""
+    return re.sub(r"[\x00-\x08\x0b-\x1f\x7f]", "", " ".join(str(error).split()))
 
 
 def main(argv=None) -> int:

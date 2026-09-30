@@ -416,7 +416,7 @@ def _discovery_status(root) -> str:
     findings, _ = checks.run_checks(root, mode="fast")
     if findings:
         block.append(f"Checks  {len(findings)} finding(s)")
-        block += [f"  {f.check}: {checks._rel(f.path, root)}: {_line(f.message)}"
+        block += [f"  {f.check}: {_line(checks._rel(f.path, root))}: {_line(f.message)}"
                   for f in findings[:3]]
     else:
         block.append("Checks  ok")
@@ -479,7 +479,7 @@ def build_status(root, verbose=False) -> str:
     findings, _ = checks.run_checks(root, mode="fast")
     if findings:
         out.append(f"checks: {len(findings)} finding(s)")
-        out += [f"  {f.check}: {checks._rel(f.path, root)}: {_line(f.message)}"
+        out += [f"  {f.check}: {_line(checks._rel(f.path, root))}: {_line(f.message)}"
                 for f in (findings if verbose else findings[:3])]
     else:
         out.append("checks: ok")
@@ -488,7 +488,7 @@ def build_status(root, verbose=False) -> str:
         out.append("prs: unavailable")
     if errors:
         out.append(f"unparseable ({len(errors)}):")
-        out += [f"  {checks._rel(e.path, root)}: {_line(e.message)}" for e in errors]
+        out += [f"  {_line(checks._rel(e.path, root))}: {_line(e.message)}" for e in errors]
     if verbose:
         out.append(f"features ({len(features)}):")
         pos = {id(f): p for f, p, _ in derived}
