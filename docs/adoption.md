@@ -256,20 +256,25 @@ limits:
   worktree has the hook file but not the wiring — rerun `./bin/af init --discovery`
   there.
 
-**Repos initialised before the trace wall.** A rerun of `af init --discovery` writes
-the hook and wires `core.hooksPath` (the one-time difference; a repo initialised at
-this version reruns to nothing) but skips the existing ci.yml, so the CI step does
-not arrive by rerun — self-verify prints `note: ci.yml lacks the af-trace-check step`.
-Two recipes: delete `.github/workflows/ci.yml` and rerun `af init --discovery`
-passing `--setup`/`--test` again (the commands are re-read from nothing), or paste
-the `# af-trace-check` step and the `fetch-depth: 0` lines by hand. The first leaves
-an init-owned file that graduation overwrites; a pasted file is a hand edit and
-graduates through the `.new` path below. The CLAUDE.md block does not arrive by
-rerun either (the marker skips it), and the older block — line 3 `Build every
-prototype task with /af:build "<task>"` — points sessions at the heavy form only
-and is refused by `--graduate` as an edited block. Delete the five-line block and
-rerun `af init --discovery` (it appends the current one), or paste the current
-lines 1 and 3 over the old ones.
+**Repos initialised before the trace wall.** Such a repo carries the older CLAUDE.md
+block — line 3 `Build every prototype task with /af:build "<task>"` — which is no
+longer byte-identical to the discovery block, so `af init --discovery` treats the repo
+as already af-managed and refuses a rerun before writing anything (`error: already
+af-managed …`); the dashboard's `Hooks   trace hook NOT armed → ./bin/af init
+--discovery` hint meets the same refusal. Upgrade in this order:
+
+1. **Replace the block first.** Delete the five-line block (the rerun appends the
+   current one), or paste the current lines 1 and 3 over the old ones.
+2. **Rerun `af init --discovery`.** It now writes the hook and wires
+   `core.hooksPath`, but skips the existing ci.yml, so the CI step does not arrive —
+   self-verify prints `note: ci.yml lacks the af-trace-check step`.
+3. **Bring the CI step.** Delete `.github/workflows/ci.yml` and rerun passing
+   `--setup`/`--test` again (the commands are re-read from nothing), or paste the
+   `# af-trace-check` step and the `fetch-depth: 0` lines by hand. The first leaves an
+   init-owned file that graduation overwrites; a pasted file is a hand edit and
+   graduates through the `.new` path below.
+
+A repo initialised at this version reruns to nothing.
 
 ### Working in discovery
 

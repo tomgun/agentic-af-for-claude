@@ -876,21 +876,26 @@ def test_build_discovery_route_text():
 def test_light_loop_route_text():
     """Breaks seen: the loop line edited in ONE home; the Test-where-testable line
     reworded in the skill only; block line 3 losing `review` while the loop line keeps
-    it. Text, not behaviour — whether a plain session runs the loop is R15's leg (a)."""
+    it; the skill's heavy-form sentence deleted; block line 3 losing its triggers. Text,
+    not behaviour — whether a plain session runs the loop is R15's leg (a)."""
     router = (REPO / "commands" / "build.md").read_text(encoding="utf-8")
     skill = (REPO / "skills" / "implementing" / "SKILL.md").read_text(encoding="utf-8")
     block = init.CLAUDE_DISCOVERY_BLOCK.splitlines()
     assert len(block) == 5
     assert block[0].endswith("no specs, no owns gates — the trace is the wall")
     for token in ("proto-plan", "lenses", "testable", "review", "LOG",
-                  "implementing skill", "## Untested", '/af:build "<task>"'):
+                  "implementing skill", "## Untested", '/af:build "<task>"',
+                  'auth/data/security/hard-to-undo work: /af:build "<task>"'):
         assert token in block[2], token
     d = ws(discovery_block(router))
     assert d.index("Light loop (every coding turn — no command)") < d.index(
         "Discovery preconditions")
+    light = ws(skill[skill.index("### The light loop"):skill.index("### The heavy form")])
+    assert '`/af:build "<task>"`' in light
     for trigger in ("authentication", "stored user data", "security boundaries",
                     "anything hard to undo"):
         assert trigger in d, trigger
+        assert trigger in light, trigger
     assert "never a token test" in d
     loop = pinned(router, "Light loop:")
     assert loop == pinned(skill, "Light loop:")
