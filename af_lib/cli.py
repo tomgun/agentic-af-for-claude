@@ -65,8 +65,9 @@ def build_parser() -> argparse.ArgumentParser:
                           "changed set; repo-global checks always run")
     chk.add_argument("--strict", action="store_true", help=STRICT_HELP)
     chk.add_argument("--gate", metavar="BASE...HEAD",
-                     help="also run the diff gate checks (F-003) on the given "
-                          "committed range — see docs/gates.md")
+                     help="also run the diff gate checks (F-003) on the committed range "
+                          "(docs/gates.md); in the discovery phase: the trace check over "
+                          "the range, or `staged` for the index (docs/checks.md)")
     chk.set_defaults(func=cmd_check)
     ini = sub.add_parser("init", help="adopt af into this repo: scaffold, git hooks, "
                                       "CI, baseline, vendored checker, self-verified "
@@ -77,7 +78,8 @@ def build_parser() -> argparse.ArgumentParser:
                            "<path>.new with diff instructions; originals are never touched")
     path.add_argument("--discovery", action="store_true",
                       help="start in the discovery phase: VISION, LOG, BACKLOG Ideas, "
-                           f"proto-plans, tests-only CI — no specs, no gates ({INIT_DOC})")
+                           f"proto-plans, tests + trace CI, a pre-commit trace hook — no "
+                           f"specs ({INIT_DOC})")
     path.add_argument("--graduate", action="store_true",
                       help="discovery → formal: baseline = HEAD, hooks, adopter wall; "
                            f"refused outside the discovery phase ({INIT_DOC})")

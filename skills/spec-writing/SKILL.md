@@ -113,6 +113,11 @@ a feature ID already present is never re-proposed. The content bar:
   project's own CI line `python3 -m pytest -q || [ $? -eq 5 ]` is one) or that
   exits non-zero becomes `"manual": true` — never a fabricated node: `manual`
   is honest, a node that does not pass is a lie the wall catches at the flip.
+- A capability whose proto-plans carry non-struck `## Untested` lines for a
+  behaviour is proposed WITHOUT a passing `test:` node for that behaviour,
+  and its `why` quotes the ledger line — F-024's hardening bin; until F-024
+  ships the honest form is `"manual": true`. The harvest never claims a test
+  discovery declared absent.
 - `owns` globs name paths present in `git ls-files`. An empty `owns.tests` is
   legal and honest — that feature is then `unwatched`: `af retro` lists it
   and the verifier notes it in the feature's own review.

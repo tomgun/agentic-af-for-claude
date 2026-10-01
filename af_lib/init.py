@@ -67,16 +67,13 @@ VISION_SKEL = """\
 <what this prototype deliberately ignores>
 """
 
-# discovery: tests-only wall, no af step. Block scalars keep a command holding
-# `: `, `#` or quotes from breaking the YAML; the marker lines are the one anchor
-# discovery_test_command/discovery_setup_command resolve.
+# {checkout} carries the per-phase comment so formal bytes never move; block scalars keep
+# `: `/`#`/quotes YAML-safe; the markers are discovery_*_command's one anchor.
 TEST_JOB = """\
   tests:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      # af: this project's tests — in discovery the ONE wall (no af check, no gate).
-      # Graduation keeps this job and adds the adopter wall above it.
+{checkout}      # Graduation keeps this job and adds the adopter wall above it.
       # af-setup-command
       - run: |
           {setup}
@@ -84,13 +81,28 @@ TEST_JOB = """\
       - run: |
           {test}
 """
+_CO = "      - uses: actions/checkout@v4\n"
+CHECKOUT = _CO + "      # af: this project's tests — in discovery the ONE wall (no af check, no gate).\n"
+# fetch-depth 0: the trace range needs history
+CHECKOUT_FULL = _CO + "        with:\n          fetch-depth: 0\n      # af: discovery's wall — tests + the af-trace-check step.\n"
 
-# exactly 5 lines, marker INLINE in line 1; names the /af: route on purpose —
-# in discovery the route is the whole value, so the block must point at it
+# discovery only, appended raw (GitHub ${{ }} expressions never pass str.format):
+# PR → the PR's base; push → the pushed range; branch creation → the default branch
+TRACE_MARKER = "# af-trace-check"
+TRACE_STEP = "      " + TRACE_MARKER + """
+      - run: |
+          BASE="${{ github.event.pull_request.base.sha || github.event.before }}"
+          case "$BASE" in ""|0000000000000000000000000000000000000000)
+            BASE="origin/${{ github.event.repository.default_branch }}";; esac
+          ./bin/af check --fast --gate "$BASE...HEAD"
+"""
+
+# exactly 5 lines, marker INLINE in line 1; line 3 names the loop's steps because every
+# session reads this block, while the skill it points at loads only when the model chooses
 CLAUDE_DISCOVERY_BLOCK = """\
-## Agentic AF <!-- af --> — DISCOVERY phase: prototype under principles; no specs, no owns gates yet
+## Agentic AF <!-- af --> — DISCOVERY phase: prototype under principles; no specs, no owns gates — the trace is the wall
 Run `./bin/af status` first each session — it shows the phase, recent proto-plans, open questions.
-Build every prototype task with `/af:build "<task>"`: proto-plan first, test first, one LOG line.
+Every coding turn runs the light loop (see the implementing skill): proto-plan first, lenses inline, test where testable else ## Untested, fresh review, one LOG line. Heavy form for auth/data/security/hard-to-undo work: /af:build "<task>".
 Later work → `product/BACKLOG.md` Ideas; decisions → `product/decisions/LOG.md`; no feature files.
 Graduate to specs + gates: `./bin/af init --graduate`, then `/af:spec --harvest`, `/af:done --harvest`.
 """
@@ -103,6 +115,15 @@ HOOK_T = """\
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 exec ./bin/af check --fast --changed
+"""
+
+DISCOVERY_HOOK_T = """\
+#!/usr/bin/env bash
+# pre-commit hook installed by af init --discovery — the trace wall: a source change
+# commits with its proto-plan or LOG line (docs/adoption.md); graduation replaces it
+set -euo pipefail
+cd "$(git rev-parse --show-toplevel)"
+exec ./bin/af check --fast --gate staged
 """
 
 # adopter CI template: the framework repo's own ci.yml legitimately differs
@@ -166,8 +187,12 @@ def _adopter_ci(setup: str, test=None) -> str:
     ${{ }} expressions survive; only WALL_SETUP and TEST_JOB take str.format."""
     ci = CI_HEAD + WALL_SETUP.format(setup=setup) + WALL_GATE
     if test is not None:
-        ci += TEST_JOB.format(setup=setup, test=test)
+        ci += TEST_JOB.format(checkout=CHECKOUT, setup=setup, test=test)
     return ci
+
+
+def _discovery_ci(setup, test) -> str:
+    return CI_HEAD + TEST_JOB.format(checkout=CHECKOUT_FULL, setup=setup, test=test) + TRACE_STEP
 
 
 CI_YML = _adopter_ci(PLACEHOLDER_SETUP)
@@ -256,9 +281,17 @@ def _githooks(root: Path) -> None:
         p = root / ".githooks" / name
         _write(p, HOOK_T.format(name=name), f".githooks/{name}")
         _exec_bit(p)  # ensure the exec bit even on skip (mode, not content)
-    proc = subprocess.run(["git", "config", "core.hooksPath"], cwd=str(root),
-                          capture_output=True, text=True)
-    if proc.stdout.strip() == ".githooks":
+    _hooks_path(root)
+
+
+def local_hooks_path(root) -> str:
+    """Local config only: a global hooksPath (husky/lefthook setups) is not this repo's."""
+    return subprocess.run(["git", "config", "--local", "core.hooksPath"], cwd=str(root),
+                          capture_output=True, text=True).stdout.strip()
+
+
+def _hooks_path(root: Path) -> None:
+    if local_hooks_path(root) == ".githooks":
         _say("skip: core.hooksPath (already .githooks)")
         return
     # the EXACT command string F-006's PreToolUse allowlist will match
@@ -636,6 +669,9 @@ def self_verify_discovery(root: Path, ran_test: bool) -> int:
         fails.append("product/af.json does not record the discovery phase")
     if not (root / CI_PATH).is_file():
         fails.append(f"{CI_PATH} missing")
+    hook = root / ".githooks" / "pre-commit"
+    if not os.access(hook, os.X_OK):
+        fails.append(".githooks/pre-commit missing or not executable")
     _probe_plugin(root, fails)
     fails += _probe_bin_af(root)
     if _claude_block_state(root) == "absent":
@@ -648,7 +684,20 @@ def self_verify_discovery(root: Path, ran_test: bool) -> int:
         tail = (chk.stdout.strip() or chk.stderr.strip() or "no output").splitlines()[-1]
         _say(f"self-verify: FAIL — vendored `af check --fast` exited {chk.returncode}: {tail}")
         return 1
-    _say("did: self-verify (vendored checker reads the discovery phase)")
+    run = subprocess.run([str(hook)], cwd=str(root), stdin=subprocess.DEVNULL,
+                         capture_output=True, text=True, timeout=TEST_TIMEOUT)
+    # a refusal of a pre-staged untraced change is the wall firing, not a wiring fault
+    refused = run.returncode == 1 and "\ntrace: " in "\n" + run.stdout
+    if run.returncode != 0 and not refused:
+        tail = (run.stderr.strip() or run.stdout.strip() or "no output").splitlines()[-1]
+        _say(f"self-verify: FAIL — .githooks/pre-commit exited {run.returncode}: {tail}")
+        return 1
+    print(run.stdout if refused else "", end="")
+    _say("did: self-verify (vendored checker reads the discovery phase; pre-commit trace hook "
+         "fires" + (" — it refused the staged untraced change, as designed)" if refused else ")"))
+    if TRACE_MARKER not in (root / CI_PATH).read_text(encoding="utf-8"):
+        _say("note: ci.yml lacks the af-trace-check step — see docs/adoption.md "
+             "(repos initialised before the trace wall)")
     cmd = discovery_test_command(root)
     if cmd == PLACEHOLDER_TEST:
         _say("note: CI test command is the placeholder — CI is red until set")
@@ -658,19 +707,28 @@ def self_verify_discovery(root: Path, ran_test: bool) -> int:
 
 
 def _run_discovery(root: Path, mode, test_cmd, setup_cmd) -> int:
-    """R1: gate-free artifacts + tests-only CI; no features, baseline or hooks."""
+    """R1/R13: gate-free artifacts, tests + trace CI, one trace hook; every refusal first."""
     if _feature_files(root) or (root / "product" / "baseline.json").exists() \
-            or (root / ".githooks").exists() or _claude_block_state(root) == "other":
+            or (root / ".githooks" / "pre-push").exists() or _claude_block_state(root) == "other":
         raise RuntimeError("already af-managed — discovery is for a pre-adoption "
                            "repo (af init wrote nothing)")
+    hook = root / ".githooks" / "pre-commit"
+    if hook.exists() and hook.read_text(encoding="utf-8") != DISCOVERY_HOOK_T:
+        raise RuntimeError('.githooks/pre-commit exists and is not af\'s — add "./bin/af check '
+                           '--fast --gate staged" to it or move it aside (docs/adoption.md); '
+                           "af init wrote nothing")
+    hooks_path = local_hooks_path(root)
+    if hooks_path not in ("", ".githooks"):
+        raise RuntimeError(f"core.hooksPath is {hooks_path} — af init --discovery would "
+                           "repoint your hooks; unset it or wire the trace check into your "
+                           "own pre-commit (docs/adoption.md); af init wrote nothing")
     _write(root / "product" / "VISION.md", VISION_SKEL, "product/VISION.md")
     _write(root / "product" / "decisions" / "LOG.md", LOG_HEADER,
            "product/decisions/LOG.md")
     _write(root / "product" / "BACKLOG.md", BACKLOG_SKEL, "product/BACKLOG.md")
     (root / "product" / "plans").mkdir(parents=True, exist_ok=True)
     _write(root / ".gitignore", GITIGNORE, ".gitignore")
-    ci = CI_HEAD + TEST_JOB.format(setup=setup_cmd or PLACEHOLDER_SETUP,
-                                   test=test_cmd or PLACEHOLDER_TEST)
+    ci = _discovery_ci(setup_cmd or PLACEHOLDER_SETUP, test_cmd or PLACEHOLDER_TEST)
     if not _write(root / CI_PATH, ci, CI_PATH):
         if test_cmd:
             _set_marker_command(root, DISCOVERY_TEST_MARKER, PLACEHOLDER_TEST, test_cmd, "test")
@@ -681,6 +739,9 @@ def _run_discovery(root: Path, mode, test_cmd, setup_cmd) -> int:
     _plugin_ref(root)
     _phase_key(root, mode)
     _vendor(root)
+    _write(hook, DISCOVERY_HOOK_T, ".githooks/pre-commit")
+    _exec_bit(hook)
+    _hooks_path(root)
     return self_verify_discovery(root, ran_test=bool(test_cmd))
 
 
@@ -720,17 +781,27 @@ def _run_graduate(root: Path, today: str) -> int:
         claude.write_text(claude.read_text(encoding="utf-8")
                           .replace(CLAUDE_DISCOVERY_BLOCK, CLAUDE_BLOCK), encoding="utf-8")
         _say("did: CLAUDE.md (discovery block → formal block)")
-    ci = root / CI_PATH
-    if ci.is_file():
-        own = CI_HEAD + TEST_JOB.format(setup=discovery_setup_command(root),
-                                                  test=discovery_test_command(root))
-        if ci.read_text(encoding="utf-8") == own:  # every byte is init's own
-            ci.write_text(expected_ci(root), encoding="utf-8")
-            _say("did: ci.yml (discovery → adopter wall + project tests)")
-        else:
-            _stage(root, ci, expected_ci(root).encode())
-            _say("todo: apply ci.yml.new before /af:done --harvest")
+    _handoff(root, root / CI_PATH,
+             _discovery_ci(discovery_setup_command(root), discovery_test_command(root)),
+             expected_ci(root), "ci.yml (discovery → adopter wall + project tests)",
+             "apply ci.yml.new before /af:done --harvest")
+    _handoff(root, root / ".githooks" / "pre-commit", DISCOVERY_HOOK_T,
+             HOOK_T.format(name="pre-commit"),
+             ".githooks/pre-commit (discovery trace hook → formal wall)",
+             "apply .githooks/pre-commit.new — the formal pre-commit runs af check --fast --changed")
     return _run_formal(root, upgrade=False, mode=None)
+
+
+def _handoff(root: Path, path: Path, own: str, new: str, did: str, todo: str) -> None:
+    """Graduation's one overwrite: only when every byte is init's own; else staged as .new."""
+    if not path.is_file():
+        return
+    if path.read_text(encoding="utf-8") == own:
+        path.write_text(new, encoding="utf-8")
+        _say(f"did: {did}")
+    else:
+        _stage(root, path, new.encode())
+        _say(f"todo: {todo}")
 
 
 def _run_formal(root: Path, upgrade: bool, mode) -> int:

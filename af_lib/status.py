@@ -5,6 +5,7 @@ nothing is ever written. Fail-soft lives in the CLI status handler, not here
 from __future__ import annotations
 
 import json
+import os
 import re
 import subprocess
 import time
@@ -16,7 +17,6 @@ GH_TIMEOUT = 3
 SCAN_BUDGET = GH_TIMEOUT  # the bound gh already earned for the same hang risk
 ACTIVE = ("backlog", "in-progress")  # neither shipped nor retired: rendered elsewhere, competes for PRs
 NO_BASE = "no main or master branch"  # honest limit: no config key for other defaults
-PROTO_GLOB = "????-??-??-proto-*.md"
 _DECISION_RE = re.compile(r"^- \d{4}-\d{2}-\d{2} ")
 _ANSWERED = ("~~", "[x]")  # struck or checked, after any list marker
 _REVIEW_RE = re.compile(r"^##\s+Review\s*$(.*?)(?=^##\s|\Z)", re.M | re.S)
@@ -315,10 +315,8 @@ def _feature_line(f, p) -> str:
 
 
 def _proto_plans(root) -> list:
-    """(date, slug, path) newest first — the ONE proto-plan grammar
-    (product/plans/YYYY-MM-DD-proto-<slug>.md); nothing else in the exempt zone counts."""
-    plans = sorted((Path(root) / "product" / "plans").glob(PROTO_GLOB),
-                   key=lambda p: p.name, reverse=True)
+    """(date, slug, path) newest first over checks.PROTO_GLOB, the one proto-plan grammar."""
+    plans = sorted(Path(root).glob(checks.PROTO_GLOB), key=lambda p: p.name, reverse=True)
     return [(p.name[:10], p.name[17:-3], p) for p in plans]
 
 
@@ -331,13 +329,13 @@ def _uncommitted(root) -> set:
     return {ln[3:].split(" -> ")[-1].strip('"') for ln in porcelain.splitlines() if ln}
 
 
-def _open_lines(path) -> list:
-    """Non-blank lines under `## Open` (to the next `## ` or EOF), skipping fenced
+def _section_lines(path, heading) -> list:
+    """Non-blank lines under `heading` (to the next `## ` or EOF), skipping fenced
     blocks and answered lines (struck `~~`, checked `- [x]`)."""
     out, on, fenced = [], False, False
     for ln in path.read_text(encoding="utf-8", errors="replace").splitlines():
         if ln.startswith("## "):
-            on = ln.strip() == "## Open"
+            on = ln.strip() == heading
             continue
         if not on:
             continue
@@ -353,14 +351,8 @@ def _open_lines(path) -> list:
     return out
 
 
-def _ci_line(root, test_cmd) -> str:
-    """The session-start PULL check on discovery's one wall — render-only, never
-    an exit code or a build-route input. Precedence: unset command, missing
-    anchor, then gh's last run for the current branch (one returncode switch)."""
-    if test_cmd is None:
-        return "CI      test command marker missing — see docs/adoption.md"
-    if test_cmd == init.PLACEHOLDER_TEST:
-        return "CI      test command unset → ./bin/af init --discovery --test CMD"
+def _ci_line(root) -> str:
+    """Session-start PULL check on CI: render-only, never an exit code or build-route input."""
     try:
         branch = _git(root, "rev-parse", "--abbrev-ref", "HEAD")
         head = _git(root, "rev-parse", "HEAD")
@@ -387,39 +379,53 @@ def _ci_line(root, test_cmd) -> str:
     return f"CI      last run on {branch}: {verdict} ({where}) → {_line(run.get('url', ''))}"
 
 
+def _hooks_row(root) -> str:
+    """core.hooksPath is local git config: a clone or second machine has the hook file unwired."""
+    hook = Path(root) / ".githooks" / "pre-commit"
+    if hook.is_file() and hook.read_text(encoding="utf-8") != init.DISCOVERY_HOOK_T:
+        return "Hooks   trace hook NOT armed: .githooks/pre-commit is not af's (docs/adoption.md)"
+    armed = os.access(hook, os.X_OK) and init.local_hooks_path(root) == ".githooks"
+    return "Hooks   trace hook " + ("armed" if armed else "NOT armed → ./bin/af init --discovery")
+
+
 def _discovery_status(root) -> str:
-    """R3: phase, recent work, WIP, open questions, trail, the one wall, how to
-    graduate — never feature counts, queue, PRs or hooks (no features exist)."""
+    """R3/R10: phase, recent work, WIP, open questions, the Untested ledger, trail, the
+    walls, how to graduate — never feature counts, queue or PRs (no features exist)."""
     plans = _proto_plans(root)
     wip = _uncommitted(root)
     groups = [[_head_line(root) + " — DISCOVERY phase",
-               "  no specs, no owns gates · tests-pass CI is the only wall"]]
+               "  no specs, no owns gates · walls: tests-pass CI + the trace check"]]
     if plans:
         groups.append(["Recent work"] + [f"  {d}  {_line(slug)}" for d, slug, _ in plans[:3]])
     building = [f"  {d}  {_line(slug):<28} (uncommitted)" for d, slug, p in plans
                 if p.relative_to(root).as_posix() in wip]
     if building:
         groups.append(["WIP"] + building)
-    open_for = [f"  {_line(slug)}: {_line(q)}" for _, slug, p in plans for q in _open_lines(p)]
+    ledger = {title: [f"  {_line(slug)}: {_line(q)}" for _, slug, p in plans
+                      for q in _section_lines(p, heading)]
+              for heading, title in (("## Open", "Open for you"), ("## Untested", "Untested"))}
+    open_for = ledger["Open for you"]
     if open_for:
         groups.append([f"Open for you ({len(open_for)})"] + open_for + [
             "  (answer: strike, check, or remove the line in the commit that resolves it)"])
-    log = Path(root) / "product" / "decisions" / "LOG.md"
+    if ledger["Untested"]:
+        groups.append(["Untested"] + ledger["Untested"])
+    log = Path(root) / checks.LOG_PATH
     decisions = sum(1 for ln in log.read_text(encoding="utf-8", errors="replace").splitlines()
                     if _DECISION_RE.match(ln)) if log.is_file() else 0
     test_cmd = init.discovery_test_command(root)
-    block = [f"Trail   proto-plans {len(plans)} · decisions {decisions} · ideas "
-             f"{len(backlog.parse(root).ideas)}", _ci_line(root, test_cmd)]
-    block.append("Test    " + ("marker missing — see docs/adoption.md" if test_cmd is None
-                               else "unset → ./bin/af init --discovery --test CMD"
-                               if test_cmd == init.PLACEHOLDER_TEST else _line(test_cmd)))
+    test_gap = ("marker missing — see docs/adoption.md" if test_cmd is None
+                else "unset → ./bin/af init --discovery --test CMD"
+                if test_cmd == init.PLACEHOLDER_TEST else None)
     findings, _ = checks.run_checks(root, mode="fast")
-    if findings:
-        block.append(f"Checks  {len(findings)} finding(s)")
-        block += [f"  {f.check}: {_line(checks._rel(f.path, root))}: {_line(f.message)}"
-                  for f in findings[:3]]
-    else:
-        block.append("Checks  ok")
+    block = [f"Trail   proto-plans {len(plans)} · decisions {decisions} · ideas "
+             f"{len(backlog.parse(root).ideas)} · open {len(ledger['Open for you'])} · "
+             f"untested {len(ledger['Untested'])}",
+             f"CI      test command {test_gap}" if test_gap else _ci_line(root),
+             "Test    " + (test_gap or _line(test_cmd)), _hooks_row(root),
+             f"Checks  {len(findings)} finding(s)" if findings else "Checks  ok"]
+    block += [f"  {f.check}: {_line(checks._rel(f.path, root))}: {_line(f.message)}"
+              for f in findings[:3]]
     groups += [block, [f"Graduate when ready: {init.GRADUATE_CMD}"]]
     return "\n\n".join("\n".join(g) for g in groups)
 

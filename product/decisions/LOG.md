@@ -665,3 +665,9 @@
   and this line; sized to cover the two queued dashboard evolutions plus one more of the
   same shape; the next raise needs a deletion list first. The post-v1.1 reserve is
   whatever remains under 3300 after F-006 lands.
+- 2026-09-26 [decision] F-020 build switches model mid-feature: Commit 1 (fb596c5, the trace
+  check) was built and lens-reviewed on Fable 5.1; Commits 2–4b, the R15 activation checkpoint
+  and /af:done run on Opus 5.5 by the human's decision (Fable token budget). The walls (tests,
+  af check, gate, CI) are model-agnostic, so the switch changes no guarantee; what is model-bound
+  is behaviour evidence, so every checkpoint Notes entry and the acceptance review name the model
+  that produced them. A deliberate, logged switch — the opposite of the 2026-08-29 silent reset.

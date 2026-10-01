@@ -1,5 +1,5 @@
 ---
-description: Adopt Agentic AF in this repo — scaffold product/, wire the gates, vendor the checker, self-verify activation; --discovery starts a prototype phase (no specs, tests-only CI), --graduate leaves it
+description: Adopt Agentic AF in this repo — scaffold product/, wire the gates, vendor the checker, self-verify activation; --discovery starts a prototype phase (no specs; tests CI plus a trace wall in a pre-commit hook and CI), --graduate leaves it
 ---
 
 Run the framework's one-command adoption from the installed plugin and relay its
@@ -19,7 +19,9 @@ guessed; no init path prompts or takes `--yes`/`--force`/`--dry-run`:
   suite) and `--setup CMD` (the dependency-install line, e.g. `pip install
   pytest`) when the human names them; `--mode` combines. Without them the two
   CI slots hold placeholders and CI stays red until a rerun sets `--test`.
-  Refused (`error:`, nothing written) in an already af-managed repo.
+  Refused (`error:`, nothing written) in an already af-managed repo, over a
+  `.githooks/pre-commit` that is not af's, or when a repo-local
+  `core.hooksPath` points elsewhere — relay the message; the fix is the human's.
 - "graduate": `./bin/af init --graduate` — the vendored copy, run as the FIRST
   commit of a fresh branch off `main`. Refused (`error:`, nothing written)
   outside the discovery phase, with feature files present, with an edited af
