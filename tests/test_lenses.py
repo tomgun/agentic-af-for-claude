@@ -155,8 +155,11 @@ def test_lenses_field_resolves_fail_closed(tmp_path):
     fnds, _ = checks.run_checks(root, mode="fast")
     assert not any(f.check in ("lenses", "schema") for f in fnds), fnds
 
-    # a path is not a basename: exact equality refuses separators and `..`
+    # a path is not a basename: exact equality refuses separators and `..` —
+    # a doc sits where each traversal would land, so only the guard refuses it
     write(root, "docs/lenses/x.md", "---\nlens: x\n---\n")
+    write(root, "docs/x.md", "---\nlens: x\n---\n")
+    write(root, "docs/lenses/lenses/x.md", "---\nlens: x\n---\n")
     write(root, "product/features/F-100-l.md",
           lens_feature("F-100", "in-progress", '["../x", "lenses/x"]'))
     fnds, _ = checks.run_checks(root, mode="fast")

@@ -647,6 +647,16 @@
   retirement candidate today). Consequence for the queue: `af backlog queue` holds backlog
   leaf features only, so a re-opened feature is "queued" by its in-progress status, not by a
   Queue line — the dashboard's blocked/in-progress block is where it shows.
+- 2026-09-26 [decision] Groom: the three F-023 lens Ideas (simplicity / code-quality split,
+  default-on lenses with JIT opt-out, starter docs for every catalog lens) move directly under
+  the ADR-001 F-020 evolution as the next promotions, in that order — the split first because
+  the other two build on its lens list. Route decided (human, 2026-09-26): ONE re-open of
+  shipped F-023 covering all three — `/af:spec F-023` with a dated Notes entry, the plan
+  commit flips `shipped → in-progress`, full /af:plan, /af:build, /af:done — started after the
+  F-020 evolution ships and when Fable is available (~2026-10-01); not re-opened now. Adopter
+  vendoring of the starter docs stays with the ADR-001 F-005 Ideas line. Rejected: queue lines
+  (af backlog queue holds backlog leaf features only; F-023 is shipped) and a new feature
+  (features budget 25/25).
 - 2026-09-26 [decision] F-020 build switches model mid-feature: Commit 1 (fb596c5, the trace
   check) was built and lens-reviewed on Fable 5.1; Commits 2–4b, the R15 activation checkpoint
   and /af:done run on Opus 5.5 by the human's decision (Fable token budget). The walls (tests,
