@@ -557,6 +557,27 @@ def test_adopter_footprint_exemption(tmp_path):
     assert all(f.check == "reverse_ownership" for f in fnds)
 
 
+def test_staged_refused_outside_discovery(tmp_path):
+    # F-020 R12: `staged` is a discovery-only literal. The phase route reads an
+    # absent af.json, or one without a phase key, as formal: the range must be
+    # BASE...HEAD and the formal legs run — the trace leg never does. Break seen:
+    # the route treating an absent key as discovery (the range returned no
+    # reverse_ownership finding, only trace)
+    root = grepo(tmp_path, {"legacy.py": "x = 1\n",
+                            "product/af.json": '{"mode": "visionary"}\n'})
+    with pytest.raises(ValueError, match=r"BASE\.\.\.HEAD"):
+        gate.run_gate(root, "staged")
+    (root / "product" / "af.json").unlink()
+    with pytest.raises(ValueError, match=r"BASE\.\.\.HEAD"):
+        gate.run_gate(root, "staged")
+    git(root, "checkout", "--", "product/af.json")
+    branch(root, "s1")
+    write(root, "src/new.py", "n = 1\n")
+    snap(root)
+    fnds = gated(root, "s1")
+    assert [(f.check, f.path) for f in fnds] == [("reverse_ownership", "src/new.py")]
+
+
 def test_graduation_harvest_round_trip(tmp_path):
     # F-020 R7: the graduation PR lands each harvested feature as shipped over a
     # base with ZERO feature files, in two steps — X adds baseline + decisions

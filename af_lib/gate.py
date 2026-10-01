@@ -2,7 +2,8 @@
 git range; every finding blocks. Fail-closed: unexpected git failures raise
 (the CLI maps them to exit 1); base absence is derived ONLY from diff status
 letter A, never from a failed git show; unparseable feature files (either
-side), bad af.json, and bad baseline.json are findings."""
+side), bad af.json, and bad baseline.json are findings. In the discovery phase
+the gate is the trace check alone (F-020 R12; `staged` = the index)."""
 from __future__ import annotations
 
 import json
@@ -11,12 +12,11 @@ import subprocess
 from pathlib import Path
 
 from af_lib import spec
-from af_lib.checks import ACTIVE, Finding, glob_hits
-from af_lib.init import MODES, PHASES, phase_valid
+from af_lib.checks import ACTIVE, LOG_PATH, Finding, glob_hits, untraced
+from af_lib.init import MODES, PHASES, phase_valid, read_phase
 
 DEFAULT_WIP = 2
 FEATURES_DIR = "product/features/"
-LOG_PATH = "product/decisions/LOG.md"
 AF_JSON = "product/af.json"
 BASELINE = "product/baseline.json"
 EXEMPT_DIRS = ("product/", ".claude/")
@@ -32,6 +32,8 @@ _WAIVER_RE = re.compile(
     r"^Sync-Waived:\s+(?:((?:F|NFR)-\d{3})\s+(tests|docs|all)|refactor):\s*\S.*$")
 _NOTES_T = r"Notes\s*/\s*decisions"
 _REVIEW_T = r"Acceptance\s+review"
+TRACE_MSG = ("untraced source change in discovery — the same commit or range must add or "
+             "change a proto-plan (product/plans/<YYYY-MM-DD>-proto-<slug>.md) or " + LOG_PATH)
 
 
 def _git(root, *args) -> str:
@@ -42,12 +44,16 @@ def _git(root, *args) -> str:
     return proc.stdout
 
 
-def _is_ancestor(root, sha, head) -> bool:
-    proc = subprocess.run(["git", "merge-base", "--is-ancestor", sha, head],
-                          cwd=str(root), capture_output=True, text=True)
+def _git_test(root, *args) -> bool:
+    """A git predicate: exit 0 is True, 1 is False, anything else raises (fail-closed)."""
+    proc = subprocess.run(["git", *args], cwd=str(root), capture_output=True, text=True)
     if proc.returncode in (0, 1):
         return proc.returncode == 0
-    raise RuntimeError(f"git merge-base --is-ancestor: {proc.stderr.strip()}")
+    raise RuntimeError(f"git {' '.join(args)}: {proc.stderr.strip()}")
+
+
+def _is_ancestor(root, sha, head) -> bool:
+    return _git_test(root, "merge-base", "--is-ancestor", sha, head)
 
 
 def _resolve_range(root, range_spec):
@@ -59,11 +65,10 @@ def _resolve_range(root, range_spec):
     return base, head
 
 
-def _diff(root, base, head):
+def _diff(root, *revs):
     """-M100%: only PURE renames are R entries (rename+edit shows as D+A)."""
     added, modified, deleted, renames = set(), set(), set(), {}
-    for line in _git(root, "diff", "--name-status", "-M100%",
-                     base, head).splitlines():
+    for line in _git(root, "diff", "--name-status", "-M100%", *revs).splitlines():
         parts = line.split("\t")
         code = parts[0]
         if code.startswith(("R", "C")):
@@ -294,8 +299,23 @@ def _freshness(root, head, fid, hfeat, htext) -> list:
     return []
 
 
+def _trace(root, spec) -> list:
+    """`staged` diffs the index against HEAD; an unborn HEAD is detected positively
+    (the first commit is always legal) and any other git failure raises."""
+    if spec != "staged":
+        changed = _diff(root, *_resolve_range(root, spec))
+    elif _git_test(root, "rev-parse", "-q", "--verify", "HEAD"):
+        changed = _diff(root, "--cached", "HEAD")
+    else:
+        changed = (), (), (), {}
+    path = untraced(*changed)
+    return [Finding("trace", path, TRACE_MSG)] if path else []
+
+
 def run_gate(root, range_spec, strict=False) -> list:
     root = Path(root)
+    if read_phase(root) == "discovery":  # INVALID routes formal; --fast's phase check is loud
+        return _trace(root, range_spec)
     base, head = _resolve_range(root, range_spec)
     added, modified, deleted, renames = _diff(root, base, head)
     touched = added | modified | deleted

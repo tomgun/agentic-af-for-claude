@@ -8,12 +8,14 @@ summary: "af init — one-command adoption: the 10 idempotent steps, adopter mod
 repo — not merely present. Every step is idempotent (already done → a `skip:` line),
 so re-running is always safe; init never overwrites an existing file (only
 `--upgrade` writes updates, and only to `<path>.new`) — with one provable exception:
-graduation may replace a file every byte of which init itself wrote (below). The exit
+graduation may replace a file every byte of which init itself wrote (the discovery
+ci.yml and pre-commit hook, below). The exit
 code is the self-verify verdict: 0 means the wiring demonstrably fires.
 
 A repo that is still a prototype starts in the **discovery phase** instead
-(`af init --discovery`, the last section of this page): no specs, no gates, a
-tests-only CI, and one command — `af init --graduate` — to arrive at the formal
+(`af init --discovery`, the last section of this page): no specs, no owns gates, a
+CI running the project's tests, one wall — the trace check, in a pre-commit hook and
+in CI — and one command — `af init --graduate` — to arrive at the formal
 adoption below when the product turns real.
 
 ## Greenfield walkthrough (brand-new repo)
@@ -50,7 +52,7 @@ range it excuses (see [gates](gates.md)).
 | # | Step | Writes | Idempotence / skip rule |
 |---|---|---|---|
 | 1 | scaffold | `product/{features,plans}/`, `product/decisions/LOG.md`, `product/BACKLOG.md`, `.gitignore` (`__pycache__/`, `*.pyc`), starter feature `product/features/F-001-adopt-af.md` | each artifact skip-on-exists; the starter is created only when **no** feature files exist |
-| 2 | git hooks | `.githooks/pre-commit`, `.githooks/pre-push` (+x), then exactly `git config core.hooksPath .githooks` | files skip-on-exists (exec bit re-ensured); config skipped when already `.githooks` |
+| 2 | git hooks | `.githooks/pre-commit`, `.githooks/pre-push` (+x), then exactly `git config core.hooksPath .githooks` | files skip-on-exists (exec bit re-ensured); config skipped when the repo-local value (`git config --local`) is already `.githooks` |
 | 3 | CI | `.github/workflows/ci.yml` (adopter template) | skip-on-exists — never overwritten; `--upgrade` stages `.new`; the one exception is graduation replacing an init-owned discovery ci.yml (below) |
 | 4 | CLAUDE.md | appends exactly 5 lines, the `<!-- af -->` marker inline in appended line 1; absent file → created with the 5 lines | marker anywhere in the file → skip |
 | 5 | plugin reference (F-007) | entry-level merge into `.claude/settings.json`: `extraKnownMarketplaces["agentic-af"]` (github source) + `enabledPlugins["af@agentic-af"] = true` — sibling entries preserved | per-entry skip-on-exists; an explicit `false` is user intent, never re-enabled; an unparseable/non-object file is reported and **never overwritten**. Teammate onboarding truth: on clone + trust the marketplace registers and Claude Code surfaces a **one-step install** — never a silent auto-install (see [plugin](plugin.md)) |
@@ -136,15 +138,42 @@ is never a synced mirror of the framework's file.
 
 Products rarely start as products. A repo whose design pivots daily gets nothing
 from specs, a review panel and a verifier — but it still deserves the code-quality
-and security lenses, a test-first rule and a decision trail, so that the day it
-becomes real is cheap. The discovery phase is that: **lightness in content, never
-in enforcement**. Three gate-free artifacts (`product/VISION.md`,
-`product/decisions/LOG.md`, `product/BACKLOG.md` Ideas) plus dated proto-plans,
-a spec-less `/af:build "<task>"` that runs the same fresh implementer with the
-same lenses, and a CI whose one job runs the project's tests. The phase is one
+and security lenses, a test wherever the code is testable and a decision trail, so
+that the day it becomes real is cheap. The discovery phase is that: **lightness in
+content, never in whether the loop runs**. Three gate-free artifacts
+(`product/VISION.md`, `product/decisions/LOG.md`, `product/BACKLOG.md` Ideas) plus
+dated proto-plans, a light loop every coding turn runs unasked (its heavy form, a
+spec-less `/af:build "<task>"`, runs the same fresh implementer with the same
+lenses), and one wall: the **trace check** — a commit or range that changes
+source must also add or change a proto-plan or the LOG — run by a pre-commit hook
+and by the CI job that runs the project's tests. The phase is one
 committed fact — `"phase": "discovery"` in `product/af.json` (an absent key IS
 the formal phase; `"formal"` is never a value) — read by `af check`, `af status`
 and the gate's schema check through the one reader `af_lib.init.read_phase`.
+
+### How it works: from a plain request to a traced commit
+
+Nothing intercepts a prompt. A plain "add a scoring function" reaches the loop
+through text the session is guaranteed or likely to read, and one deterministic
+check makes sure the result leaves a trace whatever the session did.
+
+| Piece | Lives in | What it does | Tier |
+|---|---|---|---|
+| CLAUDE.md block | 5 lines `af init --discovery` appends | Read by every session. Line 3 names the loop's steps and points at the implementing skill, so the loop survives a session that never loads the skill | prose |
+| implementing skill | plugin `skills/implementing/SKILL.md`, `### The light loop` | Its description matches any coding turn in a discovery repo; the body carries the recipe and the code-quality and security lens lines | prose |
+| build router | plugin `commands/build.md`, discovery route | The canonical steps: proto-plan template, test where testable else `## Untested`, step 3b review, `[proto]` LOG line, one commit. `/af:build "<task>"` runs the same steps with a fresh implementer subagent and a max-3 fix loop | prose |
+| discovery reviewer | plugin `agents/auto-reviewer.md`, `target: discovery` | A fresh context reads the diff against the proto-plan, VISION and the pasted lens lines; numbered findings, one verdict line; the human decides on reject | prose |
+| dashboard | plugin SessionStart hook → `./bin/af status` | Injected into every session's context: the phase, open questions, the `## Untested` ledger and whether the trace hook is armed on this clone; informs, never blocks | derived |
+| trace hook | `.githooks/pre-commit` → `./bin/af check --fast --gate staged` | Refuses a commit whose staged source change carries no proto-plan or LOG change | wall |
+| CI trace step | `.github/workflows/ci.yml`, after the project tests | The same check over the PR or pushed range: the backstop for `--no-verify`, merges and unwired clones | wall |
+| harvest | plugin `commands/spec.md` + `skills/spec-writing/SKILL.md` | At graduation, reads every `## Untested` line and never proposes a passing test for an untested behaviour | prose |
+
+The three prose homes carry one loop line, pinned identical by
+`tests/test_discovery.py`, so the texts cannot drift apart silently. The walls
+guarantee only the trace: a stub proto-plan satisfies them, and whether a session
+really plans, tests and reviews is observed at the activation checkpoint, never
+enforced. If plain sessions skip the loop, the named next step is a structural
+reminder (a Stop hook, F-006's evolution), not more prose.
 
 ### Starting in discovery
 
@@ -168,35 +197,103 @@ typically wants the `|| [ $? -eq 5 ]` form above. `--mode` combines with
 |---|---|---|
 | vision | `product/VISION.md` — a rough template with `## What & why`, `## Who`, `## Not now` (graduation harvests from it) | skip-on-exists |
 | trail | `product/decisions/LOG.md`, `product/BACKLOG.md` (`## Queue`, `## Ideas`), `product/plans/`, `.gitignore` | skip-on-exists |
-| CI | `.github/workflows/ci.yml`: the same read-only-token head as the adopter template (`permissions: contents: read`) and ONE job, `tests` — checkout, the `--setup` line, the `--test` line; **no `af` step**. Each command sits in a `run: \|` block scalar directly under its anchor comment, `# af-setup-command` / `# af-test-command`, so a command holding `: `, `#` or quotes cannot break the YAML, and `af_lib.init.discovery_test_command` reads the first non-blank line after the anchor's `run: \|` — the one grammar `af status` renders as `Test` and `/af:build` reads; nothing re-parses ci.yml by eye. Without a flag the slot holds a placeholder: the test placeholder is `echo "af: set this project's test command — af init --discovery --test CMD" && exit 1` (red until set — never a vacuous green), the setup placeholder is `true  # af: dependency install — af init --discovery --setup CMD` | skip-on-exists. A rerun with `--test`/`--setup` replaces exactly the placeholder line (`did: ci.yml test command set`); a command already set wins over the flag — `skip: ci.yml test command already set (<current command>) — --test not applied; edit .github/workflows/ci.yml by hand` |
-| CLAUDE.md | appends the 5-line **discovery** block, marker inline in line 1; it names `/af:build "<task>"` and the graduation commands on purpose — the route IS the phase's value | marker anywhere → skip |
+| CI | `.github/workflows/ci.yml`: the same read-only-token head as the adopter template (`permissions: contents: read`) and ONE job, `tests` — checkout with `fetch-depth: 0` (the range needs history), the `--setup` line, the `--test` line, then the trace step under its `# af-trace-check` anchor: `./bin/af check --fast --gate "$BASE...HEAD"`, the only `af` step. `BASE` is `github.event.pull_request.base.sha` on a `pull_request` event (the whole PR range on every opened, reopened and synchronize), else `github.event.before` on a `push` (the pushed range — a developer committing straight to the default branch still meets a CI wall), and `origin/<default branch>` (`github.event.repository.default_branch`, never a hard-coded `main`) when `before` is empty or all zeros (a branch-creation push). Each command sits in a `run: \|` block scalar directly under its anchor comment, `# af-setup-command` / `# af-test-command`, so a command holding `: `, `#` or quotes cannot break the YAML, and `af_lib.init.discovery_test_command` reads the first non-blank line after the anchor's `run: \|` — the one grammar `af status` renders as `Test` and `/af:build` reads; nothing re-parses ci.yml by eye. Without a flag the slot holds a placeholder: the test placeholder is `echo "af: set this project's test command — af init --discovery --test CMD" && exit 1` (red until set — never a vacuous green), the setup placeholder is `true  # af: dependency install — af init --discovery --setup CMD` | skip-on-exists. A rerun with `--test`/`--setup` replaces exactly the placeholder line (`did: ci.yml test command set`); a command already set wins over the flag — `skip: ci.yml test command already set (<current command>) — --test not applied; edit .github/workflows/ci.yml by hand` |
+| CLAUDE.md | appends the 5-line **discovery** block, marker inline in line 1 (which ends `the trace is the wall`); line 3 points every coding turn at the light loop — `see the implementing skill` — and names its steps (proto-plan first, lenses inline, test where testable else `## Untested`, fresh review, one LOG line) because every session reads the block while a skill loads only when the model chooses it; it names `/af:build "<task>"` as the heavy form for auth/data/security/hard-to-undo work, and the graduation commands on purpose — the loop IS the phase's value | marker anywhere → skip |
 | plugin reference | as formal step 5 | as formal step 5 |
 | phase | merges `{"phase": "discovery"}` (+ `"mode"` with `--mode`) into `product/af.json` | `skip: product/af.json (phase already discovery)` |
 | vendoring | as formal step 8 | as formal step 8 |
-| self-verify | nothing — probes af.json's phase, ci.yml, the plugin entry, `bin/af` +x, the af block; then **executes** `./bin/af check --fast` and requires exit 0 (a `no features found` red here means the vendored checker did not read the phase — existence ≠ activation). Then either `note: CI test command is the placeholder — CI is red until set`, or — only on an invocation that passed `--test` — the command runs ONCE: `note: running test command once (timeout 300 s)`, `bash -e -o pipefail -c CMD` with stdin closed, the last 10 lines of output indented, then `note: test command exited N` (or `note: test command timed out after 300 s`) | always; **init's exit code is the scaffold's verdict, never the suite's** — the note is informational |
+| hook | `.githooks/pre-commit` (+x), exactly the discovery template — `exec ./bin/af check --fast --gate staged`, the trace check over the index — then `git config core.hooksPath .githooks`. No `pre-push`: the commit already proved the trace, and the CI step is the push-time wall | file skip-on-exists (exec bit re-ensured); config skipped when the repo-local value is already `.githooks` — only `git config --local` is read, so a global `core.hooksPath` (husky or lefthook setups) is not this repo's and never refuses |
+| self-verify | nothing — probes af.json's phase, ci.yml, the plugin entry, `bin/af` +x, the af block, `.githooks/pre-commit` +x (`self-verify: FAIL — .githooks/pre-commit missing or not executable`); then **executes** `./bin/af check --fast` and requires exit 0 (a `no features found` red here means the vendored checker did not read the phase — existence ≠ activation); then **executes** `.githooks/pre-commit` (stdin closed, timeout 300 s): exit 0 → `did: self-verify (vendored checker reads the discovery phase; pre-commit trace hook fires)`; exit 1 whose output carries a `trace:` finding → the finding, then `did: self-verify (…; pre-commit trace hook fires — it refused the staged untraced change, as designed)` — the wall refusing a pre-staged source file IS the firing proof, and init exits 0; any other exit → `self-verify: FAIL — .githooks/pre-commit exited N: <last line>` and init exits 1 (a broken `./bin/af` shows here as its own error). A ci.yml without the `# af-trace-check` line adds `note: ci.yml lacks the af-trace-check step — see docs/adoption.md (repos initialised before the trace wall)` (below). Then either `note: CI test command is the placeholder — CI is red until set`, or — only on an invocation that passed `--test` — the command runs ONCE: `note: running test command once (timeout 300 s)`, `bash -e -o pipefail -c CMD` with stdin closed, the last 10 lines of output indented, then `note: test command exited N` (or `note: test command timed out after 300 s`) | always; **init's exit code is the scaffold's verdict, never the suite's** — the note is informational |
 
-Not written, by design: `product/features/`, `product/baseline.json`, `.githooks/`,
-`core.hooksPath` — nothing that assumes a spec exists. A rerun writes nothing and
+Not written, by design: `product/features/`, `product/baseline.json`,
+`.githooks/pre-push` — nothing that assumes a spec exists. A rerun writes nothing and
 prints the `skip:` lines plus the self-verify report; the suite runs only when
-`--test` is passed on that invocation. Refused with `error: already af-managed —
-discovery is for a pre-adoption repo (af init wrote nothing)`: any feature file,
-a baseline, a `.githooks/` directory, or a CLAUDE.md whose af block is anything
-other than the discovery block. The reverse holds too: a plain `af init` in a
+`--test` is passed on that invocation. Refused before any write, each with its own
+message (`error:` + exit 1):
+
+- any feature file, a baseline, a `.githooks/pre-push`, or a CLAUDE.md whose af block
+  is anything other than the discovery block → `error: already af-managed —
+  discovery is for a pre-adoption repo (af init wrote nothing)`;
+- a `.githooks/pre-commit` that is not byte-identical to the discovery template →
+  `error: .githooks/pre-commit exists and is not af's — add "./bin/af check --fast
+  --gate staged" to it or move it aside (docs/adoption.md); af init wrote nothing`;
+- a repo-local `core.hooksPath` set to anything but `.githooks` → `error:
+  core.hooksPath is <value> — af init --discovery would repoint your hooks; unset it
+  or wire the trace check into your own pre-commit (docs/adoption.md); af init wrote
+  nothing`.
+
+The reverse holds too: a plain `af init` in a
 discovery repo is refused (`error: repo is in the discovery phase — graduate with
 ./bin/af init --graduate`), because the formal scaffold would strand the repo
 between phases.
 
+### The trace wall
+
+One check, two callers: the pre-commit hook runs it over the index (`--gate staged`),
+the CI step over the PR or pushed range. The rule — what counts as source, what
+counts as a trace — is the `trace` row of [checks](checks.md); the plumbing is
+[gates](gates.md#discovery-phase-the-trace-check). A refused commit names the first
+untraced path; stage a proto-plan (a stub is a trace) or a LOG line with it. Named
+limits:
+
+- `git commit --amend` diffs the index against the pre-amend HEAD, so an amend adding
+  only source to an already-traced commit is refused — touch the LOG or stage the
+  plan again.
+- `git merge` fires `pre-merge-commit`, not `pre-commit`: merges are the CI step's job.
+- `--no-verify` bypasses any git hook — which is why the CI step exists.
+- A push whose `before` commit is not in the fetched history (a force push) cannot be
+  diffed: the step exits 1 with `af: internal error: …`, never a silent pass.
+- The first push of the default branch has no base: `before` is all zeros, the
+  fallback `origin/<default branch>` is the pushed commit itself, and the range is
+  empty. History before `af init` is legitimately untraced, and every commit since
+  went through the hook, so the gap is only commits made with `--no-verify` before
+  that first push. Later pushes and every branch-creating push of another branch get
+  a real range.
+- An INVALID `product/af.json` stops every commit
+  ([why](gates.md#discovery-phase-the-trace-check)); `./bin/af check --fast` names the
+  cause — the `phase` finding on `product/af.json`.
+- `core.hooksPath` is local git config: a fresh clone, a second machine or another
+  worktree has the hook file but not the wiring — rerun `./bin/af init --discovery`
+  there.
+
+**Repos initialised before the trace wall.** Such a repo carries the older CLAUDE.md
+block — line 3 `Build every prototype task with /af:build "<task>"` — which is no
+longer byte-identical to the discovery block, so `af init --discovery` treats the repo
+as already af-managed and refuses a rerun before writing anything (`error: already
+af-managed …`); the dashboard's `Hooks   trace hook NOT armed → ./bin/af init
+--discovery` hint meets the same refusal. Upgrade in this order:
+
+1. **Replace the block first.** Delete the five-line block (the rerun appends the
+   current one), or paste the current lines 1 and 3 over the old ones.
+2. **Rerun `af init --discovery`.** It now writes the hook and wires
+   `core.hooksPath`, but skips the existing ci.yml, so the CI step does not arrive —
+   self-verify prints `note: ci.yml lacks the af-trace-check step`.
+3. **Bring the CI step.** Delete `.github/workflows/ci.yml` and rerun passing
+   `--setup`/`--test` again (the commands are re-read from nothing), or paste the
+   `# af-trace-check` step and the `fetch-depth: 0` lines by hand. The first leaves an
+   init-owned file that graduation overwrites; a pasted file is a hand edit and
+   graduates through the `.new` path below.
+
+A repo initialised at this version reruns to nothing.
+
 ### Working in discovery
 
-- `/af:build "<task>"` builds every prototype task ([workflow](workflow.md)):
-  the session writes a dated proto-plan `product/plans/YYYY-MM-DD-proto-<slug>.md`
-  BEFORE any code, one fresh implementer runs with the full lens set plus a
-  test-first rule (the always-on code-quality and security lines; discovery
-  has no `lenses:` field, so the Feature lenses line and the specialist
-  review are absent), the verify-fix loop runs the CI test command, and one
-  `- <date> [proto] <slug>: <decision>` line lands in `product/decisions/LOG.md`
-  — plan + tests + code + LOG line as one human-approved commit. `/af:build
-  F-NNN` refuses: there are no features to build.
+- Every coding request runs the light loop, no command needed
+  ([workflow](workflow.md)): the session writes a dated proto-plan
+  `product/plans/YYYY-MM-DD-proto-<slug>.md` (Task, Approach, Tests to write,
+  Touches, Untested, Open) BEFORE any code, applies the code-quality and
+  security lenses while coding, writes a test where the code is testable — else
+  one line under the proto-plan's `## Untested` naming what is untested and why,
+  never a token test — has the diff reviewed in a fresh context, and lands one
+  `- <date> [proto] <slug>: <decision>` line in `product/decisions/LOG.md` —
+  plan + tests + code + LOG line as one human-approved commit.
+- `/af:build "<task>"` is the loop's heavy form, recommended for tasks touching
+  authentication, stored user data, security boundaries or anything hard to
+  undo: one fresh implementer runs with the always-on code-quality and security
+  lines (discovery has no `lenses:` field, so the Feature lenses line and the
+  specialist review are absent) plus the test-where-testable rule, and the
+  verify-fix loop runs the CI test command. `/af:build F-NNN` refuses: there
+  are no features to build.
 - Later ideas go to `product/BACKLOG.md` Ideas (`af backlog idea`); decisions to
   the LOG. Neither is gated.
 - `./bin/af status` is the discovery dashboard ([status](status.md)): recent
@@ -205,12 +302,15 @@ between phases.
   your HEAD), the `Test` command, `Checks`, and the graduation command.
 - `af check --all --strict` passes with zero feature files and fails naming any
   feature file that appears (`graduate first`); budgets are silent.
+- Every commit passes the trace hook, every push and PR the CI trace step (above).
 
-Two sentences to hold onto. **In discovery ONLY the tests-pass CI enforces**:
-no git hook runs, no gate exists, and `af check` has nothing to judge — the
-proto-plan-first rule, the test-first rule and the refusal of a unit that
-touches none of its proto-plan's "Tests to write" paths are best-effort session
-behaviour, observed at the activation checkpoint, never a wall. **An open
+Three sentences to hold onto. **In discovery the tests-pass CI and the trace wall
+enforce, nothing else**: no owns gate exists, and the light loop, the
+proto-plan-first rule, the `## Untested` ledger and the review are best-effort
+session behaviour, observed at the activation checkpoint, never a wall. **The wall guarantees the trace, not the
+route**: a source change lands with a proto-plan or a LOG line, and a stub plan
+satisfies it — what the plan says is the session's and the dashboard's to show.
+**An open
 question is answered by removing or striking its line** (`~~struck~~`, or
 `- [x]` checked) under the proto-plan's `## Open` heading in the commit that
 resolves it — `Open for you` on the dashboard is the discovery phase's
@@ -243,14 +343,17 @@ discovery block nor absent (restore it or delete the block); no commits yet
 | 1 | interruption note | `note: if interrupted after this point, finish with ./bin/af init` — once the key is gone `--graduate` refuses, and the formal, idempotent `af init` completes a half-graduated repo |
 | 2 | phase | `phase` is dropped from `product/af.json`; a file left `{}` is deleted (`did: product/af.json (phase dropped — file removed, no keys left)`); a `mode` survives alone |
 | 3 | decision line | `product/decisions/LOG.md` gains `- <date> [graduate] discovery → formal; baseline <sha12>; harvest next (/af:spec --harvest, then /af:done --harvest); the graduation PR carries every harvested feature — logged exception to one-feature-one-PR (F-020)` — the gate's decisions-line rule for af.json/baseline.json changes, satisfied structurally |
-| 4 | CLAUDE.md | the discovery block is replaced by the formal 5 lines (`did: CLAUDE.md (discovery block → formal block)`); an absent block gets the formal one in step 6 |
+| 4 | CLAUDE.md | the discovery block is replaced by the formal 5 lines (`did: CLAUDE.md (discovery block → formal block)`); an absent block gets the formal one in step 7 |
 | 5 | ci.yml | BOTH paths below |
-| 6 | the formal steps | steps 1–10 of the formal table: `product/features/` with the starter (the honest zero-features fix — the graduation commit itself passes the wall), hooks + `core.hooksPath`, ci.yml skipped, CLAUDE.md skipped (marker), plugin reference skipped, `product/baseline.json` = HEAD at graduation (the prototype's last commit — everything in it grandfathered), vendoring, the formal self-verify. Exit = its verdict |
+| 6 | pre-commit hook | the same two paths: an init-owned discovery hook (every byte the discovery template) is overwritten with the formal pre-commit (`did: .githooks/pre-commit (discovery trace hook → formal wall)`); any other content is left untouched, the formal hook is staged as `.githooks/pre-commit.new` and init prints `todo: apply .githooks/pre-commit.new — the formal pre-commit runs af check --fast --changed`. The formal self-verify then executes the hook left in place — one that still runs `--gate staged` fails there (`--gate range must be BASE...HEAD`) and init exits 1 until the `.new` is applied. No hook (a repo from before the trace wall) → step 7 writes it |
+| 7 | the formal steps | steps 1–10 of the formal table: `product/features/` with the starter (the honest zero-features fix — the graduation commit itself passes the wall), `pre-push` (the pre-commit skips — step 6 handled it) + `core.hooksPath`, ci.yml skipped, CLAUDE.md skipped (marker), plugin reference skipped, `product/baseline.json` = HEAD at graduation (the prototype's last commit — everything in it grandfathered), vendoring, the formal self-verify. Exit = its verdict |
 
 The graduated `ci.yml` is the adopter `wall` job followed by the discovery `tests`
-job carried verbatim (its `--setup`/`--test` commands and anchors intact — the
+job carried over (its `--setup`/`--test` commands and anchors intact — the
 project's tests keep running after graduation, and the anchor keeps
-`discovery_test_command` and `--upgrade`'s comparison resolving). Two paths:
+`discovery_test_command` and `--upgrade`'s comparison resolving; the full-history
+checkout and the trace step are discovery's and are dropped, the wall's gate takes
+over). Two paths:
 
 1. **Hand-edited ci.yml — staged as `.new`, then applied by you.** Any file that
    is not byte-identical to init's own discovery template with its current
@@ -266,7 +369,8 @@ project's tests keep running after graduation, and the anchor keeps
    hand), the file is replaced with the graduated content (`did: ci.yml
    (discovery → adopter wall + project tests)`): init-owned bytes replacing
    init-owned bytes is not rewriting a human edit. This is the one exception to
-   "init never overwrites".
+   "init never overwrites", with two instances: this ci.yml and the discovery
+   pre-commit hook (step 6).
 
 Then the harvest: `/af:spec --harvest` proposes one feature file per observed
 capability from the code, the LOG, the proto-plans and the Ideas, and `/af:done
