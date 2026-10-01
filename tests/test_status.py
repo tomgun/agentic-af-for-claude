@@ -323,7 +323,11 @@ def test_fail_soft_corrupt_frontmatter(tmp_path, monkeypatch, capsys):
         "product/features/F-999.md": "---\nid: [unclosed\n---\nbody\n"})
     p = run_af(root, "status", path=path)
     assert p.returncode == 0, (p.stdout, p.stderr)
-    assert "unparseable (1):" in p.stdout and "F-999.md" in p.stdout
+    out = p.stdout.splitlines()
+    at = out.index("unparseable (1):")
+    # the checks: schema line also names F-999.md; only this line proves the group's path
+    assert out[at + 1:at + 2] == \
+        ["  product/features/F-999.md: line 2: unterminated inline list (missing ])"]
     assert "building (1): F-100" in p.stdout  # valid features still listed
     assert "prs: unavailable" in p.stdout
     assert "Traceback" not in p.stdout + p.stderr
@@ -704,7 +708,7 @@ def test_last_line(tmp_path, monkeypatch):
     # R9: ' · last <age>: <subject>' rides inside the header (blocked stays at
     # index 1); age is one coarse unit; subject one line, cut past 60 chars
     for secs, want in ((59, "0m"), (3599, "59m"), (3600, "1h"), (172799, "47h"),
-                       (172800, "2d"), (-5, "0m")):
+                       (172800, "2d"), (-5, "0m"), (-7200, "0m")):
         assert status._age(1000 - secs, now=1000) == want
     no_gh(monkeypatch)
     root = repo(tmp_path / "r", {"product/features/F-100.md": feat("F-100", "backlog")})
