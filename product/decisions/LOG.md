@@ -671,6 +671,12 @@
   af check, gate, CI) are model-agnostic, so the switch changes no guarantee; what is model-bound
   is behaviour evidence, so every checkpoint Notes entry and the acceptance review name the model
   that produced them. A deliberate, logged switch — the opposite of the 2026-08-29 silent reset.
+- 2026-10-01 [decision] Groom after the F-020 merge (PR #60): the ADR-001 F-020 evolution Ideas
+  line is removed as delivered. The ADR-001 F-004 evolution line is removed whole: its
+  '## Untested' dashboard count shipped as F-020 R10, and its 'untraced: N commits' half is
+  dropped (human, 2026-10-01) — the F-020 trace wall refuses untraced commits at pre-commit and
+  in CI, so the count could only ever show unpushed --no-verify commits. Rejected: re-intaking
+  that half as its own Ideas line.
 - 2026-10-02 [decision] F-004 evolution (R6–R12: worktree-aware dashboard, `--where` locator,
   empty-queue hint, header `last` fragment, Open-for-you count, PR attribution, removable
   worktrees) ran the full loop — spec evolve, converged plan panel, two lens-reviewed build
