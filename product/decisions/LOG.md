@@ -671,3 +671,17 @@
   af check, gate, CI) are model-agnostic, so the switch changes no guarantee; what is model-bound
   is behaviour evidence, so every checkpoint Notes entry and the acceptance review name the model
   that produced them. A deliberate, logged switch — the opposite of the 2026-08-29 silent reset.
+- 2026-10-02 [decision] F-004 evolution (R6–R12: worktree-aware dashboard, `--where` locator,
+  empty-queue hint, header `last` fragment, Open-for-you count, PR attribution, removable
+  worktrees) ran the full loop — spec evolve, converged plan panel, two lens-reviewed build
+  batches, /af:done with the specialist diff panel and the verifier — on a feature that stays
+  `shipped`, with no status flip. Rejected: the fix(F-003) PR #27 manual route, too light for
+  seven new requirements. The /af:build and /af:done routers refuse a shipped feature, so both
+  ran by the human's decision as their manual equivalents (follow-up for F-012 recorded in its
+  Notes), diverging from the F-020 re-open precedent of the same week. The verifier took six
+  runs to match: run one caught three real R7/R11 defects, the next four found test-strength
+  gaps in the August R1–R5 nodes plus two dashboard injection paths (feature ids, finding
+  paths), all fixed and pinned. Tradeoffs kept: the base branch is `main` or `master` with no
+  config key (honest limit in docs/status.md), and the local-branch scan is bounded by a 3 s
+  budget, the gh timeout reused, with a visible cut note rather than a silent truncation. Built
+  across Fable 5.1 and Opus 5.5 (the Fable spend limit hit mid batch 2), the review on Opus.
