@@ -291,7 +291,7 @@ def test_status_discovery(tmp_path, monkeypatch):
     assert lines[w + 1].startswith("  2026-09-13  hard-mode") \
         and lines[w + 1].endswith("(uncommitted)")
     assert lines[w + 2] == "" and "notes" not in text
-    o = lines.index("Open for you")
+    o = lines.index("Open for you (1)")
     assert lines[o + 1] == "  scoring-and-lives: should lives reset per round or per game?"
     assert "Trail   proto-plans 3 · decisions 3 · ideas 2 · open 1 · untested 0" in lines
     assert "Untested" not in lines
@@ -333,7 +333,7 @@ def test_status_discovery(tmp_path, monkeypatch):
     commit_all(root, "stop")
     monkeypatch.setenv("PATH", stub_path)
     lines = status.build_status(root).splitlines()
-    o = lines.index("Open for you")
+    o = lines.index("Open for you (4)")
     assert lines[o + 1:o + 5] == [
         "  stop-case: STOP after 3 fix iterations — see tail below",
         "  stop-case: weird[31m line",
@@ -346,8 +346,8 @@ def test_status_discovery(tmp_path, monkeypatch):
     quiet = discovery(tmp_path / "q")
     monkeypatch.setenv("PATH", str(tool_dir(tmp_path, None)))
     lines = status.build_status(quiet).splitlines()
-    for hdr in ("Recent work", "WIP", "Open for you", "Untested"):
-        assert hdr not in lines
+    for hdr in ("Recent work", "WIP", "Open for you (", "Untested"):
+        assert not any(ln.startswith(hdr) for ln in lines)
     assert "Trail   proto-plans 0 · decisions 0 · ideas 0 · open 0 · untested 0" in lines
     # the Hooks pull check: a clone has the file but not the local hooksPath; a
     # non-af hook must not send the developer to a rerun that refuses
@@ -407,8 +407,9 @@ def test_status_untested_ledger(tmp_path, monkeypatch):
     u = lines.index("Untested")
     assert lines[u + 1:u + 4] == ["  a: sound mix[2J by ear only",
                                   "  b: title screen feel — no display in CI", ""]
-    o = lines.index("Open for you")
-    assert lines[o + 1:o + 3] == ["  c: keep the retro palette?", ""]
+    o = lines.index("Open for you (1)")
+    assert lines[o + 1:o + 4] == ["  c: keep the retro palette?",
+                                  "  (answer: strike, check, or remove the line in the commit that resolves it)", ""]
     assert any(ln.startswith("Trail   ") and ln.endswith(" · open 1 · untested 2")
                for ln in lines)
 

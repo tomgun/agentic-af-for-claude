@@ -8,11 +8,15 @@ import json
 import os
 import re
 import subprocess
+import time
 from pathlib import Path
 
 from af_lib import backlog, checks, init, spec
 
 GH_TIMEOUT = 3
+SCAN_BUDGET = GH_TIMEOUT  # the bound gh already earned for the same hang risk
+ACTIVE = ("backlog", "in-progress")  # neither shipped nor retired: rendered elsewhere, competes for PRs
+NO_BASE = "no main or master branch"  # honest limit: no config key for other defaults
 _DECISION_RE = re.compile(r"^- \d{4}-\d{2}-\d{2} ")
 _ANSWERED = ("~~", "[x]")  # struck or checked, after any list marker
 _REVIEW_RE = re.compile(r"^##\s+Review\s*$(.*?)(?=^##\s|\Z)", re.M | re.S)
@@ -26,12 +30,131 @@ def _git(root, *args) -> str:
     return proc.stdout.strip()
 
 
+def _age(ts, now=None) -> str:
+    """One coarse unit: m under an hour, h under two days, then d. Negative -> 0m."""
+    d = max(0, (time.time() if now is None else now) - ts)
+    return (f"{int(d // 60)}m" if d < 3600 else f"{int(d // 3600)}h" if d < 172800
+            else f"{int(d // 86400)}d")
+
+
 def _head_line(root) -> str:
+    """`af status @ <branch> <sha> · last <age>: <subject>`; the fragment stays
+    inside the header so blocked lines still follow it directly (R2)."""
     try:
-        return (f"af status @ {_git(root, 'rev-parse', '--abbrev-ref', 'HEAD')} "
-                f"{_git(root, 'rev-parse', '--short', 'HEAD')}")
+        branch = _git(root, "rev-parse", "--abbrev-ref", "HEAD")
+        sha, ts, subject = _git(root, "log", "-1", "--format=%h%x09%ct%x09%s").split("\t", 2)
     except Exception:
         return "af status @ (no git)"
+    subject = _line(subject)
+    return (f"af status @ {branch} {sha} · last {_age(int(ts))}: "
+            + (subject if len(subject) <= 60 else subject[:59] + "…"))
+
+
+def _worktrees(root) -> list:
+    """(path, branch, is_current, is_linked) per checkout on a branch; detached and
+    prunable records are skipped, locked ones kept (still the human's to judge)."""
+    here = Path(_git(root, "rev-parse", "--show-toplevel"))
+    out = []
+    for i, block in enumerate(_git(root, "worktree", "list", "--porcelain").split("\n\n")):
+        fields = dict((ln.split(" ", 1) + [""])[:2] for ln in block.splitlines())
+        if "branch" in fields and not {"detached", "prunable"} & fields.keys():
+            out.append((fields["worktree"], fields["branch"][len("refs/heads/"):],
+                        Path(fields["worktree"]) == here, i > 0))
+    return out
+
+
+def _branches(root, *args) -> list:
+    """(branch, committerdate) newest-first for the given for-each-ref patterns/flags."""
+    fmt = "--format=%(refname)%09%(committerdate:unix)"
+    return [(ref[len("refs/heads/"):], int(ts)) for ref, ts in (
+        ln.split("\t") for ln in _git(root, "for-each-ref", "--sort=-committerdate",
+                                      fmt, *args).splitlines())]
+
+
+def _features_at(root, base, branch) -> list:
+    """(file name, id, status) per feature file present at the branch that it adds or
+    changes against base, a rename seen as D + A so the new path is always read. A blob
+    gone at the ref (the branch deleted the file) is skipped: the file is not there to
+    locate. id and status are None when the frontmatter is broken: the file name still
+    locates (R7), the render never shows it, and the branch and scan continue (R4)."""
+    out = []
+    for path in _git(root, "diff", "--name-only", "--no-renames", f"{base}...{branch}",
+                     "--", "product/features/").splitlines():
+        try:
+            data, err = spec.parse_frontmatter(_git(root, "show", f"{branch}:{path}"))
+        except RuntimeError:
+            continue
+        ok = err is None and isinstance(data.get("id"), str) and isinstance(data.get("status"), str)
+        out.append((Path(path).name, data["id"] if ok else None, data["status"] if ok else None))
+    return out
+
+
+def _refs(root):
+    """The one git scan behind worktrees:/removable:/--where -> (records, removable, note).
+    records = (id, status, branch, worktree path | None, committerdate, file name) per
+    feature file on an unmerged local branch other than the current one, worktree-backed first, each group newest-first;
+    removable = linked worktree paths on merged branches, newest-first; note = None on a
+    complete scan, else why it could not say — never collapsed into "nothing elsewhere"."""
+    records, removable, note, deadline = [], [], None, time.monotonic() + SCAN_BUDGET
+    try:
+        every = _branches(root, "refs/heads/")
+        dates = dict(every)
+        base = next((b for b in ("main", "master") if b in dates), None)
+        if base is None:
+            return records, removable, NO_BASE
+        unmerged = [b for b, _ in _branches(root, "refs/heads/", f"--no-merged={base}")]
+        worktrees = _worktrees(root)
+        current = next((b for _, b, cur, _ in worktrees if cur), None)
+        wt_of = {b: p for p, b, _, _ in worktrees}
+        linked = {b for _, b, cur, lnk in worktrees if lnk and not cur}
+        removable = [wt_of[b] for b, _ in every
+                     if b in linked and b != base and b not in unmerged]
+        todo = [b for b in unmerged if b != current]
+        for i, branch in enumerate(todo):
+            if time.monotonic() >= deadline:
+                note = f"scan cut after {i} of {len(todo)} branches ({SCAN_BUDGET}s)"
+                break
+            records += [(fid, st, branch, wt_of.get(branch), dates[branch], name)
+                        for name, fid, st in _features_at(root, base, branch)]
+    except Exception:
+        note = "local branch scan failed"
+    return sorted(records, key=lambda r: r[3] is None), removable, note
+
+
+def _ref_fragment(r) -> str:
+    fid, st, branch, path, _, _ = r
+    at = _line(path) if path else f"branch {_line(branch)}"
+    return f"{_line(fid)} {_line(st)} @ {at}"
+
+
+def _is_file_of(fid, name, rid) -> bool:
+    """R7's one identity rule, here and on branches: the parsed id (None when unparseable)
+    or the file name F-NNN.md / F-NNN-*.md, so a corrupt or misnamed file still locates."""
+    return rid == fid or name == f"{fid}.md" or name.startswith(f"{fid}-")
+
+
+def where(root, fid) -> tuple:
+    """`af status --where` -> (line, exit code): 0 = located (here first, then an unmerged
+    local branch), 1 = not located with a distinct reason. Stable interface for route text."""
+    root, raw, fid = Path(root), fid, _line(fid)
+    if not re.fullmatch(spec.ID_PATTERN, raw):  # raw: sanitizing first would turn F-1<ESC>00 into an id
+        return f"{fid}: not a feature id (F-NNN or NFR-NNN)", 1
+    features, errors = spec.load_features(root)
+    here = [(Path(f.path).name, f.id) for f in features] + [(Path(e.path).name, None) for e in errors]
+    if any(_is_file_of(fid, name, rid) for name, rid in here):
+        try:
+            branch = _line(_git(root, "rev-parse", "--abbrev-ref", "HEAD"))
+        except Exception:  # the file already located it; an unreadable name must not un-locate it
+            branch = "HEAD unknown"
+        return f"{fid} @ here [{branch}]", 0
+    records, _, note = _refs(root)
+    for rid, _, branch, path, _, name in records:
+        if _is_file_of(fid, name, rid):
+            return (f"{fid} @ {_line(path)} [{_line(branch)}]" if path
+                    else f"{fid} @ branch {_line(branch)}"), 0
+    if note:
+        return f"{fid}: location unknown ({note})", 1
+    return f"{fid}: not on this checkout or any unmerged local branch", 1
 
 
 def _gh_prs(root):
@@ -68,51 +191,64 @@ def _plan_position(root, fid):
     return "planned"
 
 
-def _pr_number(root, f, prs):
-    rel = checks._rel(f.path, root)
-    globs = [g for _, g in checks._owns_globs(f)]
+def _attribute(root, features, prs) -> dict:
+    """{feature path: PR number} (the path is the identity load_features guarantees;
+    an id may be schema-invalid and still render), decided once before precedence
+    and only among active features: every one whose own file the PR touches; else
+    the sole one whose owns globs hit; globs shared by several attribute to nobody.
+    gh's first PR wins. `prs` holds only well-formed entries (build_status)."""
+    active = [(f, checks._rel(f.path, root), [g for _, g in checks._owns_globs(f)])
+              for f in features if f.status in ACTIVE]
+    out = {}
     for pr in prs:
-        files = pr.get("files") if isinstance(pr, dict) else None
-        for entry in files or []:
-            p = entry.get("path") if isinstance(entry, dict) else None
-            if isinstance(p, str) and (
-                    p == rel or any(checks.glob_hits(g, p) for g in globs)):
-                return pr.get("number")
-    return None
+        files = {e.get("path") for e in (pr.get("files") or [])
+                 if isinstance(e, dict) and isinstance(e.get("path"), str)}
+        hits = [f for f, own, _ in active if own in files]
+        if not hits:
+            hits = [f for f, _, globs in active
+                    if any(checks.glob_hits(g, p) for g in globs for p in files)]
+            hits = hits if len(hits) == 1 else []
+        for f in hits:
+            out.setdefault(f.path, pr.get("number"))
+    return out
 
 
-def _position(root, f, prs):
+def _position(root, f, pr):
     """Pinned total precedence: awaiting-human > awaiting-merge > building >
-    plan-approved > planned > counts-only. PR rule scoped to non-shipped/retired."""
+    plan-approved > planned > counts-only; `pr` is the number _attribute decided."""
     if f.blocked is not None:
         return "awaiting-human", None
-    if f.status in ("shipped", "retired"):
+    if f.status not in ACTIVE:
         return None, None
-    if prs:
-        n = _pr_number(root, f, prs)
-        if n is not None:
-            return "awaiting-merge", n
+    if pr is not None:
+        return "awaiting-merge", pr
     if f.status == "in-progress":
         return "building", None
-    if f.status == "backlog":
-        return _plan_position(root, f.id), None
-    return None, None
+    return _plan_position(root, f.id), None
 
 
-def _queue_line(doc, kinds):
+def _queue_line(doc, kinds, features):
     """First live ## Queue entry — parsing and grammar live in af_lib.backlog
-    (F-010: ONE parser, status only renders); empty vs missing-section are
-    distinct — drift is visible, never silent."""
+    (ONE parser, status only renders); empty vs missing-section are
+    distinct, and an empty queue names what groom could queue (R8)."""
     if not doc.has_queue:
         return "queue: no ## Queue section in BACKLOG.md"
     for e, k in zip(doc.queue, kinds):
         if k == "live":
-            return f"queue top: {e.id} — {_line(e.title)}"
-    return "queue: empty (all stale, malformed, or none)"
+            return f"queue top: {_line(e.id)} — {_line(e.title)}"
+    # no live entry ⇒ no entry names a backlog feature (classify's definition), so all are unqueued
+    unqueued = sorted(_line(f.id) for f in features if f.status == "backlog")
+    parts = [f"unqueued {', '.join(unqueued[:3])}"
+             + (f" +{len(unqueued) - 3}" if len(unqueued) > 3 else "")] if unqueued else []
+    if doc.ideas:
+        parts.append(f"ideas {len(doc.ideas)}")
+    if not parts:
+        return "queue: empty (all stale, malformed, or none)"
+    return f"queue: empty · {' · '.join(parts)} → /af:groom"
 
 
 def _health_line(doc, kinds):
-    """One fail-soft BACKLOG-health line (F-010 C4): dead references and
+    """One fail-soft BACKLOG-health line: dead references and
     malformed ## Queue lines need a groom — the blocking exit codes live in
     `af backlog`, the dashboard only reports. Stale is designed-normal
     (sweep exists for it) and never triggers; healthy -> no line at all."""
@@ -124,15 +260,15 @@ def _health_line(doc, kinds):
 
 
 def _hooks_line(root, features):
-    """Existence-level probe, reports only. Legs (F-007 R6): (1) hooksPath;
+    """Existence-level probe, reports only. Legs: (1) hooksPath;
     (2) hooks/hooks.json parses IF PRESENT — the framework repo carries it,
     adopting repos get their Claude hooks inside the installed plugin, so
     absence is their correct state, while a present-but-corrupt file still
     trips; (3) .claude/settings.json ENABLES the plugin (the specific
     enabledPlugins["af@agentic-af"] entry). Leg 3 is registration intent, a
-    knowingly weaker claim than the pre-F-007 settings hooks block (one
-    install confirmation stands between intent and firing — docs/status.md).
-    Pending-suffix derived from F-006's loaded status (C6)."""
+    knowingly weaker claim than hooks declared in settings (one install
+    confirmation stands between intent and firing — docs/status.md).
+    Pending-suffix derived from F-006's loaded status."""
     try:
         hookspath = _git(root, "config", "core.hooksPath")
     except Exception:
@@ -164,8 +300,9 @@ _CTRL = re.compile(r"[\x00-\x08\x0b-\x1f\x7f]")
 
 
 def _line(text) -> str:
-    """Repository-derived text (blocked:, queue titles, finding messages) reaches
-    the agent as session context via the SessionStart hook: one line, no control
+    """Every repository- or gh-derived fragment (ids, statuses, areas, questions,
+    titles, PR fields, finding messages) reaches the agent as session context via
+    the SessionStart hook: one line, no control
     characters, so file content cannot imitate the dashboard's own structure."""
     return _CTRL.sub("", " ".join(str(text).split()))
 
@@ -174,7 +311,7 @@ def _feature_line(f, p) -> str:
     o = f.owns if isinstance(f.owns, dict) else {}
     counts = "/".join(str(len(o[k])) if isinstance(o.get(k), list) else "0"
                       for k in ("code", "tests", "docs"))
-    return f"{f.id} {f.status} {p or '-'} owns {counts}"
+    return f"{_line(f.id)} {_line(f.status)} {p or '-'} owns {counts}"
 
 
 def _proto_plans(root) -> list:
@@ -267,7 +404,12 @@ def _discovery_status(root) -> str:
     ledger = {title: [f"  {_line(slug)}: {_line(q)}" for _, slug, p in plans
                       for q in _section_lines(p, heading)]
               for heading, title in (("## Open", "Open for you"), ("## Untested", "Untested"))}
-    groups += [[title] + rows for title, rows in ledger.items() if rows]
+    open_for = ledger["Open for you"]
+    if open_for:
+        groups.append([f"Open for you ({len(open_for)})"] + open_for + [
+            "  (answer: strike, check, or remove the line in the commit that resolves it)"])
+    if ledger["Untested"]:
+        groups.append(["Untested"] + ledger["Untested"])
     log = Path(root) / checks.LOG_PATH
     decisions = sum(1 for ln in log.read_text(encoding="utf-8", errors="replace").splitlines()
                     if _DECISION_RE.match(ln)) if log.is_file() else 0
@@ -282,7 +424,7 @@ def _discovery_status(root) -> str:
              f"CI      test command {test_gap}" if test_gap else _ci_line(root),
              "Test    " + (test_gap or _line(test_cmd)), _hooks_row(root),
              f"Checks  {len(findings)} finding(s)" if findings else "Checks  ok"]
-    block += [f"  {f.check}: {checks._rel(f.path, root)}: {_line(f.message)}"
+    block += [f"  {f.check}: {_line(checks._rel(f.path, root))}: {_line(f.message)}"
               for f in findings[:3]]
     groups += [block, [f"Graduate when ready: {init.GRADUATE_CMD}"]]
     return "\n\n".join("\n".join(g) for g in groups)
@@ -294,62 +436,77 @@ def build_status(root, verbose=False) -> str:
     if phase == "discovery":
         return _discovery_status(root)
     features, errors = spec.load_features(root)
-    prs = _gh_prs(root)
-    derived = [(f,) + _position(root, f, prs) for f in features]
+    gh = _gh_prs(root)
+    # a PR is a dict with a number, checked once here: nothing else can attribute or list
+    prs = [pr for pr in gh or [] if isinstance(pr, dict) and isinstance(pr.get("number"), int)]
+    attributed = _attribute(root, features, prs)
+    derived = [(f,) + _position(root, f, attributed.get(f.path)) for f in features]
 
     def ids(pos):
-        return [f.id for f, p, _ in derived if p == pos]
+        return [_line(f.id) for f, p, _ in derived if p == pos]
 
     # INVALID af.json is routed as formal (strict) but announced, never silent
     out = [_head_line(root) + (" — phase: INVALID af.json" if phase is init.INVALID else "")]
     blocked = [f for f, p, _ in derived if p == "awaiting-human"]
     if blocked:
         out.append(f"blocked ({len(blocked)}):")
-        out += [f"  {f.id}: {_line(f.blocked)}" for f in blocked]
+        out += [f"  {_line(f.id)}: {_line(f.blocked)}" for f in blocked]
     building = ids("building")
     if building:
         out.append(f"building ({len(building)}): " + ", ".join(building))
     merging = [(f.id, n) for f, p, n in derived if p == "awaiting-merge"]
     if merging:
         out.append(f"awaiting-merge ({len(merging)}): "
-                   + ", ".join(f"{fid} (#{n})" for fid, n in merging))
+                   + ", ".join(f"{_line(fid)} (#{_line(n)})" for fid, n in merging))
     plan_parts = [f"{pos}: " + ", ".join(ids(pos))
                   for pos in ("planned", "plan-approved") if ids(pos)]
     if plan_parts:
         out.append(" · ".join(plan_parts))
+    records, removable, note = _refs(root)
+    elsewhere = [r for r in records if r[1] in ACTIVE]
+    if elsewhere or (note and note != NO_BASE):  # a trunk-default repo gets no line, --where says why
+        frags = [_ref_fragment(r) for r in elsewhere[:3]]
+        if len(elsewhere) > 3:
+            frags.append(f"+{len(elsewhere) - 3} more: af status -v")
+        out.append(f"worktrees ({len(elsewhere)}): " + " · ".join(frags + ([note] if note else [])))
+        if verbose:
+            out += [f"  {_ref_fragment(r)} — {_age(r[4])}" for r in elsewhere]
+    if removable:
+        out.append(f"removable ({len(removable)}): " + " · ".join(
+            f"{_line(p)} — git worktree remove {_line(p)}" for p in removable))
     out.append(" · ".join(
         f"{s} {sum(1 for f in features if f.status == s)}" for s in spec.STATUSES))
     doc = backlog.parse(root)
     kinds = backlog.classify(doc, features)
-    out.append(_queue_line(doc, kinds))
+    out.append(_queue_line(doc, kinds, features))
     health = _health_line(doc, kinds)
     if health:
         out.append(health)
     findings, _ = checks.run_checks(root, mode="fast")
     if findings:
         out.append(f"checks: {len(findings)} finding(s)")
-        out += [f"  {f.check}: {checks._rel(f.path, root)}: {_line(f.message)}"
+        out += [f"  {f.check}: {_line(checks._rel(f.path, root))}: {_line(f.message)}"
                 for f in (findings if verbose else findings[:3])]
     else:
         out.append("checks: ok")
     out.append(_hooks_line(root, features))
-    if prs is None:
+    if gh is None:
         out.append("prs: unavailable")
     if errors:
         out.append(f"unparseable ({len(errors)}):")
-        out += [f"  {checks._rel(e.path, root)}: {_line(e.message)}" for e in errors]
+        out += [f"  {_line(checks._rel(e.path, root))}: {_line(e.message)}" for e in errors]
     if verbose:
         out.append(f"features ({len(features)}):")
         pos = {id(f): p for f, p, _ in derived}
         groups = backlog.group_by_area(features)
         if any(a != backlog.NO_AREA for a in groups):
-            # >=1 feature carries area: -> grouped portfolio view (F-010 R5)
+            # >=1 feature carries area: -> grouped portfolio view
             for area, fs in groups.items():
-                out.append(f"  {area} ({len(fs)}):")
+                out.append(f"  {_line(area)} ({len(fs)}):")
                 out += [f"    {_feature_line(f, pos[id(f)])}" for f in fs]
-        else:  # zero areas: flat view, byte-identical to pre-F-010
+        else:  # zero areas: flat view, so repos without areas see no grouping noise
             out += [f"  {_feature_line(f, p)}" for f, p, _ in derived]
         if prs:
             out.append(f"prs ({len(prs)}):")
-            out += [f"  #{pr.get('number')} {pr.get('headRefName')}" for pr in prs]
+            out += [f"  #{_line(pr.get('number'))} {_line(pr.get('headRefName'))}" for pr in prs]
     return "\n".join(out)

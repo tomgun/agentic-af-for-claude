@@ -228,10 +228,10 @@ def test_budget_checks(tmp_path):
     assert checks.count_loc(write(r4, "scratch.txt", "").read_text()) == 0
     assert checks.total_loc(r4) == 6  # tool: 2, mod.py: 2 (docstring), helper: 1, guard: 1
 
-    # LOC cap is exact: 3000 at cap is clean, 3001 blocks
-    write(r4, "af_lib/big.py", "x = 1\n" * 2994)
+    # LOC cap is exact: 3300 at cap is clean, 3301 blocks
+    write(r4, "af_lib/big.py", "x = 1\n" * 3294)
     assert not any("custom LOC" in f.message for f in checks.check_budgets(r4))
-    write(r4, "af_lib/big.py", "x = 1\n" * 2995)
+    write(r4, "af_lib/big.py", "x = 1\n" * 3295)
     assert any("custom LOC" in f.message for f in checks.check_budgets(r4))
 
     # hooks budget: 3 command entries in hooks/hooks.json blocks; bad JSON blocks

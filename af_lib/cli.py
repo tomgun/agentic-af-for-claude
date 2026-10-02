@@ -3,6 +3,7 @@ Fail-closed: any internal error prints one line to stderr and exits 1."""
 from __future__ import annotations
 
 import argparse
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -91,11 +92,15 @@ def build_parser() -> argparse.ArgumentParser:
     ini.add_argument("--setup", metavar="CMD", type=_one_line,
                      help="with --discovery: the CI dependency-install line")
     ini.set_defaults(func=cmd_init, parser=ini)
-    st = sub.add_parser("status", help="derived dashboard — fail-soft, always exit 0 "
+    st = sub.add_parser("status", help="derived dashboard — fail-soft, the dashboard always "
+                                       "exits 0; --where exits 1 when not located "
                                        "(see docs/status.md)")
-    st.add_argument("--verbose", action="store_true",
-                    help="add per-feature lines, the full finding list, and "
-                         "the full PR list")
+    st.add_argument("-v", "--verbose", action="store_true",
+                    help="add per-feature lines, the full finding list, the full "
+                         "PR list, and every worktrees: record with its age")
+    st.add_argument("--where", metavar="F-NNN",
+                    help="locate one feature: here, a worktree, or an unmerged local "
+                         "branch — one line; exit 1 = not located (docs/status.md)")
     st.set_defaults(func=cmd_status)
     sp = sub.add_parser("spec", help="deterministic backend for spec elicitation "
                                      "(F-008): mint IDs, render feature files, "
@@ -192,12 +197,26 @@ def cmd_backlog(args) -> int:
 def cmd_status(args) -> int:
     # dashboard != gate: the catch-all lives HERE, not in main() — `check`
     # keeps its fail-closed exit 1; status renders one degraded line, exit 0
+    if args.where is not None:  # the locator's exit code is its answer: never the degraded exit 0
+        from af_lib import status
+        try:
+            line, code = status.where(Path.cwd(), args.where)
+        except Exception as e:
+            line, code = f"{status._line(args.where)}: location unknown ({status._line(e)})", 1
+        print(line)
+        return code
     try:
         from af_lib import status
         print(status.build_status(Path.cwd(), verbose=args.verbose))
     except Exception as e:
-        print("status: degraded — " + " ".join(str(e).split()))
+        print("status: degraded — " + _degraded(e))
     return 0
+
+
+def _degraded(error) -> str:
+    """The marker is session context like the dashboard it replaces: one line, no
+    control characters. Local, not status._line: it must work when status cannot import."""
+    return re.sub(r"[\x00-\x08\x0b-\x1f\x7f]", "", " ".join(str(error).split()))
 
 
 def main(argv=None) -> int:

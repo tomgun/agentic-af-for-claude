@@ -657,6 +657,14 @@
   vendoring of the starter docs stays with the ADR-001 F-005 Ideas line. Rejected: queue lines
   (af backlog queue holds backlog leaf features only; F-023 is shipped) and a new feature
   (features budget 25/25).
+- 2026-09-26 [decision] Custom LOC budget raised 3000 → 3300 — F-004's evolution batch 1
+  (R6, R7, R9, R12) landed at 2991 (+118 against the plan's +86: the scanner and locator
+  error paths the panel demanded), and batch 2 (R8, R10, R11) plus the queued F-006
+  mini-dashboard evolution (+25) would cross 3000. Raised through the governed path:
+  `MAX_LOC` in af_lib/checks.py, the CLAUDE.md budget line, the docs/checks.md budget row
+  and this line; sized to cover the two queued dashboard evolutions plus one more of the
+  same shape; the next raise needs a deletion list first. The post-v1.1 reserve is
+  whatever remains under 3300 after F-006 lands.
 - 2026-09-26 [decision] F-020 build switches model mid-feature: Commit 1 (fb596c5, the trace
   check) was built and lens-reviewed on Fable 5.1; Commits 2–4b, the R15 activation checkpoint
   and /af:done run on Opus 5.5 by the human's decision (Fable token budget). The walls (tests,
@@ -669,3 +677,17 @@
   dropped (human, 2026-10-01) — the F-020 trace wall refuses untraced commits at pre-commit and
   in CI, so the count could only ever show unpushed --no-verify commits. Rejected: re-intaking
   that half as its own Ideas line.
+- 2026-10-02 [decision] F-004 evolution (R6–R12: worktree-aware dashboard, `--where` locator,
+  empty-queue hint, header `last` fragment, Open-for-you count, PR attribution, removable
+  worktrees) ran the full loop — spec evolve, converged plan panel, two lens-reviewed build
+  batches, /af:done with the specialist diff panel and the verifier — on a feature that stays
+  `shipped`, with no status flip. Rejected: the fix(F-003) PR #27 manual route, too light for
+  seven new requirements. The /af:build and /af:done routers refuse a shipped feature, so both
+  ran by the human's decision as their manual equivalents (follow-up for F-012 recorded in its
+  Notes), diverging from the F-020 re-open precedent of the same week. The verifier took six
+  runs to match: run one caught three real R7/R11 defects, the next four found test-strength
+  gaps in the August R1–R5 nodes plus two dashboard injection paths (feature ids, finding
+  paths), all fixed and pinned. Tradeoffs kept: the base branch is `main` or `master` with no
+  config key (honest limit in docs/status.md), and the local-branch scan is bounded by a 3 s
+  budget, the gh timeout reused, with a visible cut note rather than a silent truncation. Built
+  across Fable 5.1 and Opus 5.5 (the Fable spend limit hit mid batch 2), the review on Opus.
