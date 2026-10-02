@@ -95,140 +95,151 @@ fail-soft — a bad merge must never brick the dashboard.
 
 ## Acceptance review
 
-- verdict: mismatch
-- reviewed-sha: 57d1a2d
-- date: 2026-10-01
-- R1: test_derived_positions asserts the five positions as exact lines and uses a
-  byte snapshot to prove nothing is stored. Probes all RED:
+- verdict: match
+- reviewed-sha: 012d1a3
+- date: 2026-10-02
+- scope: a no-flip re-review (status stays `shipped`) of R1-R12 at the merge head.
+  That head is f925a92 (the R4 fix) plus origin/main #60 (F-020's light loop). The
+  merged whole was judged. F-020's own requirements were not judged.
+- R1: test_derived_positions asserts the five positions as exact lines, and a byte
+  snapshot proves nothing is stored. Probes all RED:
   - building ranked above awaiting-merge
   - blocked ignored
   - the plan `verdict:` token ignored
   - planned rendered as plan-approved
+  - a planless backlog rendered as planned
   - a STATUS.md written by build_status
   - shipped features competing in _attribute
   untested essentials: an unreadable plan file (the OSError branch answers `planned`)
-- R2: test_blocked_first pins blocked at index 1, a blocked shipped feature included,
-  and a hostile blocked: value rendering as one line. Probes all RED:
+- R2: test_blocked_first pins blocked at index 1, includes a blocked shipped feature,
+  and renders a hostile blocked: value as one line. Probes all RED:
   - the status filter checked before blocked
   - blocked: rendered raw
   - _line keeping newlines
   - a line inserted before the blocked block
   untested essentials: none
-- R3: test_queue_checks_and_wiring_probe isolates each wiring leg with the global
-  and system git config neutralised. Probes all RED:
-  - hooksPath treated as truthy; plugin enablement treated as truthy; a non-dict
-    settings file enabling
-  - a corrupt hooks.json ignored; the settings `except` wiring
-  - stale entries counted as live; the missing-section line conflated with empty
-  - the checks block hidden; the F-006 suffix inverted
-  Existence ≠ activation, carried: this checkout renders `hooks: not wired`, yet the
-  plugin's PreToolUse guard fired several times during this review. The output is
-  true to the documented `.githooks` literal but is a false negative for a
-  worktree. Worth an evolve; a note.
+- R3: test_queue_checks_and_wiring_probe isolates each wiring leg, with global and
+  system git config neutralised. Probes all RED:
+  - a stale entry treated as live; the missing-section line conflated with empty
+  - the checks count hidden
+  - hooksPath treated as truthy; a corrupt hooks.json ignored; the plugin entry
+    treated as truthy; a list enabledPlugins accepted; the settings `except` wiring
+  - the F-006 suffix inverted
+
+  Existence ≠ activation (a note): this checkout renders `hooks: not wired`, yet the
+  plugin's PreToolUse guard fired during this review. It refused a read-only
+  `git config --get core.hooksPath` as "core.hooksPath tampering". The probe is true
+  to its documented `.githooks` leg, but it is a false negative for a worktree whose
+  plugin hooks are live. Worth an evolve.
   untested essentials: the git config read itself failing (treated as unset)
-- R4 (mismatch): test_fail_soft_corrupt_frontmatter spawns the real bin/af and
-  checks exit 0, valid features rendered, no Traceback, `prs: unavailable`, and
-  the degraded marker. That marker is now sanitized and survives a status module
-  that cannot import. Probes RED:
-  - the unparseable block suppressed
+- R4: the earlier mismatch is fixed. test_fail_soft_corrupt_frontmatter now asserts
+  that the line after `unparseable (1):` is exactly
+  `  product/features/F-999.md: line 2: unterminated inline list (missing ])`, from
+  the spawned bin/af at exit 0. Probes all RED:
+  - the earlier theater probe: the per-file lines under `unparseable (1):` dropped
+  - the path dropped with the message kept
   - `prs: unavailable` suppressed
+  - a corrupt file degrading the whole render
   - the cli catch-all narrowed
   - the marker keeping control characters
   - the status import moved outside the try
-  - a corrupt file degrading the whole render (spawned process)
 
-  Probe GREEN, which is theater on "reported with its path": dropping the
-  per-file lines under `unparseable (1):` (leaving the header only) keeps the
-  node green. The node's `"F-999.md" in p.stdout` is satisfied by the `checks:`
-  schema finding, not by the unparseable group. Shown on a fixture: the mutant
-  prints `unparseable (1):` with no path. The path survives only through the
-  checks block, which quiet mode caps at three, so a fourth corrupt file would
-  lose its path entirely. test_repo_derived_fields_render_as_one_line does pin
-  the exact line, but it is not R4's `test:` node.
-
-  Fix: in test_fail_soft_corrupt_frontmatter, assert the line after
-  `unparseable (1):` equals
-  `  product/features/F-999.md: line 2: unterminated inline list (missing ])`.
-
-  Code quality, One source of truth (a note): cli._degraded restates status._CTRL's
-  control-character class. The reason is stated (it must work when status cannot
-  import), so this is a named note only.
-  untested essentials: the path line itself (above); `--where` with a status
-  module that cannot import exits 1 through main's fail-closed handler with
-  `af: internal error` on stderr, so the one stdout line is missing (exit 1 still
-  holds)
-- R5: test_quiet_output keeps golden byte-equality with _age pinned, plus the
-  three-versus-four finding cap and a `"junk"` gh entry under -v. Probes all RED:
+  Code quality, One source of truth (a note, carried): cli._degraded restates
+  status._CTRL's character class, with the reason stated (it must work when status
+  cannot import).
+  untested essentials: `--where` with a status module that cannot import exits 1
+  through main's fail-closed handler (`af: internal error` on stderr, no stdout
+  line)
+- R5: test_quiet_output keeps golden byte-equality with _age pinned, the three-vs-four
+  finding cap, and a `"junk"` gh entry under -v. Probes all RED:
   - quiet findings uncapped; verbose findings capped
   - the verbose block printed in quiet mode
-  - a str gh entry admitted (the -v crash)
-  - GH_TIMEOUT raised to 6 s (the hang ceiling)
+  - a str gh entry admitted
+  - GH_TIMEOUT raised to 6 s
   - an extra log line in quiet mode
   untested essentials: none
 - R6: test_worktree_line. Probes all RED:
   - the pointer at `> 4`; the slice at `[:4]`
-  - worktree-first sort dropped; oldest-first sort
-  - current branch kept; merged branches listed; the status filter off; a corrupt
-    record rendered as backlog
-  - detached records admitted; remote refs scanned (refs/remotes/ added to both
-    for-each-ref calls)
+  - the worktree-first sort dropped; oldest-first order
+  - the current branch scanned; merged branches scanned; the status filter off; a
+    corrupt record rendered as backlog
+  - remote refs scanned (refs/remotes/ added to both for-each-ref calls, prefix
+    strip generalised)
   - fragments rendered raw; the verbose block dropped
-  - budget never checked; the note dropped; the zero-record note hidden; NO_BASE
+  - the budget never checked; the note dropped; the zero-record note hidden; NO_BASE
     rendering a line
-  - scan failure silenced; a gone blob raising; a cut discarding read records
+  - scan failure silenced; a gone blob raising; a cut discarding records already read
 
-  GREEN, invalid: remote refs added to the date map only. That mutant never
-  reaches the scanned set, so it is replaced by the RED remote-refs probe above.
-  GREEN, judged equivalent: dropping `--no-renames`. Name-only then lists the new
-  path of a rename, which is the same set read, since the gone path is skipped.
-
-  Real repo: `worktrees (1): F-020 in-progress @ …/f-020-light-loop`; -v adds
-  `— 22h`.
-  Code quality, Illegal states unrepresentable / Naming as compression, carried:
-  scan records are 6-tuples read positionally (r[1], r[3], r[4]) (a note).
+  GREEN, judged equivalent: remote refs added to the date map only. That never
+  reaches the scanned set, so the RED probe above replaces it.
+  "Detached worktrees never listed" is structural: the scan walks refs/heads, and a
+  detached porcelain record has no `branch` field. No mutant can admit one without
+  new code.
+  Real repo: there is no `worktrees:` line at head. No unmerged local branch carries
+  an active feature since F-020 merged, so the fixture is the firing evidence.
+  Code quality, Illegal states unrepresentable / Naming as compression (a note,
+  carried): scan records are 6-tuples read positionally (r[1], r[3], r[4]).
   untested essentials: non-UTF-8 branch names or blobs
 - R7: test_where_flag. Probes all RED:
   - the HEAD-unknown fallback re-raising
   - loose `startswith(fid)`; identity reduced to the parsed id
-  - the sanitized argument validated; the scan note collapsed into not-found
-  - exit 0 on a miss; here ignoring unparseable files
-  - worktree records rendered as bare branches; here bypassed in favour of the
-    branch scan
+  - the sanitized argument validated instead of the raw one
+  - the scan note collapsed into not-found; exit 0 on a miss
+  - here ignoring unparseable files; here bypassed
+  - worktree records rendered as bare branches
   - every exception skippable in _features_at
   - cli `if args.where:`; the cli exception path exiting 0
 
-  Real repo: F-004 gives `F-004 @ here [worktree-f-004-spec]` (rc 0), F-999 gives
-  not-found (rc 1), and F-4 gives not-a-feature-id (rc 1).
-  Code quality, Fail fast and loud, carried: `except RuntimeError: continue` also
-  skips a `git show` that fails for reasons other than a gone blob (a note).
-  untested essentials: `--where` combined with `-v` (docs: ignored)
+  Real repo:
+  - F-004 gives `F-004 @ here [worktree-f-004-spec]` (rc 0)
+  - F-999 gives not-found (rc 1)
+  - F-4 gives not-a-feature-id (rc 1)
+  - a bare `--where` gives an argparse usage error (rc 2)
+
+  Code quality, Fail fast and loud (a note, carried): `except RuntimeError: continue`
+  also skips a `git show` that fails for reasons other than a gone blob.
+  untested essentials: `--where` combined with `-v` (documented as ignored)
 - R8: test_queue_empty_hint checks exact lines. Probes all RED:
   - the three-id cap moved to four; the `+N` threshold moved
   - in-progress counted as unqueued; the ideas part always shown
-  - a dead entry treated as live; ids unsorted
-  - the both-empty line changed; ids rendered raw; the groom pointer dropped
+  - ids unsorted; ids rendered raw
+  - the groom pointer dropped; the both-empty line changed; a dead entry treated as
+    live
   untested essentials: none
 - R9: test_last_line. Probes all RED:
   - the cut at `< 60`; the slice at 60; the ellipsis dropped
   - the subject rendered raw
   - the hour boundary `<=`; the day boundary at 24h; a two-unit age
-  - `· last unknown` rendered on no-git; the discovery header losing the fragment
-  - the fragment moved to its own line
+  - `abs` for `max`, now caught by the -7200 s case that f925a92 added
+  - `· last unknown` rendered on no-git; the fragment moved to its own line
+  - the discovery header losing the fragment, which checks the merge resolution
+    re-applied it
 
-  GREEN: `max(0, …)` replaced by `abs(…)`. The pinned -5 s case gives `0m`
-  either way. Clock skew is not part of the must, so this is a boundary note, not
-  theater.
-  Real repo: `last 21h: fix(F-004): sanitize finding and unparseable paths,
-  degrade…` (59 + …).
-  Code quality, Explicit dependencies, carried: _age defaults to the wall clock (a
-  note).
-  untested essentials: a negative age of 60 s or more (a future-dated commit); the
-  detached-HEAD header (`@ HEAD`)
+  Real repo: `last 11h: Merge origin/main into worktree-f-004-spec (F-020 light
+  loo…` (59 + …).
+  Code quality, Explicit dependencies (a note, carried): _age defaults to the wall
+  clock.
+  untested essentials: the detached-HEAD header (`@ HEAD`)
 - R10: test_open_for_you_count_and_explainer. Probes all RED:
-  - plans counted instead of items; the count dropped
+  - the count dropped; plans counted instead of items
   - the group rendered whenever plans exist
   - the explainer dropped; the explainer reworded
-  - fenced lines kept; struck/checked lines kept
+  - fenced, struck and checked lines kept
+
+  The merged render keeps R10 on top of F-020's ledger: the counted heading and the
+  explainer, then the Untested group. The Trail `open N` is derived from the same
+  list.
+  Named note, a merge-induced dead reference (ANTIPATTERNS 14; testing lens, "a
+  test that cannot fail"): the node's `monkeypatch.setattr(status, "_ci_line",
+  lambda root, test_cmd: ...)` stub still uses the pre-merge two-argument
+  signature. At head `_ci_line(root)` takes one argument, and the fixture never
+  reaches it, because there is no ci.yml, so test_gap short-circuits.
+  - Proven: a probe that forces a `_ci_line(root)` call goes RED with
+    `TypeError: ... missing 1 required positional argument: 'test_cmd'`.
+  - The stub and its "no gh spawn" comment are dead. Fix: delete the stub, or give
+    it the one-argument signature.
+  - The must is not broken, because the R10 assertions themselves are genuine.
+
   untested essentials: none
 - R11: test_pr_attribution_shared_globs. Probes all RED:
   - last PR wins; first own-file hit only
@@ -237,9 +248,9 @@ fail-soft — a bad merge must never brick the dashboard.
   - blocked features excluded (re-attribution); shipped features competing; a
     blocked feature rendered awaiting-merge
   - the int-number filter dropped; non-dict entries admitted
-  untested essentials: a PR hitting one feature's unique glob plus a glob shared
-  with another (attributes nobody, true to "the sole such feature"); a boolean
-  `number` passes isinstance(int)
+  untested essentials: a PR hitting one feature's unique glob plus a glob shared with
+  another (attributes to nobody, true to "the sole such feature"); a boolean
+  `number` passes isinstance(int) and would render `#True`
 - R12: test_removable_worktrees. Probes all RED:
   - the current checkout listed; the main checkout listed
   - unmerged branches listed; the base branch listed
@@ -250,58 +261,74 @@ fail-soft — a bad merge must never brick the dashboard.
 
   No deleting mutant was run, because the guard forbids that command text.
   Real repo: `removable (2): /Users/tomas/code/agentic-af-f-020 — … ·
-  …/agentic-af-mut — …`.
-  Security, Injection and OWASP awareness, carried: the quoted command is not
-  shell-escaped (display only; a note).
-  untested essentials: a fresh worktree with no commits beyond main counts as
-  merged and is listed (true to the must)
-- docs: docs/status.md matches behaviour as implemented. Checked:
-  - the sanitizer claim (lines 39-42). Its `path` item is now true: probes S1-S3
-    (the checks:, unparseable and discovery Checks paths rendered raw) and S4-S7
-    (verbose PR branch, area header, awaiting-merge id, verbose feature id) all go
-    RED in test_repo_derived_fields_render_as_one_line. The header's branch is
-    the one unsanitized fragment, and git's ref-name rules forbid control
-    characters in it.
-  - the degraded-marker paragraph (sanitized, survives an import failure; the
-    --where import edge is noted under R4)
-  - the header row, the --where table (including `HEAD unknown`), the gh entry
-    rule, the precedence list, the scan rules, the queue grammar, the verbose list
-    and the discovery table
+  /Users/tomas/code/agentic-af-mut — …`.
+  Security, Injection and OWASP awareness (a note, carried): the quoted command is
+  not shell-escaped. It is display only.
+  untested essentials: a fresh worktree with no commits beyond main counts as merged
+  and is listed (true to the must)
+- docs: docs/status.md matches behaviour as implemented at the merge head. Checked:
+  - the header row, the sanitizer paragraph and the precedence list
+  - the scan rules and the --where table (including `HEAD unknown` and the
+    argparse exit 2)
+  - the queue grammar, the gh entry rule, the degraded marker and the verbose list
+  - the merged discovery table: the R9 header fragment with the new `walls:`
+    subline, `Open for you (N)` plus the explainer, then `Untested`, the Trail
+    `open N · untested N`, the CI precedence (test_gap before `_ci_line`), the Hooks
+    row, and Checks paths through _line
+  - "the discovery CI line is the second and last gh touchpoint"
 
-  The 2026-09-30 Notes line correctly supersedes the 2026-09-28 overstatement.
-  `af check --all` is ok at head (25 features); the full suite passes (128).
+  Named note, Naming as compression: the Untested row's "(R10)" and
+  `_discovery_status`'s docstring "R3/R10" cite F-020's requirement ids inside
+  F-004-owned files, where F-004's own R10 is the Open for you count. Unqualified,
+  they read as F-004's. Suggest `F-020 R10`.
+  Named note, pre-existing: on an unborn HEAD the header reads `af status @ (no
+  git)`, even though git is present. The docs state both clauses, and the R9 must
+  holds (no `unknown`).
 - Feature lenses:
-  - testing (docs/lenses/testing.md Code-time), "assert the outcome": R4's path
-    assertion matches the wrong block, the violated concept behind the R4
-    mismatch. Every other node compares exact lines.
-  - testing, "write boundary and error-path cases": residual gaps are listed per
-    requirement (R9 skew, R11 boolean number).
-  - testing, "one behaviour per test": test_where_flag and test_worktree_line
-    remain omnibus tests. Recorded as the restated `lens testing deferred:` Notes
-    line with a trigger; a named note.
-  - testing, "no sleeps, wall clock": the cut cases use a stepping clock. The
-    gh-hang stub (`exec sleep 5`) predates this branch.
+  - testing (docs/lenses/testing.md Code-time), "assert the outcome": every node
+    compares exact lines. R4's earlier wrong-block assertion is fixed.
+  - testing, "a test that cannot fail": the dead `_ci_line` stub in R10's node
+    (above) is a named note.
+  - testing, "write boundary and error-path cases": the residual gaps are listed
+    per requirement.
+  - testing, "one behaviour per test": test_where_flag and test_worktree_line remain
+    omnibus tests. The restated `lens testing deferred:` Notes line (2026-09-29)
+    carries the trigger, and the split lands after this evolution merges, before
+    F-006. A named note.
+  - testing, "no sleeps, wall clock": the cut cases use a stepping clock. The gh-hang
+    stub (`exec sleep 5`) predates the evolution.
   - simplicity (docs/lenses/simplicity.md Plan-time; the lens has no Code-time
-    section): the fix adds one helper (cli._degraded) and moves one import; no
-    new moving part beyond it. No violation.
+    section): the merge resolution adds no moving part. R10's group is two lines over
+    F-020's shared `ledger` dict, which it reuses rather than duplicating
+    `_section_lines`. No violation.
 - platforms: none declared, so no domain doc applies
-- plan review: `outcome: converged (round 1)`, and the round-1 verdicts
-  (shippable-once-fixed ×3, qualified yes) are in their accepting sets. The
-  sampled accepted dispositions are present in the plan: C4 SCAN_BUDGET/scan cut,
-  C13 prunable, testing-2 commit dates, and the C7 reversal noted. Named note: the
-  plan was edited after convergence (f37248c, 7a4f2e0, fad72f9) with no new
-  review round.
+- plan review: `outcome: converged (round 1)`. The round-1 verdicts (critic, testing
+  and simplicity shippable-once-fixed; advocate qualified yes) are in their accepting
+  sets. The sampled accepted dispositions are present in the plan and the code:
+  - C4 SCAN_BUDGET and the cut note
+  - C12 `_age` pinned in the golden
+  - C13 prunable records
+  - testing-2 fixed commit dates
+  - testing-6 boundaries (60/61, a dead entry, NFR-001, a locked worktree, PR #6)
+  - C7's reversal noted
+
+  Named note, carried: the plan was edited after convergence (f37248c, 7a4f2e0,
+  fad72f9) with no new review round. The merge did not touch the plan.
 - notes:
-  - Existence ≠ activation: --where, -v, the worktrees: and removable: lines, and
-    the header's last: fragment all fired on this repo at head.
-  - Mutation harness: scratch copies of af_lib/status.py and af_lib/cli.py, served
-    to the worktree's pytest and to the spawned bin/af through a sitecustomize
-    meta-path finder. Calibration: a no-op mutant stays GREEN; an import bomb and
-    a bomb that fires only in the spawned process both go RED.
-  - 117 valid probes: 114 RED and 3 GREEN.
-    - R4 path lines: theater, so mismatch.
-    - R6 `--no-renames`: equivalent.
-    - R9 abs-for-max: outside the must.
-  - Code quality, One source of truth, carried: the owned test file still carries
-    review-ID comments (`F-010 A5`, `F-010 C4`) that predate this branch (a note).
-  - Targeted fix for a match: the one R4 assertion above.
+  - Existence ≠ activation: these all fired on this repo at head: `--where` (rc 0, 1
+    and 2 paths), `-v`, the `removable:` line, and the header's `last` fragment.
+    `worktrees:` fired only in fixtures (no qualifying branch at head).
+  - Gates: `af check --all` is ok at head (25 features). The full suite passes
+    (135).
+  - Mutation harness: scratch copies of af_lib/status.py and af_lib/cli.py, served to
+    the worktree's pytest and to the spawned bin/af through a sitecustomize meta-path
+    finder. Calibration: a no-op mutant and a helper-only rewrite stay GREEN; an
+    import bomb goes RED; a bomb that fires only in the spawned bin/af goes RED on
+    the spawning node and GREEN on a non-spawning node.
+  - Probe count: 112 behaviour probes, 111 RED and 1 GREEN (R6's date-map-only remote
+    refs, judged equivalent). One more diagnostic probe went RED: the forced
+    `_ci_line` call, the R10 note.
+  - Code quality, One source of truth (a note, carried): the owned test file still
+    carries review-ID comments (`F-010 A5`, `F-010 C4`).
+  - Merge-introduced cleanup worth one test-only commit: R10's stale `_ci_line`
+    stub. It is not a verdict input.
