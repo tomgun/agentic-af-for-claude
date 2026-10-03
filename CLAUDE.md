@@ -11,15 +11,15 @@ session transcripts (JSONL under `~/.claude*/projects/<this-repo>/`, newest firs
 
 ## The loop
 `/af:spec` → `/af:plan` (critic + advocate consensus loop) → `/af:build` → `/af:done`
-(verifier subagent → `## Acceptance review` with verdict + head SHA). Until the loop commands
-ship (F-008–F-012), follow the same steps manually per `product/plans/2026-08-founding-plan.md`.
+(verifier subagent → `## Acceptance review` with verdict + head SHA). Evolving a shipped
+feature runs the same loop (`/af:spec F-NNN` evolve first; LOG 2026-09-26, 2026-10-02).
 
 ## Hard rules
 - Shipped = code + tests + docs all match the spec. The gate enforces linkage and co-change;
   the verifier and the human merge own content truth. Humans accept by merging (shipped ≠ accepted).
 - One feature = one file in `product/features/` (YAML frontmatter is the machine half).
-  One feature = one PR. Status changes ride inside the feature's own PR — never separate
-  state-flush commits.
+  One feature = one PR — or a build PR plus one checkpoint-and-flip PR on top (LOG
+  2026-10-03). Status changes ride inside the feature's own PR — never separate state-flush commits.
 - Small batches, essential context: fresh subagent per work unit; load the feature file, its
   plan, its `owns` files, VISION, ANTIPATTERNS — nothing else. 5–10 files per commit.
 - No advisory gates. No fail-open. No sentinel or mirror files. No machine-local memory —
