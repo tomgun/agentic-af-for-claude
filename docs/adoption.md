@@ -247,11 +247,15 @@ limits:
   fallback `origin/<default branch>` is the pushed commit itself, and the range is
   empty. History before `af init` is legitimately untraced, and every commit since
   went through the hook, so the gap is only commits made with `--no-verify` before
-  that first push. Later pushes and every branch-creating push of another branch get
-  a real range.
+  that first push. Later pushes of the default branch and every pull request get a real
+  range; the workflow does not run on pushes of other branches, so a branch is traced
+  when its PR opens, not before.
 - An INVALID `product/af.json` stops every commit
   ([why](gates.md#discovery-phase-the-trace-check)); `./bin/af check --fast` names the
-  cause — the `phase` finding on `product/af.json`.
+  cause — the `phase` finding on `product/af.json`. An ABSENT `product/af.json` in a
+  repo still wired to the discovery trace hook also stops every commit (the formal
+  route refuses `staged`), and `./bin/af check --fast` then only says no features were
+  found: restore `{"phase": "discovery"}` or graduate.
 - `core.hooksPath` is local git config: a fresh clone, a second machine or another
   worktree has the hook file but not the wiring — rerun `./bin/af init --discovery`
   there.
