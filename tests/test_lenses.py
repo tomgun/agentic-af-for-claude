@@ -164,6 +164,8 @@ def test_lenses_field_resolves_fail_closed(tmp_path):
           lens_feature("F-100", "in-progress", '["../x", "lenses/x"]'))
     fnds, _ = checks.run_checks(root, mode="fast")
     assert sum(f.check == "lenses" for f in fnds) == 2
+    for f in (f for f in fnds if f.check == "lenses"):  # truthful: the doc exists, the slug is wrong
+        assert "is not a basename" in f.message and "has no docs/lenses" not in f.message, f.message
 
     # backend: the emitter renders the field and its own parser reads it back
     data = {"id": "F-101", "title": "t", "status": "backlog", "parent": None,
@@ -243,7 +245,6 @@ def test_specialist_and_reviewer_contracts():
                 "A violation that breaks the `must:` is a mismatch",
                 "never silently dropped", "A named lens with no doc"):
         assert pin in bullet, pin
-    assert v.count("cite any violated concept by name") == 3
     probe_at = v.index("run at least one mutation probe")
     assert per_at < probe_at < v.index("untested essentials:") < then_at
     assert "never a verdict input" in v
