@@ -1,7 +1,7 @@
 ---
 id: "F-024"
 title: "Graduating phase: graduation hardens the prototype through the backlog before any shipped spec is unwatched"
-status: "in-progress"
+status: "shipped"
 parent: null
 blocked: null
 personas: ["solo developer or small team whose tested idea is now a product and who wants every shipped spec backed by executing tests", "the same team later reading a shipped feature file and trusting that CI would have caught the behaviour breaking"]
@@ -64,4 +64,148 @@ Graduation today converts the prototype as it is: the harvest turns observed beh
 
 ## Acceptance review
 
-(pending — written by the verifier at /af:done)
+- verdict: match
+- reviewed-sha: 3c0627f
+- date: 2026-10-03
+- R1: test_graduate_opens_phase (7 named rows) genuinely asserts the must — the opening
+  leaves `{"phase": "graduating"}` (a mode key beside it), baseline/hooks/CLAUDE swap/ci.yml
+  pinned, the `[graduate]` LOG line matched by a full regex ending in the finish command,
+  `phase_valid("graduating")`, `run_checks` with no phase finding and `check_nonempty`
+  running, budgets running, the gate's schema message `(discovery|graduating)`, and
+  `--graduate` refused in formal and INVALID repos with the tree unchanged. Mutation probes
+  in a scratch copy, node rerun after each: P1 `PHASES = ("discovery",)` → RED; P1b finish
+  command dropped from the LOG line → RED; P1c opening writes `phase = discovery` → RED.
+  Behaviour read in af_lib/init.py (`run_init` dispatches on one `read_phase`; INVALID and
+  None refuse before any write), af_lib/checks.py (`discovery = phase == "discovery"`,
+  budgets skipped only in discovery), af_lib/gate.py (message built from `PHASES`).
+  Testing lens: outcome literals, error paths each with the exact message, no network
+  (`_gh_prs` stubbed), tmp_path repos — the one clock read is `date.today()` in `run_init`
+  (the shell; `_run_graduate(root, today)` takes it as an argument, F-020's shape), tolerated
+  by the `\d{4}-\d{2}-\d{2}` regex. CODE_QUALITY: One source of truth upheld (`GRADUATE_CMD`,
+  `PHASES`, one `_phase_key` setter). cli-tool.md Correctness: `error:` on stderr + exit 1,
+  bad config refuses to run — met. untested essentials: `_phase_key`'s `skip: (phase already
+  graduating)` branch is unreachable from the opening (a graduating repo dispatches to the
+  finish) — dead for this phase, no test needed; R1's black-box row is test_discovery.py's
+  `run_af(root, "check", "--fast")` after the opening, not a subprocess `--graduate`
+- R2: test_spec_new_refused_while_graduating (6 rows) asserts exit 1 + the exact stderr text
+  naming `hardening queue` and `finish: ./bin/af init --graduate`, stdin unread
+  (`stdin.tell() == 0`) and the tree snapshot unchanged; `--harvest` mints while graduating;
+  `--harvest` refused in all three non-graduating shapes (no af.json, mode-only, discovery);
+  INVALID af.json refused with and without the flag (fail-closed in the enforcement path);
+  `spec evolve` unaffected; one subprocess row through the vendored binary with
+  `(rc, stdout, stderr) == (1, "", NEW_REFUSED)`. Probes: P2 `and not args.harvest` dropped
+  → RED; P2b graduating arm disabled → RED; P2c `--harvest` outside graduating allowed → RED;
+  P2d INVALID arm dropped → RED. Behaviour read in af_lib/specgen.py `cmd_new` (phase read
+  before `_load_doc`; `_Fail` → exit 1 via cli) and af_lib/cli.py (`--harvest` registered on
+  `spec new`; test_cli.py asserts it on `--help`). SECURITY_PRINCIPLES trust-boundary: the
+  phase is judged once by `read_phase` and consumed typed — met. Testing lens: in-process via
+  the real parser plus one black-box row — met. untested essentials: the INVALID refusal is
+  asserted in-process only, not through the binary (same `_Fail` path as the pinned row)
+- R3: test_graduate_finish (12 rows) asserts the finish order and both halves: formal steps
+  first (`did: <starter>` and `did: .githooks/pre-push` printed before the refusal on an
+  interrupted opening; a red self-verify returns 1 with the phase intact and no
+  `graduation unfinished`), then exact refusal strings for open-only (starter included, path
+  order), unwatched-only, both halves `; `-joined, sorted unwatched (monkeypatched reversed
+  list), unparseable feature naming the path; the success rows drop the key (file removed
+  when `phase` was the only key, `mode` survives alone), append exactly one `[graduated]`
+  line matched by full regex, and the rerun is refused as formal; `check_refs` asserted on
+  both sides (shipped + missing test file red, backlog + planned test file green at wall and
+  gate); one subprocess row with the refusal on stderr behind `error:` and stdout only
+  `did:/skip:/note:/todo:/af check:` lines. `refused()` snapshots the whole tree so
+  "nothing written" is the oracle. Probes: P3 `retro.unwatched` half dropped → RED; P3b
+  `_run_formal` rc not propagated → RED; P3c backlog counted as paid → RED; P3d queue hint
+  dropped from the refusal → RED. Behaviour read in af_lib/init.py `finish_debt` (never
+  raises, returns errors) and `_run_finish`. CODE_QUALITY Explicit dependencies: the local
+  `from af_lib import retro, spec` inside `finish_debt` is a hidden import-time dependency
+  avoided for the retro → gate → init cycle — a named tactical tradeoff (plan A2) with its
+  one-line why; Functional core / imperative shell: `_run_finish` carries three refusal
+  branches around the one predicate — the decision is in `finish_debt`, the shell is ~20
+  lines; both notes, neither breaks the must. untested essentials: a shipped feature whose
+  `id` is not a string with empty `owns.tests` slips `retro.unwatched`'s `isinstance` filter
+  and the finish would not name it (schema's finding, not the finish's; no test on the finish
+  path); `_run_finish` on an af.json removed between the phase read and the drop (not a real
+  path, no test)
+- R4: test_status_graduating (7 rows) asserts header suffix ` — GRADUATING phase`,
+  `hardened 1 of 4 · open 3: F-001 (backlog), F-004 (in-progress), F-003 (shipped,
+  unwatched)` (M excludes the starter, retired counts in M not open, open_ before unwatched),
+  `hardened 2 of 2 · open 0` with no trailing colon, `blocked` directly after the hardened
+  line, every ID on one line at `checks.MAX_FEATURES` features, finish line last in both
+  verbose modes, the unparseable fallback line via `cli.main(["status"])` with the formal
+  `unparseable (1):` block and no `status: degraded`, and formal/INVALID renders carrying
+  neither insertion; `DISCOVERY`/`Graduate when ready` absent. Probes: P4 finish line not
+  appended → RED; P4b M counts the starter → RED; P4c open list capped at three → RED; P4d
+  hardened line omitted → RED. Behaviour read in af_lib/status.py (`_hardened_line` reads
+  `init.finish_debt`, every fragment through `_line`; both guards `== "graduating"`).
+  cli-tool.md Performance "agent-context render budget: never a full dump": the open-ID list
+  is deliberately uncapped — bounded by the features budget (≤25) and ruled in plan review
+  (C10 withdrawn by three reviewers; R4 mandates the IDs) — a named note, not a violation
+  that breaks the must; cli-tool.md Testing "test the binary as a black box": R4's closest
+  row is `cli.main` in-process, no subprocess row (test_graduating.py's module docstring
+  claims one black-box row per requirement — R1 and R4 have none in this file) — note.
+  untested essentials: `hardened 0 of 0 · open 0` with zero feature files (the formal
+  `no features found` state); a non-starter file whose basename equals `F-001-adopt-af.md`
+  in a subdirectory is excluded from M by the basename compare
+- R5 (manual): human confirmed — "Confirmed as observed": R5 as observed at
+  activation-checkpoint leg (b) in the scratch repo (F-002 tested with both nodes exit 0,
+  F-003 untested with its test: naming the absent tests/test_greet.py, both minted via
+  `af spec new --harvest --json -`, the separate groom commit queued F-003), with the tag
+  fix-forward (tag stored as a JSON key refused by the backend; now derived from the test:
+  nodes) recorded in the Notes. Route text read: commands/spec.md names the graduating
+  precondition, `--harvest --json -`, `af backlog queue <ID> [<ID> ...]` (cli.py `nargs="+"`)
+  and the groom commit; skills/spec-writing/SKILL.md's harvest bar defines tested/untested
+  off the nodes, `lenses` `[]`, manual only for behaviour no test could assert
+- R6 (manual): human confirmed — "Confirmed as observed": R6 as observed at leg (c) (F-002
+  shipped via af:verifier match @ 4520dff; F-003 printed `skipped F-003: queued for hardening
+  (owns.tests names tests/test_greet.py which does not exist yet)`; starter retired; gate
+  preview green; next line naming /af:build or /af:auto and the finish). Route text read:
+  commands/done.md precondition (f) and step (0) skip-by-name, the closing `next:` line built
+  on the finish command; skills/completing/SKILL.md's harvest variant says the skip is never a
+  mismatch and the unwatched bullet never rides a harvest review (test_done_command.py pins
+  both)
+- R7 (manual): human confirmed — "Confirmed as observed": R7 as verified by two
+  testing-lens passes checking every quoted string against live runs and by leg (d) part
+  2's comparison of the finish output and the formal dashboard against the docs. Verifier's
+  own check below under docs
+- docs: docs/adoption.md Graduating/Finishing — all five opening refusals, the interruption
+  note, `did: product/af.json phase = graduating`, the `[graduate]` and `[graduated]` LOG
+  lines, both `phase dropped` did-lines, the unparseable and two-half refusal shapes, the
+  stderr/stdout split and the `check_refs` exemption claim (checks.py `ACTIVE`) match the code
+  verbatim; the deterministic-vs-session paragraph names R1–R4 and R5–R6 as the spec asks.
+  docs/workflow.md — the three `af spec new` refusals, `--harvest --json -`, the groom
+  commit grammar, the done route's precondition (f), skip line and `next:` line match
+  specgen.py, spec.md and done.md verbatim. docs/status.md — header suffix, hardened line
+  grammar (M/N/K, order, uncapped, exact `open 0`, unparseable fallback), finish line last,
+  blocked after hardened match status.py. docs/checks.md — `af_lib.init.PHASES`, the gate
+  message `(discovery|graduating)`, graduating runs every formal check, the four readers
+  match the code. Existence ≠ activation: nothing new is installed; the phase gate fires at
+  gate.py via the `PHASES` import (gate row red on `beta`), `--harvest` is wired on the
+  parser (mints in the row), Lens-Review trailers `testing`/`simplicity` on every content
+  commit of the range
+- plan: product/plans/F-024-plan.md `## Review` ends `outcome: converged (round 2)`; round-2
+  inline verdicts (critic shippable-once-fixed, advocate qualified yes, specialists
+  shippable-once-fixed) are in their accepting sets, no blocker, C10 closed by three
+  withdrawals; accepted dispositions spot-checked present in their named sections
+  (`finish_debt` ×12, `NOT capped`, D5 message carrying the finish command, `MAX_FEATURES`,
+  `never raises`, monkeypatched ordering row, `both sides`, twelve moving parts, speed bump,
+  owns.code not shrunk, +70–90 LOC range, `not in discovery phase` moving literal). One stale
+  detail: r2C5/§D4 cite `STARTER` at af_lib/init.py line 20 — it is line 22 at HEAD (the
+  module docstring grew two lines in Commit 1); the constant and basename compare are as
+  described
+- lenses: docs/lenses/testing.md Code-time — every row asserts exact outcome (strings, exit
+  codes, tree snapshots), error paths precede the happy path, rows are named for the spec
+  line, no sleeps/network, 15 of 15 probes red (no test that cannot fail); the one
+  wall-clock read is in the shell, noted under R1. docs/lenses/simplicity.md (Plan-time
+  only): the plan deletes the opening's one-commit phase drop and counts twelve moving
+  parts; the implementation computes the finish condition once (`finish_debt`) for two
+  readers. docs/domain/cli-tool.md loaded; concerns cited under R1, R2 and R4
+- unwatched: not applicable — owns.tests is non-empty (tests/test_graduating.py,
+  tests/test_discovery.py)
+- notes: `git status --porcelain` listed one line, the untracked `.claude/settings.local.json`
+  (Claude Code's local permission cache, not tracked at HEAD, outside every owns glob);
+  the tracked tree equals 3c0627f so the review proceeded — recorded, not waived silently.
+  `./bin/af check --fast` at HEAD: ok (25 features). `--gate origin/main...HEAD` preview:
+  8 `co_change` findings on co-owners F-004, F-005, F-007, F-015, F-021, F-023 (owns.code
+  touched without their tests/docs) — the human-waiver set the plan's gate paragraph and the
+  Notes (Commit 5) anticipate; not F-024's own. Branch `tests/test_discovery.py` (owned)
+  passes (16) and its graduation rows now pin the opening's shape. Follow-ups recorded in
+  Notes for F-003, F-009, F-011, F-012 are outside this feature's owns and were not acted on
