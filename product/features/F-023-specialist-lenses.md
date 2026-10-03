@@ -3,7 +3,7 @@ id: "F-023"
 title: "Specialist lenses"
 status: "shipped"
 parent: null
-blocked: "plan review escalated at round 3 — standing: r3-testing-1 (upholds C1) / testing: reject — the R8 node's three command/workflow rows were pinned one commit before the files they pin; the fix is applied in the plan (rows land in 4b); every other reviewer withdrew every blocker; clear this and re-run /af:plan F-023 for Run 2; see product/plans/F-023-plan.md"
+blocked: null
 personas: ["maintainer", "product-owner"]
 lenses: ["simplicity", "testing"]
 owns:
@@ -63,6 +63,7 @@ Reviewer perspectives exist today at three altitudes but are generic and fixed: 
 - 2026-10-03 [Discovered] plan 2026-10-03 (panel round 1, C1/C3): R2 and R4 reworded to the effective lens set so the live spec is self-consistent with R7/R8 (R4 drops the more-than-three tradeoff clause and the recommend-testing clause, which R8 supersedes; test_altitudes_wired moves with them in the build); the 2026-10-03 evolve line's 'flips at the plan commit' is corrected: the shipped → in-progress flip rides the FIRST content commit (F-020's re-open, 94c06ce) and /af:done flips back to shipped with the review, one PR; the ## Why's 'up to three / no lenses reproduces today' framing is superseded by R7's defaults
 - 2026-10-03 [Discovered] plan 2026-10-03 (panel round 2, r2A6): R7 gains the clause that check_lenses also flags an in-progress or shipped feature whose effective lens doc still carries an unfilled ## Project specifics placeholder — the fail-closed form of the fill-at-first-plan expectation, in the spec so the verifier can defend it; this repo's own docs/lenses/security.md values are filled with the human in the build (Commit 2), never left blank, so the check is silent here from the commit that adds it
 - 2026-10-03 [Discovered] plan 2026-10-03 (panel round 3, r3C9/r3-testing-5): the '≤3 recommended leaves docs/spec-format.md' clause moves from R7 to R6 — its assertion lives in R6's node, which lands with the spec-format edit in Commit 1; one owner per pin
+- 2026-10-03 [Discovered] 2026-10-03 blocked cleared by the human (structured question, answer 'Clear blocked, start Run 2'): the round-3 standing finding r3-testing-1 (upholds C1 — R8 rows pinned one commit before their files) is accepted as fixed in the plan (the three command/workflow rows land in 4b); every other reviewer had withdrawn every blocker; /af:plan F-023 Run 2 starts from the corrected draft with the default cap
 
 ## Acceptance review
 

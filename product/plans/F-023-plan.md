@@ -496,6 +496,8 @@ the human's `Sync-Waived:` trailer as in PR #74.
 
 ## Review
 
+**Run 1 — escalated at round 3**
+
 **Round 1** — critic: reject (14 findings: 3 blockers C1–C3, 5 major, 6 minor); advocate:
 qualified yes (11 findings, protect set of 10); specialist testing: shippable-once-fixed (7
 findings, 4 major, 0 blockers); specialist simplicity: shippable-once-fixed (6 findings, 3
@@ -660,4 +662,58 @@ clears `blocked:` with a dated Notes line and `/af:plan F-023` starts Run 2 from
 | r3-simplicity-5 | ledger one round stale: the reload boundary; part (4) a trio (minor) | accepted — §Lens self-report counts ten |
 | r3-simplicity-6 | no alternative quoted for the af.json override (minor) | accepted — §Lens self-report names it as refused by R7 |
 
-outcome: escalated (round 3)
+(run 1 outcome: escalated (round 3))
+
+**Run 2** — started 2026-10-03 after the human cleared `blocked:` (feature Notes, same date); the
+draft above carries every Run 1 disposition, including the fix for the standing finding.
+
+(pending — the Run 2 panel reads this file)
+
+**Run 2, Round 1** — critic: shippable-once-fixed (14 findings, 4 major, 10 minor, 0
+blockers; confirms the Run 1 standing finding closed); advocate: qualified yes (12 findings,
+protect set of 12); specialist testing: shippable-once-fixed (6 findings, 2 major, 4 minor, 0
+blockers; confirms the standing finding closed); specialist simplicity: shippable-once-fixed
+(6 findings, 2 major, 4 minor, 0 blockers). Every verdict is in its accepting set, no blocker
+was raised, no finding's suggested fix is forbidden by another reviewer's finding or the
+PROTECT SET (simplicity-1 asks for the alternative to be weighed and its losing sentence
+written, which is what §D2 now does; simplicity-6's dropped count bound touches nothing the
+set protects). Result: **converged**.
+
+| # | Finding (severity) | Disposition |
+|---|---|---|
+| C1 | the one function returns a sorted list but its callers need origin and drops — re-parsing sites (major) | accepted — §D4 `spec.parse_lens_entries` is the ONE parser; `effective_lenses` returns `(slugs, origin, drops)`; one origin spelling; LOC restated |
+| C2 | the per-commit verify pipe fails open on a crash (major) | accepted — §Commits: exit status is the gate (`echo "exit $?"`), stdout diffed against a pinned here-doc for Commits 1–3; line format confirmed from cli.py |
+| C3 | behaviour on a schema-invalid entry unspecified; path-join open (major) | accepted — §D4: callers run on validated features only, `cmd_lenses` validates first and exits 1, `check_lenses` skips such a feature; two R7 rows |
+| C4 | the overshoot remedy is a budget raise (major) | accepted — §D4: the five-site optional-list-field collapse is the remedy of first resort; raise by the minimum, second; Commit 3's actual delta recorded first |
+| C5 | docs/checks.md in no commit (minor) | accepted — Commit 3 (9 files) |
+| C6 | no plain file lists the seven defaults (minor) | accepted — §D1 `default` column in the catalog, pinned to `checks.DEFAULT_LENSES` by an R1 row |
+| C7 | `LENS_SEEDS` frozen until Commit 6 manufactures the R1 label (minor) | accepted — §Tests: `LENS_SEEDS` grows per doc commit; the honesty label is gone |
+| C8 | co-owner pin discovery deferred and narrow (minor) | accepted — §Tests names the sweep's findings (test_plan_command :211/:217, nothing on `≤3`, F-016's test pins the closed eight only); re-run before every proposal |
+| C9 | leg (d)'s red depends on an unstated order (minor) | accepted — §D6 working-tree order pinned |
+| C10 | R5 and ## Why carry v1 semantics without a pointer (minor) | accepted — Commit 4b: R5 pointer clause and a superseded marker on ## Why |
+| C11 | the per-doc read's crash path (minor) | accepted — §D4 `not readable as UTF-8` finding; R7 row |
+| C12 | adopter red-on-upgrade is a product decision taken for the human (minor) | accepted — §Commits 3: a structured question before Commit 3, recorded; "pull vendoring forward" sets `blocked:` naming F-005; the check is never weakened |
+| C13 | how Commits 1–3 clear the pre-commit hook (minor) | accepted — §Commits: the hook runs `--fast --changed`, no tests; no `--no-verify` |
+| C14 | 5b points at a catalog path adopters lack (minor) | accepted — §D5 names `${CLAUDE_PLUGIN_ROOT}/docs/spec-format.md` with the directory-source label |
+| A1–A3 | the three human decisions honoured | noted |
+| A4 | ten parts each with a named replacement; Run 2 must be net-neutral | accepted as a rule — every fix here names what it replaces (C1 replaces re-parse sites; simplicity-4 replaces the gate's inline rule; simplicity-6 deletes a bound); part count is eleven only because the origin contract was already there uncounted |
+| A5 | the raise must not be the first responder; record Commit 3's delta first | accepted — §D4 and §Commits 3 |
+| A6 | first-plan cost collides with 5–10 files (minor) | accepted — §D5 clause and the 4b sunset line; no split-the-copy rule |
+| A7 | the specialist sentence is pre-emptive prose | noted — kept at one sentence; no further "judge it like X" lines |
+| A8 | (c2) has no in-repo code-bearing build number (minor) | accepted — §D6 (c2) Notes line clause |
+| A9 | dead-reference check on `af init --upgrade` and `af spec evolve` | confirmed at plan time — both exist (cli.py `--upgrade`, `evolve` subparser) |
+| A10–A12 | tolerance must only shrink; `[]` is a finding; the dogfood fill is not reopened | noted |
+| testing-1 | with-ID form of a bad af.json unpinned (major) | accepted — §D4 both forms fail closed; §Tests R7 `capsys` row |
+| testing-2 | blank specifics pinned for a default slug only (major) | accepted — §D4 "defaults and added slugs alike"; §Tests R7 `data` row |
+| testing-3 | the `(default)` row's oracle passes on a partial emission (minor) | accepted — §Tests R7 exact seven / exact six |
+| testing-4 | unparseable af.json, non-string element, empty reason unpinned (minor) | accepted — §D4 and three R7 rows |
+| testing-5 | pin-move window narrower than the breaking edits (minor) | accepted with C8 — the sweep ran at plan time and is re-run before every proposal |
+| testing-6 | self-report says "none" where gaps exist (minor) | accepted — §Lens self-report lists each error path with its row |
+| simplicity-1 | reset-on-copy has no quoted alternative (major) | accepted — §D2 quotes the values-outside-the-plugin design and why it loses |
+| simplicity-2 | the code side only adds; the remedy is a raise (major) | accepted with C4 |
+| simplicity-3 | three spellings of the origin; an uncounted part (minor) | accepted — one spelling `project default` / `added` everywhere; part (11) counted |
+| simplicity-4 | af.json `lenses` validated in two modules with two texts (minor) | accepted — §D4 `spec.validate_lens_list` shared by `project_defaults` and `gate` |
+| simplicity-5 | the ledger pads deletions; the drill reframes (minor) | accepted — §Lens self-report: two non-deletions struck, the drill's honest sentence written |
+| simplicity-6 | the 2–6 count bound guards nothing (minor) | accepted — §D2/§Tests: form only, no count, the two RED rows gone |
+
+outcome: converged (round 1)
