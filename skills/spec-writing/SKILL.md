@@ -109,18 +109,26 @@ a feature ID already present is never re-proposed. The content bar:
   it: split by `checks._argv`, no shell. Run each candidate from repo root
   exactly that way before writing it —
   `python3 -c 'import subprocess,sys; from af_lib import checks; argv, why = checks._argv(sys.argv[1]); sys.exit(why or subprocess.run(argv).returncode)' "<command>"`
-  — and a command `_argv` refuses (`;` `|` `||` `&&` `$(…)` backticks; the
-  project's own CI line `python3 -m pytest -q || [ $? -eq 5 ]` is one) or that
-  exits non-zero becomes `"manual": true` — never a fabricated node: `manual`
-  is honest, a node that does not pass is a lie the wall catches at the flip.
-- A capability whose proto-plans carry non-struck `## Untested` lines for a
-  behaviour is proposed WITHOUT a passing `test:` node for that behaviour,
-  and its `why` quotes the ledger line — F-024's hardening bin; until F-024
-  ships the honest form is `"manual": true`. The harvest never claims a test
-  discovery declared absent.
-- `owns` globs name paths present in `git ls-files`. An empty `owns.tests` is
-  legal and honest — that feature is then `unwatched`: `af retro` lists it
-  and the verifier notes it in the feature's own review.
+  — a command `_argv` refuses (`;` `|` `||` `&&` `$(…)` backticks; the
+  project's own CI line `python3 -m pytest -q || [ $? -eq 5 ]` is one) is
+  rewritten as one argv, and one that exits non-zero makes the proposal
+  `untested` (next bullet) — never a fabricated node claimed to pass; a node
+  that does not pass is a lie the wall catches at the flip. `"manual": true`
+  only for behaviour no test could assert.
+- Every proposal is tagged by evidence. `tested`: every `test:` node passes
+  now under the bar above. `untested`: at least one behaviour has no passing
+  node — a proto-plan's non-struck `## Untested` line names it, or no test
+  exists — and its `why` quotes the ledger line. An untested proposal's
+  `test:` nodes name the file and node the hardening plan will create, under
+  the directory the CI test command runs (`tests/` when none exists), e.g.
+  `python3 -m pytest tests/test_<slug>.py::test_<behaviour> -q` — never
+  `"manual": true` for behaviour a test could assert, never a node claimed
+  to pass. The harvest never claims a test discovery declared absent.
+- `owns.code` and `owns.docs` globs name paths present in `git ls-files`;
+  an untested proposal's `owns.tests` names the test file its nodes name,
+  not yet in `git ls-files`. An
+  empty `owns.tests` is refused by the human at the proposal step — the
+  finish refuses an unwatched shipped feature.
 - `why` quotes the proto-plans and `product/decisions/LOG.md` — the trail
   discovery kept is what makes the harvest cheap; nothing the code does not
   do, no `#`-leading line.

@@ -273,20 +273,28 @@ def test_harvest_route_text():
     rule, so a shell-line `test:` could be minted and fail as a `tests` finding later."""
     router = re.sub(r"\s+", " ", (REPO / "commands" / "spec.md").read_text(encoding="utf-8"))
     assert "`--harvest`" in router
-    # the three state preconditions — graduated, baseline minted, nothing shipped yet
-    assert "carries no `phase` key" in router
+    # the three state preconditions — graduating, baseline minted, nothing shipped yet
+    assert '`product/af.json` carries `"phase": "graduating"`' in router
     assert "`product/baseline.json` exists" in router
     assert "other than the starter `F-001-adopt-af.md` is `backlog`" in router
     # one subagent, one write, in the exempt zone; the human gates every mint
     assert "ONLY write is `product/plans/harvest-<YYYY-MM-DD>.json`" in router
     assert "confirms, edits, or strikes" in router
-    assert "./bin/af spec new --json -" in router
+    assert "./bin/af spec new --harvest --json -" in router
     assert "./bin/af check --fast --changed" in router
+    # F-024 R5: the untested IDs reach the queue only through a groom commit
+    assert "./bin/af backlog queue <ID> [<ID> ...]" in router
+    assert "groom(harvest): queue" in router
     skill = re.sub(r"\s+", " ", (REPO / "skills" / "spec-writing" / "SKILL.md")
                    .read_text(encoding="utf-8"))
     h = skill[skill.index("## Harvest mode"):]
     assert "checks._argv" in h and "no shell" in h
     assert '`"manual": true`' in h and "never a fabricated node" in h
+    # F-024 R5: the evidence sort and the manual bar it narrows
+    assert "`tested`" in h and "`untested`" in h
+    assert "tests/test_<slug>.py::test_<behaviour>" in h
+    assert "`owns.tests` names the test file its nodes name" in h and "legal and honest" not in h
+    assert "only for behaviour no test could assert" in h
     assert "git ls-files" in h
     # the skill's example of a refused line IS refused by the real argv rule
     argv, why = checks._argv("python3 -m pytest -q || [ $? -eq 5 ]")

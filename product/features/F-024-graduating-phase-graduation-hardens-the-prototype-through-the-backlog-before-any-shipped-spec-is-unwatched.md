@@ -45,6 +45,8 @@ Graduation today converts the prototype as it is: the harvest turns observed beh
 - 2026-10-03 [Discovered] Plan 2026-10-03: R2's backend is af_lib/specgen.py (cmd_new), not af_lib/spec.py (the frontmatter parser, untouched) — owns.code swaps spec.py for specgen.py
 - 2026-10-03 [Discovered] Build 2026-10-03 (Commit 1): R3's "nothing written" is scoped to the finish's own writes (phase key, af.json removal, the [graduated] LOG line); the idempotent formal steps run first and print did:/skip: as always — they are R3's own rerun recovery and cannot make the predicate pass vacuously, because an empty product/features/ gets the backlog starter back and F-001 (backlog) is then refused by name
 - 2026-10-03 [Discovered] follow-up for F-003: tests/test_gate.py's comment above the w6p/w6q rows still says the only valid phase value is "discovery" — the literal beneath it now reads (discovery|graduating); the comment is F-003's to reword
+- 2026-10-03 [Discovered] Build 2026-10-03 (Commit 3): D6 named two spec-writing bullets to replace but the harvest `test` bullet above them still sent a red or argv-refused command to "manual": true, contradicting the evidence sort — reworded in the same file (refused command → one argv; red command → untested; manual only for behaviour no test could assert), the pinned literals kept
+- 2026-10-03 [Discovered] Build 2026-10-03 (Commit 3): D7's named deletion (the done route's sentence pair tying a harvested feature's empty owns.tests to an unwatched note in its review) was not present at HEAD — the done route never carried it; nothing to delete, the verifier's own unwatched bullet stays as D7 says
 
 ## Acceptance review
 

@@ -1,5 +1,5 @@
 ---
-description: Ship a feature — deterministic checks first with stop-on-red, a fresh-context verifier writes the ## Acceptance review the gate consumes, then a guarded shipped flip riding the feature's own PR; `--harvest` ships every harvested feature of a freshly graduated repo the same way, one review+flip commit per feature in the graduation PR
+description: Ship a feature — deterministic checks first with stop-on-red, a fresh-context verifier writes the ## Acceptance review the gate consumes, then a guarded shipped flip riding the feature's own PR; `--harvest` ships the tested harvested features of a graduating repo, one review+flip commit each in the graduation PR
 ---
 
 Route by argument: `F-NNN`/`NFR-NNN` required; unknown ID → stop and ask.
@@ -57,9 +57,16 @@ prints nothing (the gate's own adopter test, checked up front so a mid-PR
 surprise cannot happen); (d) the working tree is CLEAN (`git status
 --porcelain` empty); (e) every feature other than the starter
 `F-001-adopt-af.md` is `backlog` or `shipped` — shipped ones are skipped
-(re-entry after a partial run), any `in-progress` → stop naming it.
+(re-entry after a partial run), any `in-progress` → stop naming it; (f)
+`product/af.json` carries `"phase": "graduating"`, else stop: "not in the
+graduating phase — the harvest route needs an opened graduation".
 
-Per `backlog` feature in ID order: (1) `./bin/af check --all --strict`, ANY
+Per `backlog` feature in ID order: (0) a feature whose `owns.tests` is
+empty or any of whose `owns.tests` globs matches no file (`git ls-files --
+<glob>` prints nothing) is SKIPPED by name — `skipped F-00N: queued for
+hardening (owns.tests <empty|names tests/… which does not exist yet>)` —
+never a mismatch, never a verifier spawn; continue with the next ID.
+(1) `./bin/af check --all --strict`, ANY
 finding → relay VERBATIM and STOP (this feature's own `test:` nodes ran at
 harvest time; `check_tests` skips backlog features, so they run again as
 the verifier's probes and after the flip). (1b) The specialist diff panel
@@ -83,7 +90,9 @@ revert it and re-run from (1). After the last feature: retire the starter —
 `chore(F-001): retire starter — harvest shipped`. Finally
 `./bin/af check --all --strict --gate BASE...HEAD`, relayed VERBATIM — a local
 preview; the wall is the PR's CI run, which precondition (a) guarantees
-carries the gate.
+carries the gate. Close with `next: /af:build <top of queue> or /af:auto N
+over the hardening queue (N = how many features to run — commands/auto.md);
+finish with ./bin/af init --graduate when af status shows open 0`.
 
 Hard lines:
 - The session NEVER writes or edits `verdict:` or `reviewed-sha:` — the
