@@ -529,9 +529,12 @@ def test_init_graduate(tmp_path, capsys):
     assert snapshot(unc) == before
     inv = discovery(tmp_path / "inv")
     commit_all(inv, "p")
-    write(inv, "product/af.json", '{"phase": "discovery",}')
-    with pytest.raises(RuntimeError, match="unparseable"):
-        init.run_init(inv, graduate=True)
+    for body in ('{"phase": "discovery",}', '{"phase": "beta"}\n'):
+        write(inv, "product/af.json", body)
+        before = snapshot(inv)
+        with pytest.raises(RuntimeError, match="unparseable"):
+            init.run_init(inv, graduate=True)
+        assert snapshot(inv) == before, body
 
     # formal self_verify catches a lingering discovery block (narrow prefix, not prose)
     capsys.readouterr()
