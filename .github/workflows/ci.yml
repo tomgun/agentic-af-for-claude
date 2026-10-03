@@ -15,7 +15,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - run: python3 -m pip install pytest
+      - run: python3 -m pip install pytest pyyaml  # pyyaml: test_generated_ci_parses_as_yaml must not skip here
       - run: python3 -m pytest tests/ -q
       # F-004 C5: the dashboard is fail-soft locally (always exit 0); CI is the
       # machine consumer of the degraded marker — a permanent regression can't hide
