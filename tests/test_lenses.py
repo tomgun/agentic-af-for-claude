@@ -27,12 +27,14 @@ LENS_DIR = REPO / "docs" / "lenses"
 # slugs, exact basenames; the four `none` slugs are the anti-mirror rule (their
 # code-time lines already ride every implementer spawn), applied directory-wide
 # so a JIT doc obeys it too
-LENS_SEEDS = ("simplicity", "code-quality", "ux-usability", "resilience", "testing")
-CATALOG = LENS_SEEDS + ("architecture", "product-value", "security",
-                        "performance", "type-safety", "data", "observability",
+LENS_SEEDS = ("simplicity", "code-quality", "ux-usability", "resilience", "testing",
+              "security", "performance", "type-safety")
+CATALOG = LENS_SEEDS + ("architecture", "product-value", "data", "observability",
                         "api-compat", "privacy")
 NO_CODE_TIME = ("simplicity", "architecture", "product-value", "security")
-DEPTH_REQUIRED = ("simplicity", "code-quality")
+# the rule: a lens with no Code-time lines points at a depth doc instead, plus
+# code-quality, which points by design — the seeded members of that set today
+DEPTH_REQUIRED = tuple(s for s in NO_CODE_TIME if s in LENS_SEEDS) + ("code-quality",)
 # the catalog's `default` column; F-023 Commit 3 swaps this literal for checks.DEFAULT_LENSES
 DEFAULT_LENSES = ("simplicity", "code-quality", "resilience", "security",
                   "performance", "type-safety", "testing")
@@ -139,7 +141,7 @@ def test_seeds_and_catalog_shaped():
     simplicity; two code-time lines; a code-time line without its pointer;
     Depth: after Self-report:; a second Self-report:; an intent: off the
     catalog row; a stray `### ` heading; a fourth `## ` heading; Depth:
-    dropped from code-quality — and, pinned for good against scratch docs
+    dropped from code-quality or from security — and, pinned for good against scratch docs
     in test_lens_shape_refuses_off_shape, the rules no committed doc
     exercises yet."""
     catalog = lens_catalog()
