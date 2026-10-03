@@ -432,7 +432,7 @@ def test_quiet_output(tmp_path, monkeypatch, capsys):
 
 
 def test_one_queue_parser_tripwire():
-    # anti-drift (F-010 A5): the queue grammar lives ONLY in af_lib/backlog.py
+    # anti-drift: the queue grammar lives ONLY in af_lib/backlog.py
     # — status imports backlog and consumes parse/classify, and carries no
     # queue-grammar regex of its own
     src = (REPO / "af_lib" / "status.py").read_text(encoding="utf-8")
@@ -442,7 +442,7 @@ def test_one_queue_parser_tripwire():
 
 
 def test_backlog_health_line(tmp_path, monkeypatch):
-    # F-010 C4: dead references / malformed ## Queue lines render exactly ONE
+    # fail-soft, never silent: dead references / malformed ## Queue lines render exactly ONE
     # fail-soft line after the queue line; the blocking lives in `af backlog`
     no_gh(monkeypatch)
     base = {
@@ -677,6 +677,14 @@ def test_where_flag(tmp_path, monkeypatch, capsys):
     assert status.where(root, "F-999") == (
         "F-999: location unknown (local branch scan failed)", 1)
 
+    def corrupt_show(root, *args):
+        if args[0] == "show":
+            raise RuntimeError("fatal: bad object")  # not a gone blob: never a false not-found
+        return real(root, *args)
+    monkeypatch.setattr(status, "_git", corrupt_show)
+    assert status.where(root, "F-999") == (
+        "F-999: location unknown (local branch scan failed)", 1)
+
     def no_branch_name(root, *args):
         if args == ("rev-parse", "--abbrev-ref", "HEAD"):
             raise RuntimeError("fatal: HEAD unreadable")
@@ -822,7 +830,7 @@ def test_queue_empty_hint(tmp_path, monkeypatch):
 def test_open_for_you_count_and_explainer(tmp_path, monkeypatch):
     # R10: the discovery heading counts open ITEMS (not plans) and one explainer
     # of the strike-to-answer mechanic closes the group; zero open renders no group
-    monkeypatch.setattr(status, "_ci_line", lambda root, test_cmd: "CI      stubbed")  # no gh spawn
+    monkeypatch.setattr(status, "_ci_line", lambda root: "CI      stubbed")  # no gh spawn
     def proto(slug, open_lines):
         return f"# Proto-plan: {slug}\n## Task\nt\n## Open\n{open_lines}"
     root = repo(tmp_path, {"product/af.json": '{"phase": "discovery"}\n',

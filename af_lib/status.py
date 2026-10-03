@@ -82,7 +82,9 @@ def _features_at(root, base, branch) -> list:
                      "--", "product/features/").splitlines():
         try:
             data, err = spec.parse_frontmatter(_git(root, "show", f"{branch}:{path}"))
-        except RuntimeError:
+        except RuntimeError as exc:  # only a blob gone at the ref is skippable
+            if not any(s in str(exc) for s in ("does not exist in", "exists on disk, but not in")):
+                raise  # a corrupt object or any other show failure fails the scan
             continue
         ok = err is None and isinstance(data.get("id"), str) and isinstance(data.get("status"), str)
         out.append((Path(path).name, data["id"] if ok else None, data["status"] if ok else None))
@@ -389,7 +391,7 @@ def _hooks_row(root) -> str:
 
 
 def _discovery_status(root) -> str:
-    """R3/R10: phase, recent work, WIP, open questions, the Untested ledger, trail, the
+    """F-020 R3/R10: phase, recent work, WIP, open questions, the Untested ledger, trail, the
     walls, how to graduate — never feature counts, queue or PRs (no features exist)."""
     plans = _proto_plans(root)
     wip = _uncommitted(root)
