@@ -1,5 +1,5 @@
 ---
-summary: "af status — the derived fail-soft dashboard: output contract, position precedence, worktrees/removable lines and the local-branch scan, --where locator (stable interface), queue grammar + backlog health, area grouping, wiring probe, gh degrade, degraded marker, the discovery-phase render"
+summary: "af status — the derived fail-soft dashboard: output contract, position precedence, worktrees/removable lines and the local-branch scan, --where locator (stable interface), queue grammar + backlog health, area grouping, wiring probe, gh degrade, degraded marker, the graduating-phase render (hardened line + finish line), the discovery-phase render"
 ---
 
 # af status
@@ -12,17 +12,19 @@ exits 0 (degraded marker below); the one exception is [`--where`](#--where-f-nnn
 whose exit code is its answer. The dashboard reports; it never blocks.
 
 The render is chosen by the repo's phase (`product/af.json`, one reader:
-`af_lib.init.read_phase`): no file or no `phase` key → the formal render below;
-`"phase": "discovery"` → the [discovery render](#discovery-phase-render) at the end
-of this page; an INVALID file (unparseable, non-object, unknown value) → the formal
-render, announced in the header — never a silent switch.
+`af_lib.init.read_phase`) — three renders: no file or no `phase` key → the formal
+render below; `"phase": "graduating"` → the formal render with three insertions,
+the [graduating render](#graduating-phase-render); `"phase": "discovery"` → the
+[discovery render](#discovery-phase-render) at the end of this page; an INVALID
+file (unparseable, non-object, unknown value) → the formal render, announced in
+the header — never a silent switch.
 
 ## Output contract (quiet default — structured lines, no prose, no logs)
 
 | Line | Format | When |
 |---|---|---|
-| header | `af status @ <branch> <short-sha> · last <age>: <subject>` — age of HEAD's commit as one coarse unit (`Nm` under an hour, `Nh` under two days, else `Nd`), subject on one line and cut to 60 characters as 59 + `…`; the header is `af status @ (no git)` (never `unknown`) when HEAD is unborn or git fails. Suffixed ` — phase: INVALID af.json` when `product/af.json` is INVALID (the matching `phase` finding also shows under `checks`) | always |
-| blocked | `blocked (N):` then one `  F-NNN: <question>` per feature — the question collapsed to one line, control characters stripped (the dashboard is injected into the agent's context by the SessionStart hook; repo text must not be able to imitate its structure) | any `blocked:` set — always first, directly after the header |
+| header | `af status @ <branch> <short-sha> · last <age>: <subject>` — age of HEAD's commit as one coarse unit (`Nm` under an hour, `Nh` under two days, else `Nd`), subject on one line and cut to 60 characters as 59 + `…`; the header is `af status @ (no git)` (never `unknown`) when HEAD is unborn or git fails. Suffixed ` — phase: INVALID af.json` when `product/af.json` is INVALID (the matching `phase` finding also shows under `checks`), or with the graduating suffix pinned [below](#graduating-phase-render) | always |
+| blocked | `blocked (N):` then one `  F-NNN: <question>` per feature — the question collapsed to one line, control characters stripped (the dashboard is injected into the agent's context by the SessionStart hook; repo text must not be able to imitate its structure) | any `blocked:` set — always first, directly after the header (after the `hardened` line in the graduating phase) |
 | building | `building (N): F-NNN, ...` | any |
 | awaiting-merge | `awaiting-merge (N): F-NNN (#PR), ...` | any |
 | plans | `planned: F-NNN, ... · plan-approved: F-NNN, ...` (an empty half is omitted) | any |
@@ -214,6 +216,25 @@ Area grouping (F-010 R5): when at least one feature carries `area:`, the
 `  <area> (N):` header per area (sorted, `(no area)` last) with the
 per-feature lines indented beneath it. With zero areas the section stays one flat
 per-feature list with no area headers.
+
+## Graduating phase render
+
+When `product/af.json` carries `"phase": "graduating"` (F-024) the repo is formal
+with a debt to pay, so the render is the formal one above with exactly three
+insertions, and it never renders the discovery dashboard (no groups, no `Graduate
+when ready` line). Everything else of the formal render stays: `blocked`, building,
+awaiting-merge, plans, worktrees, removable, counts, queue, backlog health,
+checks, hooks, prs, unparseable and `--verbose` — a hardening feature's `blocked:`
+stays visible.
+
+| Line | Format | When |
+|---|---|---|
+| header | the formal header suffixed ` — GRADUATING phase` — the INVALID suffix's slot; the two are exclusive, INVALID is never graduating | always, first |
+| hardened | `hardened N of M · open K: F-001 (backlog), F-004 (in-progress), F-003 (shipped, unwatched)` — M = parsed feature files whose basename is not the starter `F-001-adopt-af.md` (`af_lib.init.STARTER`; a retired non-starter feature counts in M and never in open); N = those `shipped` with non-empty `owns.tests`; the list is every feature not `shipped` or `retired` as `F-NNN (<status>)` in file-path order — so the starter appears as `F-001 (backlog)` until the harvest retires it — followed by every shipped feature with empty `owns.tests` as `F-NNN (shipped, unwatched)`, sorted; K = the list's length; with nothing open the line is exactly `hardened N of M · open 0`. Every fragment passes the one-line sanitizer. The list is NOT capped: the features budget (≤25) bounds it, so every ID is on the line. With an unparseable feature file the line is exactly `hardened — unparseable feature file(s), see unparseable below` — no counts, no list — and the formal `unparseable (N):` block names each file as always; no degraded marker, because the predicate never raises | always, second — before `blocked`, so the finish debt is the first thing read |
+| finish | `finish: ./bin/af init --graduate` | always, last — after `unparseable` and every `--verbose` block |
+
+The `hardened` line reads `af_lib.init.finish_debt`, the predicate the finish
+refuses with ([adoption](adoption.md), "Finishing").
 
 ## Discovery phase render
 

@@ -13,8 +13,8 @@ the source); NEVER hand-write a feature file's frontmatter.
 3. `--harvest` argument → harvest mode (F-020, the graduation PR): one feature
    file per capability the prototype already has, proposed by a fresh subagent
    and gated by the human before any write. Preconditions, all state-based:
-   `product/af.json` carries no `phase` key (graduated — `./bin/af status`
-   renders the formal header), `product/baseline.json` exists, and every
+   `product/af.json` carries `"phase": "graduating"` (`./bin/af status`
+   renders the GRADUATING header), `product/baseline.json` exists, and every
    feature file other than the starter `F-001-adopt-af.md` is `backlog`
    (graduated, nothing shipped yet — a session that minted three proposals
    and died resumes here; nothing is single-shot). Any other state → stop and
@@ -28,15 +28,22 @@ the source); NEVER hand-write a feature file's frontmatter.
      already present (nothing is re-proposed), and the code the proto-plans'
      `## Touches` name. Its output: a JSON array of `af spec new` handoffs
      (the skill's JSON shape, no `id`), one per observed capability, under the
-     skill's harvest content bar — every `test:` run before it is written.
-   - Present each proposal; the human confirms, edits, or strikes it. Per
-     confirmed entry `<i>`:
-     `python3 -c 'import json,sys; print(json.dumps(json.load(open(sys.argv[1]))[int(sys.argv[2])]))' product/plans/harvest-<YYYY-MM-DD>.json <i> | ./bin/af spec new --json -`
+     skill's harvest content bar, sorted by evidence — each proposal `tested`
+     or `untested` as that bar defines them (read off its `test:` nodes, never
+     a handoff key).
+   - Present each proposal with its tag; the human confirms, edits, or
+     strikes it. Per confirmed entry `<i>`:
+     `python3 -c 'import json,sys; print(json.dumps(json.load(open(sys.argv[1]))[int(sys.argv[2])]))' product/plans/harvest-<YYYY-MM-DD>.json <i> | ./bin/af spec new --harvest --json -`
      (status pinned `backlog` by the backend). After the last mint
      `./bin/af check --fast --changed`; relay findings VERBATIM.
    - Propose ONE commit — the minted feature files plus the harvest JSON —
      to the human (`spec(harvest): <N> features from the prototype`); nothing
-     is committed without approval. Next: `/af:done --harvest`.
+     is committed without approval.
+   - Then propose ONE separate `groom:` commit, /af:kickoff's precedent:
+     `./bin/af backlog queue <ID> [<ID> ...]` over the untested IDs in ID
+     order (the starter stays unqueued), `./bin/af check --fast --changed`,
+     `groom(harvest): queue <N> features for hardening`. Next:
+     `/af:done --harvest`.
 
 Hard lines:
 - NEVER edit BACKLOG.md — queue changes ride only in groom commits.

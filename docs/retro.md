@@ -169,10 +169,9 @@ never listed. An unparseable feature file raises rather than silently
 narrowing the list. Zero candidates is an empty list.
 
 Why it exists: co-change is silent for such a feature — with no `owns.tests`
-glob a code change never demands a test change, and after a graduation
-harvest (`/af:done --harvest`) a feature can legitimately land shipped with
-empty `owns.tests` when the prototype had no tests for that capability. The
-report names them so the silence is visible rather than assumed:
+glob a code change never demands a test change, and a graduation never lands
+one (`docs/adoption.md`, Finishing). The report names them so the silence is
+visible rather than assumed:
 `unwatched (N): F-00X, ...` followed by the sentence "co-change is silent for
 these — owns.tests is empty, so a code change never demands a test change;
 fill owns.tests or accept the silence knowingly"; with zero candidates the

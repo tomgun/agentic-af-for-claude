@@ -14,7 +14,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO))
 
-from af_lib import checks, gate  # noqa: E402
+from af_lib import checks, gate, init  # noqa: E402
 from tests.test_checks import feature  # noqa: E402
 from tests.test_gate import OWNED, OWNED_FILES, branch, gated, grepo, snap  # noqa: E402
 from tests.test_checks import write  # noqa: E402
@@ -194,6 +194,14 @@ def test_harvest_route_and_unwatched():
             "+ shipped flip") in h
     assert "reviewed-sha" in h and "feature file is absent" in h
     assert "chore(F-001): retire starter — harvest shipped" in h
+    # F-024 R6: the graduating precondition, the skip line in the one shape the
+    # activation checkpoint greps for, and the next line built from the finish constant
+    assert '`product/af.json` carries `"phase": "graduating"`' in h
+    assert "not in the graduating phase" in h
+    assert ("skipped F-00N: queued for hardening (owns.tests <empty|names tests/… which does "
+            "not exist yet>)") in h and "`git ls-files -- <glob>` prints nothing" in h
+    assert "next: /af:build <top of queue> or /af:auto N over the hardening queue" in h
+    assert f"finish with {init.GRADUATE_CMD} when af status shows open 0" in h
     assert "./bin/af check --all --strict --gate BASE...HEAD" in h
     # the route sits AFTER the formal sequence, so the first-index pins above still
     # compare the formal steps
@@ -202,6 +210,8 @@ def test_harvest_route_and_unwatched():
     hv = hv[hv.index("## Harvest variant (F-020)"):]
     assert "new-at-shipped" in hv and "genuine-adoption range" in hv
     assert "WIP is untouched" in hv
+    # F-024 R6: the skip is the skill's rule, not a mismatch
+    assert "queued for hardening" in hv and "never reaches the verifier here" in hv
     assert "check_tests" in hv  # honest label: backlog nodes do not run at step 1
     v = ws(VERIFIER)
     assert "- unwatched: owns.tests empty — co-change is silent for this feature" in v

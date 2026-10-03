@@ -12,7 +12,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from af_lib import spec
+from af_lib import init, spec
 
 GH_CMD = ["gh", "pr", "list", "--state", "open", "--limit", "200",
           "--json", "files"]
@@ -177,6 +177,20 @@ def _build_reqs(reqs) -> list:
 
 def cmd_new(args) -> int:
     root = Path.cwd()
+    # F-024 R2: the phase gates the mint before stdin is read — a graduating repo pays
+    # its hardening queue before new product specs, and only --harvest bypasses that;
+    # an INVALID af.json refuses rather than falling through to the formal mint
+    phase = init.read_phase(root)
+    if phase is init.INVALID:
+        raise _Fail("product/af.json is unparseable or carries an unknown phase — fix it "
+                    "before af spec new (./bin/af check names the error)")
+    if phase == "graduating" and not args.harvest:
+        raise _Fail("graduating phase — new specs wait until the hardening queue is paid "
+                    "(./bin/af status shows what is open); harvest proposals pass "
+                    f"--harvest; finish: {init.GRADUATE_CMD}")
+    if args.harvest and phase != "graduating":
+        raise _Fail("--harvest is the graduating phase's flag — this repo is not "
+                    "graduating (./bin/af status shows the phase)")
     doc = _load_doc(args.json)
     why = _check_why(doc["why"])
     features = _scan(root)

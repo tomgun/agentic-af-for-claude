@@ -24,8 +24,10 @@ guessed; no init path prompts or takes `--yes`/`--force`/`--dry-run`:
   `core.hooksPath` points elsewhere — relay the message; the fix is the human's.
 - "graduate": `./bin/af init --graduate` — the vendored copy, run as the FIRST
   commit of a fresh branch off `main`. Refused (`error:`, nothing written)
-  outside the discovery phase, with feature files present, with an edited af
-  block in CLAUDE.md, or before the first commit.
+  outside the discovery or graduating phase and, in discovery, with feature
+  files present, with an edited af block in CLAUDE.md, or before the first
+  commit; in a graduating repo it is the finish
+  (`"${CLAUDE_PLUGIN_ROOT}"/docs/adoption.md`, "Finishing").
 - `--test`/`--setup` without `--discovery`, or two of `--discovery`,
   `--graduate`, `--upgrade` together, is a usage error (exit 2).
 

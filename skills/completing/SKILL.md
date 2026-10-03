@@ -102,7 +102,7 @@ constitution; the flip commit is never made without it.
 ## Harvest variant (F-020)
 
 `/af:done --harvest` runs the sequence above once per harvested `backlog`
-feature of a freshly graduated repo, in ID order, with ONE relaxation: the
+feature of a graduating repo, in ID order, with ONE relaxation: the
 flip is `backlog → shipped` directly — nothing passes through in-progress,
 so WIP is untouched. Its license is the gate's, not this text's: the flip is
 permitted only in a genuine-adoption range (zero feature files at the gated
@@ -133,3 +133,11 @@ check is the full `./bin/af check --all --strict`. A
 and the run continues with the next ID. After the last feature the starter
 is retired (a dated Notes line satisfies the gate's retire rule) and the
 gate is previewed locally over `BASE...HEAD`.
+
+The harvest sorts by evidence (F-024), so the router's step (0) skips a
+feature by name as queued for hardening instead of running this sequence on
+it. That is not a mismatch — a `test:` node naming a file the hardening plan
+will create is the hardening contract, not a claim about today's code, and a
+mismatch verdict would record as broken what was never asserted. The
+verifier's unwatched bullet never rides a harvest review, because a feature
+with empty `owns.tests` never reaches the verifier here.
