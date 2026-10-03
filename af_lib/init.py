@@ -319,7 +319,7 @@ def _claude(root: Path, block: str = CLAUDE_BLOCK) -> None:
     _say("did: CLAUDE.md (+5 lines, marker-guarded)")
 
 
-def _baseline(root: Path) -> None:
+def _baseline(root: Path, what: str = "the adoption commit's parent") -> None:
     p = root / "product" / "baseline.json"
     if p.exists():
         _say("skip: baseline (product/baseline.json exists)")
@@ -332,7 +332,7 @@ def _baseline(root: Path) -> None:
         _say("skip: no HEAD yet (commit first, rerun af init)")
         return
     p.write_text(json.dumps({"commit": sha}) + "\n", encoding="utf-8")
-    _say(f"did: product/baseline.json ({sha[:12]} — the adoption commit's parent)")
+    _say(f"did: product/baseline.json ({sha[:12]} — {what})")
 
 
 def _read_json_object(p: Path, label: str):
@@ -789,7 +789,8 @@ def _run_graduate(root: Path, today: str) -> int:
              HOOK_T.format(name="pre-commit"),
              ".githooks/pre-commit (discovery trace hook → formal wall)",
              "apply .githooks/pre-commit.new — the formal pre-commit runs af check --fast --changed")
-    return _run_formal(root, upgrade=False, mode=None)
+    return _run_formal(root, upgrade=False, mode=None,
+                       baseline_what="the prototype's last commit, grandfathered")
 
 
 def _handoff(root: Path, path: Path, own: str, new: str, did: str, todo: str) -> None:
@@ -804,14 +805,14 @@ def _handoff(root: Path, path: Path, own: str, new: str, did: str, todo: str) ->
         _say(f"todo: {todo}")
 
 
-def _run_formal(root: Path, upgrade: bool, mode) -> int:
+def _run_formal(root: Path, upgrade: bool, mode, baseline_what=None) -> int:
     _scaffold(root)
     _githooks(root)
     _write(root / CI_PATH, CI_YML, CI_PATH)
     _claude(root)
     _plugin_ref(root)
     _mode(root, mode)
-    _baseline(root)
+    _baseline(root, *([baseline_what] if baseline_what else []))
     _vendor(root)
     if upgrade:
         _upgrade(root)

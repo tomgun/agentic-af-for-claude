@@ -85,7 +85,9 @@ deletions, the finding text — is the `trace` row of [checks](checks.md); this 
 is only the plumbing. The range is `BASE...HEAD` exactly as above (a pushed or PR
 range), or the literal `staged`: the index against HEAD (`git diff --cached -M100%
 HEAD`), the shape a pre-commit hook needs; an unborn HEAD passes, since the first
-commit is always legal. One implementation for every caller — `./bin/af check --fast
+commit is always legal. The range is the unit: a multi-commit range needs one trace
+anywhere in it, so an untraced commit between two traced ones passes the range check
+— the pre-commit hook is what guards the single commit. One implementation for every caller — `./bin/af check --fast
 --gate staged` for the index, `--gate BASE...HEAD` for a range — with the classifier
 pure in `af_lib.checks.untraced` and the git plumbing in `af_lib.gate._trace`, which
 fails closed like every leg; `staged` outside discovery is refused as a malformed range.

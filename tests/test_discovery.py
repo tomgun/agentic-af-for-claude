@@ -443,6 +443,7 @@ def test_init_graduate(tmp_path, capsys):
     assert got.index("note: if interrupted after this point, finish with ./bin/af init") \
         < got.index("did: product/af.json")
     assert not (root / "product" / "af.json").exists()  # phase was the only key
+    assert f"did: product/baseline.json ({sha[:12]} — the prototype's last commit" in got
     assert init.read_phase(root) is None
     assert json.loads((root / "product" / "baseline.json").read_text()) == {"commit": sha}
     for name in ("pre-commit", "pre-push"):
