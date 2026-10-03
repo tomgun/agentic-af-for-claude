@@ -356,6 +356,17 @@ def test_status_flip_and_wip_limit(tmp_path):
     fnds = three_wip("w9", {"product/af.json": '{"wip_limit": true}',
                             "product/decisions/LOG.md": "- 2026-08-23 note2\n"})
     assert any('optional "wip_limit"' in f.message for f in fnds)
+    # F-023 widening: a project-wide lens set rides beside the others, judged by the
+    # one list validator (spec.validate_lens_list) — a string, an empty list and a
+    # non-slug are each the schema finding naming the key; the limit stays enforced
+    fnds = three_wip("wl", {"product/af.json": '{"wip_limit": 3, "lenses": ["testing"]}',
+                             "product/decisions/LOG.md": "- 2026-10-03 lenses\n"})
+    assert fnds == []
+    for n, bad in enumerate(('"testing"', "[]", '["../x"]')):
+        fnds = three_wip(f"wl{n}", {"product/af.json": '{"wip_limit": 3, "lenses": %s}' % bad,
+                                     "product/decisions/LOG.md": "- 2026-10-03 lenses\n"})
+        assert any('and/or "lenses" (non-empty list of slugs)' in f.message for f in fnds), bad
+        assert any("3 in-progress" in f.message for f in fnds), bad
 
     # exempt-zone paths listed in owns are not flip tickets (D5)
     branch(root, "w10")

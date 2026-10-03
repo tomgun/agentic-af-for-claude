@@ -12,13 +12,12 @@ import subprocess
 import sys
 from pathlib import Path
 
-from af_lib import init, spec
+from af_lib import checks, init, spec
 
 GH_CMD = ["gh", "pr", "list", "--state", "open", "--limit", "200",
           "--json", "files"]
 MAX_NUM = 999
-TOP_KEYS = {"id", "title", "personas", "platforms", "lenses", "area",
-            "parent", "blocked", "why", "requirements", "owns"}
+TOP_KEYS = (set(spec.FIELDS) - {"status"}) | {"why"}  # status is always backlog at mint
 REQ_KEYS = {"must", "test", "manual"}
 NOTES_HEADING = "## Notes / decisions"
 _ID_RE = re.compile(spec.ID_PATTERN)
@@ -52,8 +51,7 @@ def _v(val) -> str:
 
 def _render(data: dict, why: str) -> str:
     lines = ["---"]
-    for key in ("id", "title", "status", "parent", "blocked", "area",
-                "personas", "platforms", "lenses"):
+    for key in spec.SCALAR_FIELDS + spec.LIST_FIELDS:
         if key in data:
             lines.append(f"{key}: {_v(data[key])}")
     lines.append("owns:")
@@ -214,13 +212,13 @@ def cmd_new(args) -> int:
             "parent": doc.get("parent"), "blocked": doc.get("blocked")}
     if area is not None:
         data["area"] = area
-    for key in ("personas", "platforms", "lenses"):
+    for key in spec.LIST_FIELDS:
         if key in doc:
             data[key] = doc[key]
     data["owns"] = owns
     data["requirements"] = _build_reqs(doc["requirements"])
     feat = spec.Feature(path="<rendered>", raw=data,
-                        **{k: data.get(k) for k in spec._FIELDS})
+                        **{k: data.get(k) for k in spec.FIELDS})
     errs = spec.validate(feat)
     if errs:
         raise _Fail("schema-invalid input: " + "; ".join(errs))
@@ -244,21 +242,47 @@ def cmd_new(args) -> int:
     return 0
 
 
+def _find(root: Path, fid: str) -> spec.Feature:
+    features, errors = spec.load_features(root)
+    target = next((f for f in features if f.id == fid), None)
+    if target is None:
+        known = ", ".join(sorted(f.id for f in features
+                                 if isinstance(f.id, str)))
+        extra = ("; unparseable: " + ", ".join(e.path for e in errors)
+                 if errors else "")
+        raise _Fail(f"unknown id {fid} — known: {known or '(none)'}{extra}")
+    return target
+
+
+def cmd_lenses(args) -> int:
+    # the one read path of the effective set (F-023 R7): with no ID the project
+    # defaults, with an ID the feature's set labelled by origin plus its drops; a bad
+    # af.json `lenses` fails closed in both forms — never a set the project did not
+    # configure — and a schema-invalid feature exits before any path could be joined
+    root = Path.cwd()
+    slugs, findings = checks.project_defaults(root)
+    if findings:
+        raise _Fail(f"{findings[0].path}: {findings[0].message}")
+    if args.id is None:
+        print("\n".join(slugs))
+        return 0
+    target = _find(root, args.id)
+    errs = spec.validate(target)
+    if errs:
+        raise _Fail(f"{target.path}: " + "; ".join(errs))
+    slugs, origin, drops = checks.effective_lenses(root, target)
+    print("".join(f"{s}  {origin[s]}\n" for s in slugs)
+          + "".join(f"off: {s} — {r}\n" for s, r in drops), end="")
+    return 0
+
+
 def cmd_evolve(args) -> int:
     root = Path.cwd()
     text = args.discovered
     if "\n" in text or "\r" in text or not text.strip():
         # a forged multi-line block could fake a gate-trusted section (C2)
         raise _Fail("--discovered: must be one non-empty line, no newlines")
-    features, errors = spec.load_features(root)
-    target = next((f for f in features if f.id == args.id), None)
-    if target is None:
-        known = ", ".join(sorted(f.id for f in features
-                                 if isinstance(f.id, str)))
-        extra = ("; unparseable: " + ", ".join(e.path for e in errors)
-                 if errors else "")
-        raise _Fail(f"unknown id {args.id} — known: "
-                    f"{known or '(none)'}{extra}")
+    target = _find(root, args.id)
     path = Path(target.path)
     body = path.read_bytes().decode("utf-8")
     nl = "\r\n" if "\r\n" in body else "\n"  # newline-preserving (C3)
@@ -286,7 +310,7 @@ def cmd_evolve(args) -> int:
 def run(args) -> int:
     try:
         return {"next-id": cmd_next_id, "new": cmd_new,
-                "evolve": cmd_evolve}[args.spec_command](args)
+                "evolve": cmd_evolve, "lenses": cmd_lenses}[args.spec_command](args)
     except _Fail as e:
         print(f"af spec: {e}", file=sys.stderr)
         return 1

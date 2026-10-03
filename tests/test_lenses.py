@@ -1,24 +1,28 @@
-"""F-023 R1-R4, R6: specialist lenses — project-owned lens docs under
-docs/lenses/, the optional `lenses:` frontmatter field and its fail-closed
-resolution check, the one parameterised specialist agent, the four altitudes
-wired as content, and the simplicity / code-quality split. R2 exercises code
-(af_lib.spec / specgen / checks) in tmp_path mini-repos and, on the real repo,
-library-level only. R1, R3, R4 and R6 are labeled content TRIPWIRES (the
-F-016/F-018 pattern): doc shape, frontmatter, and substring presence — never
-prose-quality grading, never a claim that a session obeys them. Whether a
-planner LOADS a lens doc, a specialist actually REVIEWS through it, or a
-verifier CITES a lens concept is R5-checkpoint + verifier + human territory —
-existence is never activation. lens_shape's own rules are pinned RED against
-scratch docs in test_lens_shape_refuses_off_shape, so a rule no committed doc
-exercises yet still has a failing witness."""
+"""F-023 R1-R4, R6, R7: specialist lenses — project-owned lens docs under
+docs/lenses/, the optional `lenses:` frontmatter field, the project default set
+and its reasoned drops, the fail-closed resolution check, the one parameterised
+specialist agent, the four altitudes wired as content, and the simplicity /
+code-quality split. R2 and R7 exercise code (af_lib.spec / specgen / checks) in
+tmp_path mini-repos and, on the real repo, library-level only. R1, R3, R4 and
+R6 are labeled content TRIPWIRES (the F-016/F-018 pattern): doc shape,
+frontmatter, and substring presence — never prose-quality grading, never a
+claim that a session obeys them. Whether a planner LOADS a lens doc, a
+specialist actually REVIEWS through it, or a verifier CITES a lens concept is
+R5-checkpoint + verifier + human territory — existence is never activation.
+lens_shape's own rules are pinned RED against scratch docs in
+test_lens_shape_refuses_off_shape, so a rule no committed doc exercises yet
+still has a failing witness."""
+import argparse
+import json
 import re
+import subprocess
 import sys
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO))
 
-from af_lib import checks, spec, specgen  # noqa: E402
+from af_lib import checks, cli, spec, specgen  # noqa: E402
 from tests.test_checks import mini_repo, write  # noqa: E402
 
 
@@ -35,9 +39,6 @@ NO_CODE_TIME = ("simplicity", "architecture", "product-value", "security")
 # the rule: a lens with no Code-time lines points at a depth doc instead, plus
 # code-quality, which points by design — the seeded members of that set today
 DEPTH_REQUIRED = tuple(s for s in NO_CODE_TIME if s in LENS_SEEDS) + ("code-quality",)
-# the catalog's `default` column; F-023 Commit 3 swaps this literal for checks.DEFAULT_LENSES
-DEFAULT_LENSES = ("simplicity", "code-quality", "resilience", "security",
-                  "performance", "type-safety", "testing")
 SECTIONS = ("Plan-time", "Code-time", "Project specifics")
 SPECIFICS_LINE = re.compile(r"- [^:]+: \S.*")
 LENS_KEYS = ("lens", "intent", "generated", "model", "sources")
@@ -147,7 +148,7 @@ def test_seeds_and_catalog_shaped():
     catalog = lens_catalog()
     assert set(CATALOG) <= set(catalog), sorted(set(CATALOG) - set(catalog))
     assert {s for s, (_, c, _) in catalog.items() if c == "none"} == set(NO_CODE_TIME)
-    assert {s for s, (_, _, d) in catalog.items() if d == "yes"} == set(DEFAULT_LENSES)
+    assert {s for s, (_, _, d) in catalog.items() if d == "yes"} == set(checks.DEFAULT_LENSES)
     assert "Not a lens" not in surface("docs", "spec-format.md")
     for slug in LENS_SEEDS:
         assert (LENS_DIR / f"{slug}.md").is_file(), slug
@@ -243,56 +244,63 @@ def test_code_quality_lens_split():
     assert not [p for p in principles if p in cq_intent]
 
 
-def lens_feature(fid, status, lenses):
-    # inline frontmatter: F-002's feature() helper has no lenses parameter
-    # and is not this feature's to widen
-    return (f"---\nid: {fid}\ntitle: lens feature\nstatus: {status}\n"
-            f"lenses: {lenses}\nowns:\n  code: [src/x.py]\n  tests: []\n"
-            "  docs: []\nrequirements:\n  - id: R1\n    must: \"x\"\n"
-            "    test: \"true\"\n---\n## Why\nbody\n")
+def lens_feature(fid, status, lenses, code="[]"):
+    # inline frontmatter: F-002's feature() helper has no lenses parameter and is
+    # not this feature's to widen; lenses=None omits the field altogether
+    field = "" if lenses is None else f"lenses: {lenses}\n"
+    return (f"---\nid: {fid}\ntitle: lens feature\nstatus: {status}\n{field}owns:\n"
+            f"  code: {code}\n  tests: []\n  docs: []\nrequirements:\n  - id: R1\n"
+            "    must: \"x\"\n    test: \"true\"\n---\n## Why\nbody\n")
+
+
+FEAT = "product/features/F-100-l.md"
+ENTRY_ERR = "must be a slug or '<slug>: off — <reason>'"
+LIST_ERR = "lenses: must be a non-empty list of slugs"
+PLACEHOLDER = "<fill at the first /af:plan>"
 
 
 def test_lenses_field_resolves_fail_closed(tmp_path):
-    """R2. Breaks seen red: `check_lenses` line missing from run_checks (the
-    doc-less repo stays green); validate's optional-list tuple without
-    `lenses` (the string value passes schema); `_render`'s key tuple without
-    `lenses` (round-trip drops the field)."""
+    """R2. The fixture owns no code (owns.code: []) so no default is resolved
+    against a missing doc — the field's own entries are under test. Breaks seen
+    red: `check_lenses` line missing from run_checks (the doc-less repo stays
+    green); validate's LIST_FIELDS loop without `lenses` (the string value
+    passes schema); `_render`'s key tuple without `lenses` (round-trip drops
+    the field); the origin label dropped from the no-doc finding."""
     root = mini_repo(tmp_path / "r", {
-        "src/x.py": "x = 1\n",
         "docs/lenses/x.md": "---\nlens: x\n---\n",
-        "product/features/F-100-l.md": lens_feature("F-100", "in-progress", "[x]")})
+        FEAT: lens_feature("F-100", "in-progress", "[x]")})
     fnds, _ = checks.run_checks(root, mode="fast")
     assert not any(f.check == "lenses" for f in fnds), fnds
 
-    # the doc gone: exactly one lenses finding naming id, slug and expected path
+    # the doc gone: exactly one lenses finding naming id, slug, origin and expected path
     (root / "docs" / "lenses" / "x.md").unlink()
     fnds, _ = checks.run_checks(root, mode="fast")
     lens = [f for f in fnds if f.check == "lenses"]
     assert len(lens) == 1 and lens[0].path.endswith("F-100-l.md")
-    assert "F-100" in lens[0].message and "'x'" in lens[0].message
-    assert "docs/lenses/x.md" in lens[0].message
+    assert lens[0].message == "F-100: lens 'x' (added) has no docs/lenses/x.md"
 
     # a non-list value is a schema finding naming the field, at every status
-    write(root, "product/features/F-100-l.md", lens_feature("F-100", "backlog", '"x"'))
+    write(root, FEAT, lens_feature("F-100", "backlog", '"x"'))
     fnds, _ = checks.run_checks(root, mode="fast")
     assert any(f.check == "schema" and f.message.startswith("lenses:") for f in fnds)
 
-    # backlog is exempt from resolution: /af:plan's JIT pass seeds the doc
-    write(root, "product/features/F-100-l.md", lens_feature("F-100", "backlog", "[x]"))
+    # backlog is exempt from resolution: /af:plan's copy-and-fill pass lands the doc
+    write(root, FEAT, lens_feature("F-100", "backlog", "[x]"))
     fnds, _ = checks.run_checks(root, mode="fast")
     assert not any(f.check in ("lenses", "schema") for f in fnds), fnds
 
-    # a path is not a basename: exact equality refuses separators and `..` —
-    # a doc sits where each traversal would land, so only the guard refuses it
+    # a path is not a slug: the schema rule refuses separators and `..` before any
+    # lookup — a doc sits where each traversal would land, and no lenses finding
+    # names either (check_lenses skips a feature whose lenses: has a schema error);
+    # the parser fails fast, so the first bad entry is the one named
     write(root, "docs/lenses/x.md", "---\nlens: x\n---\n")
     write(root, "docs/x.md", "---\nlens: x\n---\n")
     write(root, "docs/lenses/lenses/x.md", "---\nlens: x\n---\n")
-    write(root, "product/features/F-100-l.md",
-          lens_feature("F-100", "in-progress", '["../x", "lenses/x"]'))
-    fnds, _ = checks.run_checks(root, mode="fast")
-    assert sum(f.check == "lenses" for f in fnds) == 2
-    for f in (f for f in fnds if f.check == "lenses"):  # truthful: the doc exists, the slug is wrong
-        assert "is not a basename" in f.message and "has no docs/lenses" not in f.message, f.message
+    for entries in ('["../x", "lenses/x"]', '["lenses/x"]'):
+        write(root, FEAT, lens_feature("F-100", "in-progress", entries))
+        fnds, _ = checks.run_checks(root, mode="fast")
+        assert [f.message for f in fnds if f.check == "schema"] == [f"lenses[0]: {ENTRY_ERR}"]
+        assert not any(f.check == "lenses" for f in fnds), fnds
 
     # backend: the emitter renders the field and its own parser reads it back
     data = {"id": "F-101", "title": "t", "status": "backlog", "parent": None,
@@ -306,6 +314,180 @@ def test_lenses_field_resolves_fail_closed(tmp_path):
     # real repo, library-level: the field is optional — every feature validates
     feats, errs = spec.load_features(REPO)
     assert feats and not errs and all(spec.validate(f) == [] for f in feats)
+
+
+def one_feature(root, fid="F-100"):
+    return next(f for f in spec.load_features(root)[0] if f.id == fid)
+
+
+def test_default_lenses_resolve(tmp_path, capsys, monkeypatch):
+    """R7. Genuinely asserts: the set arithmetic (union first, then the drops;
+    three separators; inert drop; dedupe; owns.code: [] turns the defaults off
+    but keeps explicit adds); each bad entry shape and add+drop as its exact
+    schema error; the af.json override, its four refusals as ONE finding per
+    run with the defaults standing and no `../x` path joined, and a malformed
+    file raising nothing here; the exact seven and six no-doc findings; the
+    unfilled-specifics finding for a default and for an added slug, not for
+    backlog; a latin-1 doc as a finding; a schema-invalid lenses: skipped by
+    check_lenses; `af spec new` round-tripping both shapes; zero unfilled
+    findings over THIS repo's tree; cmd_lenses' six shapes, its parser's optional
+    ID and ONE subprocess row with the literal stdout. Cannot assert: that a session spawns the set
+    (R9). Breaks seen red: an early return on empty owns.code (the added
+    `data` lost); `set(base) | adds - drops` precedence (drops ignored);
+    LENS_OFF_RE accepting an empty reason; `re.match` on an int af.json
+    element (TypeError); cmd_lenses reading only effective_lenses' slugs (the
+    with-ID form silent on a bad af.json); the UTF-8 try dropped (traceback);
+    a loop over the defaults only (the added slug's placeholder unseen)."""
+    seven = sorted(checks.DEFAULT_LENSES)
+    r = mini_repo(tmp_path / "r", {"src/x.py": "x = 1\n"})
+    path = str(r / FEAT)
+
+    def load(lenses, status="in-progress", code="[src/x.py]"):
+        write(r, FEAT, lens_feature("F-100", status, lenses, code=code))
+        return one_feature(r)
+
+    def eff(lenses, **kw):
+        return checks.effective_lenses(r, load(lenses, **kw))
+
+    # the set arithmetic — union first, then the drops
+    slugs, origin, drops = eff(None)
+    assert slugs == seven and set(origin.values()) == {"project default"} and drops == []
+    assert eff("[]")[0] == seven
+    slugs, origin, _ = eff('["data"]')
+    assert slugs == sorted(seven + ["data"]) and origin["data"] == "added"
+    slugs, origin, _ = eff('["testing"]')  # a slug in both is `added`, still seven
+    assert slugs == seven and origin["testing"] == "added"
+    for sep in ("—", "-", "--"):
+        slugs, _, drops = eff(f'["type-safety: off {sep} shell-only diff"]')
+        assert slugs == sorted(set(seven) - {"type-safety"}), sep
+        assert drops == [("type-safety", "shell-only diff")], sep
+    assert eff('["ux-usability: off — n/a"]')[0] == seven  # a drop outside the base is inert
+    assert eff('["data", "data"]')[0] == sorted(seven + ["data"])  # duplicates dedupe
+    assert eff("[]", code="[]") == ([], {}, [])
+    assert eff('["data"]', code="[]")[:2] == (["data"], {"data": "added"})
+    assert checks.check_lenses(r, [one_feature(r)]) == [checks.Finding(
+        "lenses", path, "F-100: lens 'data' (added) has no docs/lenses/data.md")]
+
+    # the grammar's refusals, each the exact schema error through spec.validate
+    for bad in ('"Type Safety"', '"testing.md"', '"type-safety: off"', '"../x"', '"-x"',
+                '"type-safety: off — "', '"type-safety: off —  "'):
+        assert spec.validate(load(f"[{bad}]")) == [f"lenses[0]: {ENTRY_ERR}"], bad
+    assert spec.validate(load('["data", "data: off — x"]')) == [
+        "lenses: 'data' is both added and dropped"]
+
+    # no lens docs at all: the exact seven, then the exact six after a reasoned drop
+    def no_doc(slug):
+        return checks.Finding("lenses", path, f"F-100: lens '{slug}' (project default) "
+                              f"has no docs/lenses/{slug}.md")
+    assert checks.check_lenses(r, [load("[]")]) == [no_doc(s) for s in seven]
+    assert checks.check_lenses(r, [load('["security: off — read-only tool"]')]) == [
+        no_doc(s) for s in seven if s != "security"]
+
+    # unfilled ## Project specifics: a default's doc for an active feature, not backlog
+    for slug in seven:
+        write(r, f"docs/lenses/{slug}.md", f"---\nlens: {slug}\n---\n")
+    write(r, "docs/lenses/security.md", "---\nlens: security\n---\n## Project specifics\n"
+          f"- assets: {PLACEHOLDER}\n")
+    assert checks.check_lenses(r, [load("[]")]) == [checks.Finding(
+        "lenses", path,
+        "F-100: lens 'security' has unfilled ## Project specifics in docs/lenses/security.md")]
+    assert checks.check_lenses(r, [load("[]", status="backlog")]) == []
+    # the same for an ADDED slug on a feature that owns no code
+    write(r, "docs/lenses/data.md", f"---\nlens: data\n---\n- stores: {PLACEHOLDER}\n")
+    assert checks.check_lenses(r, [load('["data"]', code="[]")]) == [checks.Finding(
+        "lenses", path,
+        "F-100: lens 'data' has unfilled ## Project specifics in docs/lenses/data.md")]
+    # a doc that is not UTF-8 is a finding, never a traceback
+    (r / "docs" / "lenses" / "data.md").write_bytes(b"---\nlens: data\n---\n\xe9\n")
+    assert checks.check_lenses(r, [one_feature(r)]) == [checks.Finding(
+        "lenses", path, "F-100: lens 'data': docs/lenses/data.md is not readable as UTF-8")]
+    # a schema-invalid lenses: is check_schema's alone — skipped here, no path joined
+    load('["../x"]')
+    fnds, _ = checks.run_checks(r, mode="fast")
+    assert [f.message for f in fnds if f.check == "schema"] == [f"lenses[0]: {ENTRY_ERR}"]
+    assert not any(f.check == "lenses" for f in fnds), fnds
+
+    # product/af.json `lenses`: the override, then its refusals — one finding per run,
+    # the defaults standing, and never a path joined from the bad value
+    a = mini_repo(tmp_path / "a", {
+        "src/x.py": "x = 1\n", FEAT: lens_feature("F-100", "in-progress", None, "[src/x.py]"),
+        "product/features/F-101-m.md": lens_feature("F-101", "shipped", None, "[src/x.py]")})
+    write(a, "product/af.json", '{"lenses": ["testing"]}')
+    assert checks.project_defaults(a) == (["testing"], [])
+    assert checks.effective_lenses(a, one_feature(a))[0] == ["testing"]
+    for value, found in (('"testing"', "'testing'"), ("[]", "[]"), ('["../x"]', "'../x'"),
+                         ("[1]", "1")):
+        write(a, "product/af.json", '{"lenses": %s}' % value)
+        expect = checks.Finding("lenses", "product/af.json", f"{LIST_ERR} (got {found})")
+        assert checks.project_defaults(a) == (list(checks.DEFAULT_LENSES), [expect]), value
+        fnds = checks.check_lenses(a, spec.load_features(a)[0])
+        assert fnds.count(expect) == 1 and len(fnds) == 15, value  # one + seven per feature
+        assert not any("../x" in f.message for f in fnds if f != expect), value
+    write(a, "product/af.json", "{not json")
+    assert checks.project_defaults(a) == (list(checks.DEFAULT_LENSES), [])
+    write(a, "product/af.json", "[]")  # a non-object root: defaults, no traceback
+    assert checks.project_defaults(a) == (list(checks.DEFAULT_LENSES), [])
+    write(a, "product/af.json", '{"lenses": null}')  # null = absent, as the gate reads it
+    assert checks.project_defaults(a) == (list(checks.DEFAULT_LENSES), [])
+
+    # af spec new renders both entry shapes verbatim and its own parser reads them back
+    n = mini_repo(tmp_path / "n", {})
+    (n / "in.json").write_text(json.dumps({
+        "id": "F-101", "title": "t", "why": "w", "lenses": ["data", "type-safety: off — x"],
+        "owns": {"code": [], "tests": [], "docs": []},
+        "requirements": [{"must": "m", "test": "true"}]}), encoding="utf-8")
+    monkeypatch.chdir(n)
+    assert specgen.run(argparse.Namespace(spec_command="new", json="in.json",
+                                          harvest=False)) == 0
+    capsys.readouterr()
+    minted = one_feature(n, "F-101")
+    assert minted.lenses == ["data", "type-safety: off — x"] and spec.validate(minted) == []
+
+    # dogfood: this repo's effective lens docs carry no unfilled specifics
+    assert not [f for f in checks.check_lenses(REPO, spec.load_features(REPO)[0])
+                if "unfilled" in f.message]
+
+    # cmd_lenses: the one read path, both forms failing closed on a bad af.json; the
+    # parser row pins the optional ID — the no-ID form is the spec interview's read path
+    assert cli.build_parser().parse_args(["spec", "lenses"]).id is None
+    assert cli.build_parser().parse_args(["spec", "lenses", "F-001"]).id == "F-001"
+
+    def lenses_cmd(root, fid=None):
+        monkeypatch.chdir(root)
+        code = specgen.run(argparse.Namespace(spec_command="lenses", id=fid))
+        out, err = capsys.readouterr()
+        return code, out, err
+    c = mini_repo(tmp_path / "c", {
+        "src/x.py": "x = 1\n", FEAT: lens_feature("F-100", "in-progress", None, "[src/x.py]"),
+        "product/features/F-101-m.md": lens_feature("F-101", "backlog", "[]"),
+        "product/features/F-102-n.md": lens_feature("F-102", "backlog", '["../x"]')})
+    assert lenses_cmd(c) == (0, "\n".join(checks.DEFAULT_LENSES) + "\n", "")
+    assert lenses_cmd(c, "F-101") == (0, "", "")  # owns.code: [], no entries
+    code, out, err = lenses_cmd(c, "F-102")
+    assert (code, out) == (1, "") and f"lenses[0]: {ENTRY_ERR}" in err
+    code, out, err = lenses_cmd(c, "F-999")
+    assert (code, out) == (1, "") and err.startswith("af spec: unknown id F-999")
+    write(c, "product/af.json", '{"lenses": ["testing", "data"]}')  # a valid override
+    assert lenses_cmd(c) == (0, "testing\ndata\n", "")  # af.json order, not the constant
+    assert lenses_cmd(c, "F-100") == (0, "data  project default\ntesting  project default\n", "")
+    write(c, "product/af.json", '{"lenses": []}')
+    code, out, err = lenses_cmd(c)
+    assert (code, out) == (1, "") and f"{LIST_ERR} (got [])" in err
+    write(c, "product/af.json", '{"lenses": "testing"}')
+    code, out, err = lenses_cmd(c, "F-100")
+    assert (code, out) == (1, "") and f"{LIST_ERR} (got 'testing')" in err
+
+    # ONE subprocess row: the literal stdout every altitude reads
+    s = mini_repo(tmp_path / "s", {
+        "src/x.py": "x = 1\n", "product/features/F-001-s.md": lens_feature(
+            "F-001", "backlog", '["data", "type-safety: off — shell-only"]', "[src/x.py]")})
+    p = subprocess.run([sys.executable, str(REPO / "bin" / "af"), "spec", "lenses", "F-001"],
+                       cwd=s, capture_output=True, text=True, timeout=60)
+    assert (p.returncode, p.stdout) == (0, (
+        "code-quality  project default\ndata  added\nperformance  project default\n"
+        "resilience  project default\nsecurity  project default\n"
+        "simplicity  project default\ntesting  project default\n"
+        "off: type-safety — shell-only\n")), p.stderr
 
 
 def agent(name):

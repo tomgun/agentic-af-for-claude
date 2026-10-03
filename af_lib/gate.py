@@ -100,7 +100,7 @@ def _features_at(root, rev):
             errors.append((path, err))
             continue
         feats[path] = (spec.Feature(path=path, raw=data,
-                                    **{k: data.get(k) for k in spec._FIELDS}), text)
+                                    **{k: data.get(k) for k in spec.FIELDS}), text)
     return feats, errors
 
 
@@ -238,12 +238,15 @@ def _wip_limit(root, head, touched, decisions, findings) -> int:
             wl = data.get("wip_limit") if isinstance(data, dict) else None
             mode = data.get("mode") if isinstance(data, dict) else None
             phase = data.get("phase") if isinstance(data, dict) else None
+            lenses = data.get("lenses") if isinstance(data, dict) else None
             ok = (isinstance(data, dict) and data
-                  and set(data) <= {"wip_limit", "mode", "phase"})
+                  and set(data) <= {"wip_limit", "mode", "phase", "lenses"})
             if wl is not None and (isinstance(wl, bool)
                                    or not isinstance(wl, int) or wl < 1):
                 ok = False
             if mode is not None and mode not in MODES:
+                ok = False
+            if lenses is not None and spec.validate_lens_list(lenses) is not None:
                 ok = False
             if phase is not None and not phase_valid(phase):
                 ok = False
@@ -251,6 +254,7 @@ def _wip_limit(root, head, touched, decisions, findings) -> int:
                 findings.append(Finding("wip_limit", AF_JSON,
                                         'schema: optional "wip_limit" (int >= 1) '
                                         'and/or "mode" (' + "|".join(MODES) + ') '
+                                        'and/or "lenses" (non-empty list of slugs) '
                                         'and/or "phase" (' + "|".join(PHASES) + ")"))
             elif isinstance(wl, int) and not isinstance(wl, bool):
                 limit = wl

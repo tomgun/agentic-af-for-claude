@@ -126,6 +126,10 @@ def build_parser() -> argparse.ArgumentParser:
     evo.add_argument("id", metavar="F-NNN", help="existing feature id")
     evo.add_argument("--discovered", required=True, metavar="TEXT",
                      help="one-line finding (newlines refused)")
+    lns = ssub.add_parser("lenses", help="print the effective lens set (F-023): the project "
+                                         "defaults, or with an ID `<slug>  project default|"
+                                         "added` per lens and `off: <slug> — <reason>` per drop")
+    lns.add_argument("id", nargs="?", metavar="F-NNN", help="existing feature id")
     sp.set_defaults(func=cmd_spec)
     bl = sub.add_parser("backlog", help="deterministic BACKLOG.md backend "
                                         "(F-010): sweep stale Queue entries, "

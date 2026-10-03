@@ -9,7 +9,7 @@ REPO = Path(__file__).resolve().parents[1]
 AF = REPO / "bin" / "af"
 sys.path.insert(0, str(REPO))
 
-from tests.test_checks import feature, mini_repo, write  # noqa: E402
+from tests.test_checks import feature, lens_docs, mini_repo, write  # noqa: E402
 
 
 def run_af(cwd, *args):
@@ -32,6 +32,7 @@ def green_repo(tmp_path):
         "product/features/F-101-i.md": feature(
             "F-101", "in-progress", code="[src/app.py]", tests="[tests/test_app.py]",
             docs="[docs/app.md]", reqs=[("R1", "works", "true")])})
+    lens_docs(root)  # F-101 owns code: its default lens set must resolve (F-023 R7)
     git(root, "init", "-q")
     git(root, "add", "-A")
     git(root, "-c", "user.email=t@example.com", "-c", "user.name=t",
@@ -70,12 +71,12 @@ def test_modes_and_ci_workflow(tmp_path):
 
     # red fixture: shipped feature with a failing requirement test —
     # --fast exits 0 (no test execution), --all exits 1 with the finding
-    red = mini_repo(tmp_path / "red", {
+    red = lens_docs(mini_repo(tmp_path / "red", {
         "src/app.py": "app = 1\n", "tests/test_app.py": "def test_app(): pass\n",
         "docs/app.md": "app\n",
         "product/features/F-200-s.md": feature(
             "F-200", "shipped", code="[src/app.py]", tests="[tests/test_app.py]",
-            docs="[docs/app.md]", reqs=[("R1", "broken", "false")])})
+            docs="[docs/app.md]", reqs=[("R1", "broken", "false")])}))
     assert run_af(red, "check", "--fast").returncode == 0
     p = run_af(red, "check", "--all")
     assert p.returncode == 1
@@ -83,10 +84,10 @@ def test_modes_and_ci_workflow(tmp_path):
 
     # --changed scoping: a red feature IN the changed set fails; a committed
     # red feature outside the changed set is scoped OUT (unscoped --all = the wall)
-    sc = mini_repo(tmp_path / "scoped", {
+    sc = lens_docs(mini_repo(tmp_path / "scoped", {
         "src/ok.py": "ok = 1\n",
         "product/features/F-300-g.md": feature(
-            "F-300", "in-progress", code="[src/ok.py]", reqs=[("R1", "ok", "true")])})
+            "F-300", "in-progress", code="[src/ok.py]", reqs=[("R1", "ok", "true")])}))
     git(sc, "init", "-q")
     git(sc, "add", "-A")
     git(sc, "-c", "user.email=t@example.com", "-c", "user.name=t", "commit", "-qm", "i")
@@ -144,11 +145,12 @@ def test_init_subcommand_smoke(tmp_path):
 
 
 def test_spec_subcommand_registration(tmp_path):
-    # F-008 co-change: the spec subparser group registers with its three verbs
+    # F-008 co-change: the spec subparser group registers with its three verbs;
+    # F-023 co-change: `lenses` (the effective lens set) is the fourth
     p = subprocess.run([str(AF), "spec", "--help"], cwd=tmp_path,
                        capture_output=True, text=True, timeout=60)
     assert p.returncode == 0
-    for verb in ("next-id", "new", "evolve"):
+    for verb in ("next-id", "new", "evolve", "lenses"):
         assert verb in p.stdout
     # F-024 co-change: the graduating phase's mint flag is on the `new` surface
     assert " --harvest " in subprocess.run([str(AF), "spec", "new", "--help"], cwd=tmp_path,
