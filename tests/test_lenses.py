@@ -1,10 +1,11 @@
-"""F-023 R1-R4, R6, R7: specialist lenses — project-owned lens docs under
+"""F-023 R1-R4, R6-R8: specialist lenses — project-owned lens docs under
 docs/lenses/, the optional `lenses:` frontmatter field, the project default set
 and its reasoned drops, the fail-closed resolution check, the one parameterised
-specialist agent, the four altitudes wired as content, and the simplicity /
-code-quality split. R2 and R7 exercise code (af_lib.spec / specgen / checks) in
-tmp_path mini-repos and, on the real repo, library-level only. R1, R3, R4 and
-R6 are labeled content TRIPWIRES (the F-016/F-018 pattern): doc shape,
+specialist agent, the four altitudes wired as content and reading the effective
+set, and the simplicity / code-quality split. R2 and R7 exercise code
+(af_lib.spec / specgen / checks) in tmp_path mini-repos and, on the real repo,
+library-level only. R1, R3, R4, R6 and R8 are labeled content TRIPWIRES (the
+F-016/F-018 pattern): doc shape,
 frontmatter, and substring presence — never prose-quality grading, never a
 claim that a session obeys them. Whether a planner LOADS a lens doc, a
 specialist actually REVIEWS through it, or a verifier CITES a lens concept is
@@ -257,6 +258,7 @@ FEAT = "product/features/F-100-l.md"
 ENTRY_ERR = "must be a slug or '<slug>: off — <reason>'"
 LIST_ERR = "lenses: must be a non-empty list of slugs"
 PLACEHOLDER = "<fill at the first /af:plan>"
+LABELS = ("(project default)", "(added)")  # the spawn-prompt spelling of the CLI's second column
 
 
 def test_lenses_field_resolves_fail_closed(tmp_path):
@@ -586,9 +588,9 @@ def surface(*rel):
 
 def test_altitudes_wired():
     """R4. Genuinely asserts: the planning skill loads lens docs, requires
-    the self-report, seats specialists in the same parallel message, names
-    >3 lenses a tradeoff, exempts lens docs from staleness and keeps F-022's
-    accepting-set literal; the retired `--panel` literal is gone from every
+    the self-report, seats specialists in the same parallel message, exempts
+    lens docs from staleness and keeps F-022's accepting-set literal; the
+    retired `--panel` literal is gone from every
     router, skill and doc surface; the implementing template carries ONE
     indented Feature lenses line while its pinned counts hold (five inputs,
     ten code-quality lines, five security lines, one for-depth heading); the
@@ -597,9 +599,10 @@ def test_altitudes_wired():
     best-effort label and amended flip wording present; the completing skill
     places the specialist diff panel before the verifier and the done router
     names it; /af:auto's stop and the lens review share ONE bullet; the
-    spec-writing skill asks the lens question, recommends `testing` and
-    carries `lenses` in its JSON handoff; the three workflow rows name the
-    step. Cannot assert: any of it fires (R5). Breaks seen red: the
+    spec-writing skill asks the lens question and carries `lenses` in its
+    JSON handoff; the three workflow rows name the step. The default set and
+    the copy-the-starter rule are R8's node — one owner per pin. Cannot
+    assert: any of it fires (R5). Breaks seen red: the
     completing skill and done router without the panel (unit-6 baseline);
     `--panel` re-inserted into docs/workflow.md; the auto bullet's
     `STOP THE RUN` moved to the next paragraph; the Feature lenses line
@@ -609,8 +612,7 @@ def test_altitudes_wired():
 
     p = ws(surface("skills", "planning", "SKILL.md"))
     for pin in ("`docs/lenses/<slug>.md`", "### Lens self-report",
-                "one `specialist`", "SAME parallel message",
-                "More than three matched lenses", "`r<N>-<slug>-k`",
+                "one `specialist`", "SAME parallel message", "`r<N>-<slug>-k`",
                 "`r2-simplicity-1`", "exempt from the 90-day",
                 "critic and every specialist reviewer "
                 "`shippable | shippable-once-fixed`, advocate `yes | qualified yes`"):
@@ -660,7 +662,7 @@ def test_altitudes_wired():
 
     raw = surface("skills", "spec-writing", "SKILL.md")
     s = ws(raw)
-    assert "**Lenses**" in s and "recommend `testing`" in s and "`owns.tests` is non-empty" in s
+    assert "**Lenses**" in s
     handoff = re.search(r"```json\n(.*?)```", raw, re.S).group(1)
     assert '"lenses"' in handoff
 
@@ -669,3 +671,53 @@ def test_altitudes_wired():
     assert "lenses" in rows['| `/af:spec` or `/af:spec "an idea"`']
     assert "Lens-Review:" in rows["| `/af:build F-NNN`"]
     assert "`specialist`" in rows["| `/af:done F-NNN`"]
+
+
+def test_altitudes_consume_effective_set():
+    """R8. Genuinely asserts what R8 ADDS over R4, as a labeled content
+    tripwire: the spec-writing lens step reads the default set through
+    `./bin/af spec lenses` with no ID, asks for drops as `<slug>: off —
+    <reason>` and no longer caps at `≤3` or recommends `testing`; the
+    planning skill resolves the set with `./bin/af spec lenses <ID>`, copies
+    a missing starter from the plugin and resets its specifics to the
+    placeholder, labels the origin `(project default)` and no longer carries
+    the more-than-three tradeoff sentence; the implementing template's
+    Feature lenses line and the completing skill's 2b read the effective set
+    and their spawn prompts carry the origin label; the specialist, critic,
+    advocate and ARCHITECTURE_PRINCIPLES name the effective set. The
+    commands/plan.md, commands/spec.md and docs/workflow.md rows land with
+    those files (plan Commit 4b). Cannot assert: a session spawns seven, fills
+    or resets specifics (R9). Breaks seen red: every surface at the
+    pre-Commit-4 text (`matched lens`, `≤3`, `lenses:` match)."""
+    from tests.test_build_command import template
+
+    raw = surface("skills", "spec-writing", "SKILL.md")
+    s = ws(raw)
+    assert "`<slug>: off — <reason>`" in s
+    assert "`./bin/af spec lenses`" in s  # the no-ID form: the code span closes at once
+    assert "≤3" not in raw and "recommend `testing`" not in s
+
+    p = ws(surface("skills", "planning", "SKILL.md"))
+    assert checks.LENS_PLACEHOLDER == PLACEHOLDER  # one literal: the gate's and the skill's
+    for pin in ("`./bin/af spec lenses <ID>`",
+                '`"${CLAUDE_PLUGIN_ROOT}"/docs/lenses/<slug>.md`', f"`{PLACEHOLDER}`", *LABELS):
+        assert pin in p, pin
+    assert ("More than three matched lenses is a named tradeoff line in the "
+            "plan, never a silent load") not in p
+
+    lens = [ln for ln in template().splitlines() if "Feature lenses" in ln][0]
+    assert "effective" in lens and "`./bin/af spec lenses <ID>`" in lens, lens
+    assert "`<slug>  project default|added` row" in lens  # the all-dropped boundary omits the line
+    i = ws(surface("skills", "implementing", "SKILL.md"))
+    unit = i[i.index("One specialist per effective lens"):i.index("A missing or malformed verdict")]
+    assert "spec lenses <ID>" in unit and all(lab in unit for lab in LABELS), unit[:300]
+
+    c = ws(surface("skills", "completing", "SKILL.md"))
+    panel = c[c.index("Specialist diff panel"):c.index("Manual re-verification")]
+    assert "effective" in panel and "`./bin/af spec lenses <ID>`" in panel
+    assert all(lab in panel for lab in LABELS)
+
+    assert "project default" in ws(agent("specialist"))
+    for name in ("critic", "advocate"):
+        assert "effective set" in ws(agent(name)), name
+    assert "effective set" in ws(surface("docs", "ARCHITECTURE_PRINCIPLES.md"))

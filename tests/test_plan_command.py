@@ -202,7 +202,7 @@ def test_specialists_join_default_panel():
     # R5: the router states that specialist reviewers are selected by the
     # feature file's `lenses:` field, join alongside the default panel and
     # never replace it, and that no flag selects them; the skill seats one
-    # specialist per matched lens in the same disposition table. The retired
+    # specialist per effective lens in the same disposition table. The retired
     # persona flag is absent from both surfaces (the full sweep across
     # CLAUDE.md, commands/, skills/, docs/ is F-023's node). Whether a real
     # run spawns them is F-023's checkpoint, never a pytest claim.
@@ -214,7 +214,7 @@ def test_specialists_join_default_panel():
     assert "there is no flag" in r
     assert "--panel" not in r
     s = ws(SKILL)
-    assert "one `specialist` subagent per matched lens" in s
+    assert "one `specialist` subagent per effective lens" in s
     assert "`<slug>-1..n`" in s
     assert "same disposition table" in s
     assert "--panel" not in s

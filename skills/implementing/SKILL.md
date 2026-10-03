@@ -57,7 +57,7 @@ Security lenses — apply while coding; for depth, each names docs/SECURITY_PRIN
   - Injection awareness: parameterized queries and context-aware escaping wherever untrusted data meets an interpreter — SQL, shell, HTML, paths (docs/SECURITY_PRINCIPLES.md)
   - Least privilege: request the minimum token scope, file permission, or access that works; broadening one is a reported, logged decision (docs/SECURITY_PRINCIPLES.md)
   - Dependency risk: pin versions and treat the lockfile diff as part of the change; report any new dependency added (docs/SECURITY_PRINCIPLES.md)
-  Feature lenses (the feature's lenses: field; omit this line when the field is empty or absent): <the ## Code-time lines of each matched docs/lenses/<slug>.md, verbatim, indented under this line>
+  Feature lenses (the feature's effective lens set — `./bin/af spec lenses <ID>`; omit this line when the field is empty or absent on a feature that owns no code, or whenever that command prints no `<slug>  project default|added` row): <the ## Code-time lines of each effective docs/lenses/<slug>.md, verbatim, indented under this line>
 If the unit is ambiguous or the plan conflicts with reality, STOP and
 report the question — never guess (the session escalates via blocked:).
 ```
@@ -126,7 +126,7 @@ Test where testable: write the failing test, run it red, then make it green — 
 ## The loop contract (pinned lines full-line identical to the router)
 
 Per unfinished plan batch: spawn ONE fresh implementer subagent, verify,
-run the lens review below when `lenses:` is set, then propose the batch
+run the lens review below when the effective lens set is non-empty, then propose the batch
 commit to the human — every commit is proposed for approval, none is made
 without it. Resume state is derived from git, never session memory.
 
@@ -144,10 +144,13 @@ is this unit's changes: fix your diff, never another feature's files.
 
 Lens review: one specialist (target: diff) per matched lens after a green verify, before the commit is proposed — one fix iteration, then the human decides.
 
-Only when the feature's `lenses:` field is non-empty — a feature naming no
-lenses spawns no specialist and goes straight to the commit proposal. Spawn
-the matched specialists IN PARALLEL, foreground, each with the feature file,
-the plan file, `docs/lenses/<slug>.md` and the working tree to review —
+One specialist per effective lens — `./bin/af spec lenses <ID>`, the same
+set the plan panel sat; a feature whose set is empty spawns no specialist
+and goes straight to the commit proposal. Spawn them IN PARALLEL,
+foreground, each spawn prompt carrying `lens: <slug> (project default)` or
+`lens: <slug> (added)` — the planning skill's label, from the `./bin/af spec
+lenses <ID>` row — plus the feature file, the plan file, `docs/lenses/<slug>.md` and the working tree
+to review —
 `git diff HEAD` plus untracked paths from `git status --porcelain`, which it
 reads itself. A missing or malformed verdict line counts as `reject`. Any
 `reject` → ONE lens-fix iteration: a fresh fix subagent with the
@@ -164,7 +167,7 @@ specialist matches; a bare override naming no finding suppresses nothing);
 or defer — `… --discovered "lens <slug> deferred: \"<finding text>\" —
 <where it lands>"`. The batch commit carries one trailer
 `Lens-Review: <slug>=<approve|fixed|overridden|deferred>[, …]`, absent when
-the feature names no lenses, each value that lens's verdict on the FINAL
+the effective set is empty, each value that lens's verdict on the FINAL
 diff (`fixed` = rejected once, approved after the fix). Honest label: no
 gate checks the trailer's presence or format — best-effort session
 behaviour, proven once by the activation checkpoint, with a named promotion
