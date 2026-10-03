@@ -10,18 +10,19 @@ Its fail-soft counterpart, the derived `af status` dashboard, is specified in [s
 `bin/af` also carries the `af spec` subcommand group — the deterministic backend for
 spec elicitation (ID minting, feature-file rendering, dated `[Discovered]` appends; F-008-owned).
 
-The wall is **phase-aware** (F-020). The repo's lifecycle phase is the optional `"phase"`
-key of `product/af.json`, read by the one reader `af_lib.init.read_phase`: an absent file
-or key is the formal phase (`"formal"` is never a valid value), `"discovery"` is the
-prototype phase described in [adoption](adoption.md), and anything else — unparseable
-JSON, a non-object, an unknown value — is INVALID. The phase reshapes which checks run,
-never how a check judges.
+The wall is **phase-aware** (F-020, F-024). The repo's lifecycle phase is the optional
+`"phase"` key of `product/af.json`, read by the one reader `af_lib.init.read_phase`: an
+absent file or key is the formal phase (`"formal"` is never a valid value), `"discovery"`
+is the prototype phase described in [adoption](adoption.md), `"graduating"` is the
+hardening phase between the two ([adoption](adoption.md), "Graduating"), and anything
+else — unparseable JSON, a non-object, an unknown value — is INVALID. The phase reshapes
+which checks run, never how a check judges.
 
 ## Checks and status scoping
 
 | Check | What it verifies | Scoping |
 |---|---|---|
-| `phase` | `product/af.json`, when present, parses as an object whose `phase` (if any) is `discovery`; an INVALID file is the finding `product/af.json: unparseable or unknown phase — fix the file` in **every** phase, after which the formal checks run unchanged — routed as the strict phase, never silently. In the **discovery phase** every `product/features/**/*.md`, parsed or not, is a finding naming that file and `./bin/af init --graduate` (specs begin at graduation); zero feature files is the healthy state and reports `ok (0 features, …)`. With `--gate` the discovery phase runs the `trace` check below in place of every formal gate leg | repo-global; replaces the vacuous-gate half of `schema` in discovery |
+| `phase` | `product/af.json`, when present, parses as an object whose `phase` (if any) is `discovery` or `graduating` (`af_lib.init.PHASES`); an INVALID file is the finding `product/af.json: unparseable or unknown phase — fix the file` in **every** phase, after which the formal checks run unchanged — routed as the strict phase, never silently. In the **discovery phase** every `product/features/**/*.md`, parsed or not, is a finding naming that file and `./bin/af init --graduate` (specs begin at graduation); zero feature files is the healthy state and reports `ok (0 features, …)`. With `--gate` the discovery phase runs the `trace` check below in place of every formal gate leg. The **graduating phase** runs every formal check — the wall, the gate, `budgets` — exactly as the formal phase: a feature file is never a finding there, zero feature files is. Readers of the key: `af init --graduate` dispatches on it (the opening in discovery, the finish in graduating), `af spec new` and `af status` read it, and the gate validates its value (its af.json schema finding ends `and/or "phase" (discovery\|graduating)`) | repo-global; replaces the vacuous-gate half of `schema` in discovery |
 | `trace` | discovery phase, `--gate` only (F-020 R12): a range that adds, modifies, renames or deletes any tracked path outside `product/`, `.github/`, `.claude/`, `.githooks/`, `bin/`, `af_lib/`, `CLAUDE.md` and `.gitignore` must also add or modify a `product/plans/YYYY-MM-DD-proto-<slug>.md` or `product/decisions/LOG.md` in the same range; otherwise one finding — `trace: <path>: untraced source change in discovery — …` — naming the first untraced path (sorted) and the two files that would satisfy it. Docs, tests, configs and lockfiles are source on purpose (landed = traced, no carve-outs to argue about); a non-proto file under `product/plans/` is no trace, nor is a deleted proto-plan; a pure rename counts its old path as a deletion, so `git mv src/x.py bin/x.py` is still a source change. The range (`BASE...HEAD` or `staged`, the index), the unborn-HEAD pass and the fail-closed error path are the plumbing — [gates](gates.md#discovery-phase-the-trace-check); its callers, the discovery pre-commit hook and CI step, are in [adoption](adoption.md) | discovery phase + `--gate`; the pure classifier is `af_lib.checks.untraced`, the range and index plumbing `af_lib.gate._trace` |
 | `schema` | every `product/features/**/*.md` parses (parse errors are findings) and validates against [spec-format](spec-format.md); errors name path + field. In the formal phase zero feature files / missing `product/features` is itself a finding — the gate never passes vacuously | all files; the vacuous-gate check is repo-global |
 | `duplicate_id` | feature IDs unique repo-wide | repo-global |

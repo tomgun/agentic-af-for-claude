@@ -1,5 +1,5 @@
 ---
-summary: "af init — one-command adoption: the 10 idempotent steps, adopter mode, baseline semantics, plugin reference, vendoring/upgrade contract, self-verified activation; the discovery phase (--discovery, --test, --setup) and graduation (--graduate) — the prototype-first lifecycle"
+summary: "af init — one-command adoption: the 10 idempotent steps, adopter mode, baseline semantics, plugin reference, vendoring/upgrade contract, self-verified activation; the discovery phase (--discovery, --test, --setup), the graduating phase it opens and the finish that closes it (--graduate, twice) — the prototype-first lifecycle"
 ---
 
 # Adopting af (`af init`)
@@ -15,8 +15,9 @@ code is the self-verify verdict: 0 means the wiring demonstrably fires.
 A repo that is still a prototype starts in the **discovery phase** instead
 (`af init --discovery`, the last section of this page): no specs, no owns gates, a
 CI running the project's tests, one wall — the trace check, in a pre-commit hook and
-in CI — and one command — `af init --graduate` — to arrive at the formal
-adoption below when the product turns real.
+in CI — and one command — `af init --graduate` — that opens the **graduating
+phase** when the product turns real and, run again once every feature is shipped or
+retired and watched, finishes it into the formal adoption below.
 
 ## Greenfield walkthrough (brand-new repo)
 
@@ -148,8 +149,9 @@ lenses), and one wall: the **trace check** — a commit or range that changes
 source must also add or change a proto-plan or the LOG — run by a pre-commit hook
 and by the CI job that runs the project's tests. The phase is one
 committed fact — `"phase": "discovery"` in `product/af.json` (an absent key IS
-the formal phase; `"formal"` is never a value) — read by `af check`, `af status`
-and the gate's schema check through the one reader `af_lib.init.read_phase`.
+the formal phase; `"formal"` is never a value; `"graduating"` is the one other
+value, [below](#graduating)) — read through the one reader
+`af_lib.init.read_phase` ([checks](checks.md), `phase`).
 
 ### How it works: from a plain request to a traced commit
 
@@ -322,31 +324,44 @@ resolves it — `Open for you` on the dashboard is the discovery phase's
 
 ### Graduating
 
-One human decision turns the prototype into a product. Run it as the **first
-commit of a fresh branch off `main`**, so the baseline it mints (= that `main`
-tip) is an ancestor of the graduation PR's base; a baseline minted after other
-branch commits is the gate's "baseline set inside the range" finding — surfaced,
-not special-cased.
+One human decision turns the prototype into a product — graduation hardens the
+prototype through the backlog. `af init --graduate` is one command with two
+meanings, dispatched on the phase it reads: in a discovery repo it is the
+**opening** (this section), which moves the repo into the committed **graduating
+phase**; in a graduating repo it is the **finish** ([below](#finishing)), which
+drops the phase only when every feature is shipped or retired and no shipped
+feature is unwatched.
+
+Run the opening as the **first commit of a fresh branch off `main`**, so the
+baseline it mints (= that `main` tip) is an ancestor of the graduation PR's base;
+a baseline minted after other branch commits is the gate's "baseline set inside
+the range" finding — surfaced, not special-cased.
 
 ```
 git switch -c graduate main
 ./bin/af init --graduate
-git add -A && git commit -m "graduate: discovery → formal"
-# next: /af:spec --harvest, then /af:done --harvest, then open the PR
+git add -A && git commit -m "graduate: discovery → graduating"
+# next: /af:spec --harvest, then /af:done --harvest, then open the PR;
+#       /af:build or /af:auto over the hardening queue; finish: ./bin/af init --graduate
 ```
 
-Refused before any write (`error:` + exit 1; the repo stays in discovery, so a
-fixed repo graduates on the rerun): `product/af.json` unparseable or carrying an
-unknown phase; not in the discovery phase; any feature file present (remove or
-relocate it); an af block in CLAUDE.md that is neither the verbatim 5-line
-discovery block nor absent (restore it or delete the block); no commits yet
-(`commit the prototype, then rerun ./bin/af init --graduate`).
+Refused before any write (`error:` + exit 1 on stderr; the repo stays where it
+was, so a fixed repo graduates on the rerun): `error: product/af.json is
+unparseable or carries an unknown phase — fix the file; af init wrote nothing`;
+`error: not in the discovery or graduating phase — nothing to graduate or finish;
+af init wrote nothing` (a formal repo — absent file or absent key); in a discovery
+repo additionally any feature file present (`error: feature files exist in a
+discovery repo — remove or relocate them, then rerun`), an af block in CLAUDE.md
+that is neither the verbatim 5-line discovery block nor absent (`error: the af
+block in CLAUDE.md was edited — restore the 5-line discovery block or delete the
+af block, then rerun`) and no commits yet (`error: no commits yet — commit the
+prototype, then rerun ./bin/af init --graduate`).
 
 | # | Step | What happens |
 |---|---|---|
-| 1 | interruption note | `note: if interrupted after this point, finish with ./bin/af init` — once the key is gone `--graduate` refuses, and the formal, idempotent `af init` completes a half-graduated repo |
-| 2 | phase | `phase` is dropped from `product/af.json`; a file left `{}` is deleted (`did: product/af.json (phase dropped — file removed, no keys left)`); a `mode` survives alone |
-| 3 | decision line | `product/decisions/LOG.md` gains `- <date> [graduate] discovery → formal; baseline <sha12>; harvest next (/af:spec --harvest, then /af:done --harvest); the graduation PR carries every harvested feature — logged exception to one-feature-one-PR (F-020)` — the gate's decisions-line rule for af.json/baseline.json changes, satisfied structurally |
+| 1 | interruption note | `note: if interrupted after this point, rerun ./bin/af init (completes the opening's formal steps)` — the graduating phase is formal to plain `af init`, so its idempotent steps complete a half-opened repo; a rerun of `--graduate` is also a supported recovery ([Finishing](#finishing), step 1) |
+| 2 | phase | `product/af.json` gains `"phase": "graduating"` (`did: product/af.json phase = graduating`); a `mode` survives beside it (`{"mode": "visionary", "phase": "graduating"}`) and the file is never removed here — the key stays on, read through the one reader `af_lib.init.read_phase` ([checks](checks.md), `phase`) |
+| 3 | decision line | `product/decisions/LOG.md` gains `- <date> [graduate] discovery → graduating; baseline <sha12>; harvest next (/af:spec --harvest, then /af:done --harvest); the graduation PR carries every harvested feature — logged exception to one-feature-one-PR (F-020); finish: ./bin/af init --graduate once every feature is shipped or retired and watched (F-024)` (`did: product/decisions/LOG.md (+1 [graduate] line)`) — the gate's decisions-line rule for af.json/baseline.json changes, satisfied structurally |
 | 4 | CLAUDE.md | the discovery block is replaced by the formal 5 lines (`did: CLAUDE.md (discovery block → formal block)`); an absent block gets the formal one in step 7 |
 | 5 | ci.yml | BOTH paths below |
 | 6 | pre-commit hook | the same two paths: an init-owned discovery hook (every byte the discovery template) is overwritten with the formal pre-commit (`did: .githooks/pre-commit (discovery trace hook → formal wall)`); any other content is left untouched, the formal hook is staged as `.githooks/pre-commit.new` and init prints `todo: apply .githooks/pre-commit.new — the formal pre-commit runs af check --fast --changed`. The formal self-verify then executes the hook left in place — one that still runs `--gate staged` fails there (`--gate range must be BASE...HEAD`) and init exits 1 until the `.new` is applied. No hook (a repo from before the trace wall) → step 7 writes it |
@@ -376,13 +391,62 @@ over). Two paths:
    "init never overwrites", with two instances: this ci.yml and the discovery
    pre-commit hook (step 6).
 
-Then the harvest: `/af:spec --harvest` proposes one feature file per observed
-capability from the code, the LOG, the proto-plans and the Ideas, and `/af:done
---harvest` lands each one `shipped` with a verifier-written acceptance review —
-one review+flip commit per feature, all in the graduation PR. That is the logged
+Then the harvest: `/af:spec --harvest` mints tested and untested proposals and
+queues the untested ones; `/af:done --harvest` ships the tested ones — one
+review+flip commit per feature, all in the graduation PR — and skips the rest by
+name; the rows of [workflow](workflow.md). The graduation PR is the logged
 exception to one-feature-one-PR, licensed by the gate running in the PR's CI over
-a genuine-adoption range ([gates](gates.md), "Harvested features"); a harvested
-feature with empty `owns.tests` is named by `af retro` under `unwatched`
-([retro](retro.md)). Graduation is one-way: a repo that wants to prototype again
-does it in a new repo, the same rule as "no single PR can downgrade a strict
-repo".
+a genuine-adoption range ([gates](gates.md), "Harvested features"). While the
+phase is on, `af spec new` without `--harvest` is refused — a queue that grows
+faster than it is paid would never finish; the three messages are verbatim in
+[workflow](workflow.md). `./bin/af status` leads with the debt — `hardened N of M
+· open K: …` — and ends with the finish command ([status](status.md)). Graduation
+is one-way: a repo that wants to prototype again does it in a new repo, the same
+rule as "no single PR can downgrade a strict repo".
+
+### Finishing
+
+`./bin/af init --graduate` in a graduating repo is the finish. Its order is
+fixed, and nothing of the finish is written before the last step:
+
+1. The idempotent formal steps and the formal self-verify run first — an
+   interrupted opening completes here, and a red self-verify exits with the
+   phase intact. Stdout is the formal steps' own, unchanged; the refusal below
+   goes to stderr.
+2. The debt is read through the one predicate `af_lib.init.finish_debt` — the
+   same one the dashboard's `hardened` line renders ([status](status.md)), so
+   `open 0` on the dashboard and a refusal here never coexist. An unparseable
+   feature file refuses before anything is judged: `error: graduation unfinished
+   — unparseable: <path>: <message>` (every such file, `; `-joined).
+3. Any feature not `shipped` or `retired`, or any shipped feature with empty
+   `owns.tests`, refuses — stderr, exit 1, one line of this shape:
+   `error: graduation unfinished — not shipped or retired: F-002 (backlog), F-004 (in-progress); unwatched (owns.tests empty): F-003 — harden through the queue (/af:build or /af:auto), then rerun ./bin/af init --graduate`
+   An absent half is omitted with its label. The phase key stays `graduating`,
+   af.json is not removed, no LOG line is appended. The starter counts: until
+   the harvest retires it the finish names `F-001 (backlog)`, so a repo whose
+   harvest never ran is refused by name, never finished vacuously.
+4. Otherwise the key is dropped — `did: product/af.json (phase dropped)`, or
+   `did: product/af.json (phase dropped — file removed, no keys left)` when
+   `phase` was the only key (a `mode` survives alone) — and
+   `product/decisions/LOG.md` gains
+   `- <date> [graduated] graduating → formal; every feature shipped or retired, none unwatched (F-024)`
+   (`did: product/decisions/LOG.md (+1 [graduated] line)`). Exit 0. From here
+   `./bin/af status` is the formal dashboard and `--graduate` meets the formal
+   repo's refusal above.
+
+"Unwatched" is exactly `af retro`'s definition — a shipped feature whose
+`owns.tests` is empty ([retro](retro.md)) — and not wider, because `check_refs`
+already makes a shipped feature whose `owns.tests` glob matches no tracked file a
+`refs` finding in every `af check` run (the pre-commit hook, the wall, the gate's
+CI job), so the finish never meets that state in a gated repo; the same check
+exempts `backlog` features entirely, which is what lets the harvest mint a backlog
+feature whose `owns.tests` names the test file the hardening plan will create
+([checks](checks.md), `refs`).
+
+Which of this is enforced, stated plainly: **deterministic (F-024 R1–R4)** — the
+opening and its phase key, the `af spec new` refusal, the finish's order and
+refusal line, and the GRADUATING dashboard render are exit codes and pytest-pinned
+behaviour; **session prose observed at the activation checkpoint (R5–R6)** — that
+`/af:spec --harvest` sorts proposals by evidence and proposes the groom commit, and
+that `/af:done --harvest` skips untested features by name, are route text
+([workflow](workflow.md)), proven by the checkpoint and the human, never by a gate.
