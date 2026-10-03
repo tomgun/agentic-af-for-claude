@@ -65,7 +65,10 @@ NOT in scope, and where each lives instead:
 
 Catalog table: 14 rows; new row after `simplicity`:
 `| \`code-quality\` | the ten docs/CODE_QUALITY.md principles as a dedicated diff reviewer, by pointer; plan-time: module boundaries and seams | yes |`
-(the intent names the file, never the ten headings — one home for that list).
+(the intent names the file, never the ten headings — one home for that list). The table
+gains a fourth column `default` (`yes` for the seven, `—` otherwise) so a human `cat`-ing
+spec-format sees the project default set; the R1 node asserts the column's `yes` set equals
+`checks.DEFAULT_LENSES`, so the column is a pinned mirror, never free prose.
 `simplicity`'s intent cell and the doc's `intent:` frontmatter become identically
 `simplicity as a dedicated perspective: deletion, complexity pulled downward, one source of truth, illegal states, moving-part count; depth in the existing docs`
 (the words `code quality +` leave; the five plan-time questions, `Depth:` and the absent
@@ -89,10 +92,11 @@ the test was considered and rejected as a check of a check). ≤6144 bytes, sour
 ### D2 — the template gains an optional third section, and the dogfood collision is resolved (`docs/spec-format.md`, `tests/test_lenses.py::lens_shape`)
 
 `## Project specifics` — optional, after `## Code-time` (or after `## Plan-time` when there is
-none): 2–6 dash lines, each `- <fact the lens needs>: <value>`, where `<value>` is the literal
+none): dash lines, each `- <fact the lens needs>: <value>`, where `<value>` is the literal
 `<fill at the first /af:plan>` until a project fills it. `lens_shape` enforces: the three
-headings in that order (`## Plan-time` required, the other two optional), 2–6 dash lines of
-that `- <fact>: <value>` form under the section, and nothing else under it. A placeholder
+headings in that order (`## Plan-time` required, the other two optional), every line under
+the section of that `- <fact>: <value>` form, and nothing else under it — no count bound (a
+count guards no failure; the form does). A placeholder
 value is NOT a shape violation (shape is about form); blank specifics are caught at use, not
 at shape — D4's `check_lenses` emits a finding when an ACTIVE feature's effective lens doc
 still carries the literal, so an unfilled copy cannot ride `/af:build` or `/af:done` green
@@ -126,8 +130,15 @@ copy step for an adopter copies the plugin doc and RESETS every `## Project spec
 the placeholder before asking the human, so an adopter never inherits this repo's assets or
 threat actors; that reset is prose carried by the human's review of the adopter's plan commit
 (best-effort, labelled), and R9 leg (d) checks the committed adopter doc carries none of this
-repo's values. R1's test asserts the section's form, never the literal: a filled value and a
-placeholder are both on shape.
+repo's values. R1's
+test asserts the section's form, never the literal: a filled value and a placeholder are both
+on shape. The design that deletes the reset's cause was weighed — this repo's specifics VALUES
+living outside the plugin-shipped file (a `## Lens specifics` section in `product/VISION.md`,
+or one `product/lens-specifics.md`), the starter carrying names and placeholders only, the
+blank check reading the project home — and loses: the diff-target specialist does not receive
+VISION, a project file is a second home for the fact names the starter already carries, and
+the blank check would need a per-project path convention; the reset is one sentence in one
+skill, observed at leg (d).
 
 ### D3 — nine more starters (`docs/lenses/<slug>.md` for architecture, product-value, security, performance, type-safety, data, observability, api-compat, privacy)
 
@@ -147,6 +158,15 @@ game or a CLI; a lens that must presume one says so in its first question.
 
 - `checks.DEFAULT_LENSES = ("simplicity", "code-quality", "resilience", "security", "performance", "type-safety", "testing")`.
 - `spec.LENS_SLUG_RE = re.compile(r"^[a-z][a-z0-9-]*$")` — the ONE slug definition;
+  `spec.parse_lens_entries(entries) -> (adds: set, drops: list[(slug, reason)])` is the ONE
+  parser of the `lenses:` grammar — `validate`, `effective_lenses`, `check_lenses` and
+  `cmd_lenses` all call it, none re-parses an entry; it raises `ValueError` with the schema
+  error text on an entry matching neither regex, which `validate` turns into the finding and
+  which no later caller ever meets (they run on validated features only).
+  `spec.validate_lens_list(value) -> str | None` is the ONE validator of a project-wide lens
+  list (`None` = a non-empty list of `LENS_SLUG_RE` strings; otherwise the one message
+  `lenses: must be a non-empty list of slugs (<what was found>)`), called by both
+  `checks.project_defaults` and `gate._wip_limit` so the rule and its text have one home;
   `spec.LENS_OFF_RE = re.compile(r"^([a-z][a-z0-9-]*): off (?:-|--|—) (\S.*)$")` — a drop,
   the separator normalised (a human types `-`, `--` or `—`; VISION: files editable by both).
   `spec.validate`: every `lenses` entry is a string matching one of the two; anything else
@@ -158,30 +178,40 @@ game or a CLI; a lens that must presume one says so in its first question.
 - `checks.project_defaults(root) -> tuple[list, list]` returns `(slugs, findings)`:
   `product/af.json` absent, or parseable with no `lenses` key → `(DEFAULT_LENSES, [])`;
   `lenses` a non-empty list of `LENS_SLUG_RE` strings → `(that list, [])`; anything else
-  (non-list, empty list, a non-slug such as `"../x"`) → `(DEFAULT_LENSES, [Finding("lenses",
-  "product/af.json", "lenses: must be a non-empty list of slugs (<what was found>)")])` — the
+  (non-list, empty list, a non-string element such as `1`, a non-slug such as `"../x"`) →
+  `(DEFAULT_LENSES, [Finding("lenses", "product/af.json", validate_lens_list(value))])` — the
   guard applies to af.json slugs exactly as to feature entries, and `[]` is not a silent
-  project-wide off switch (the gate's schema check rejects it too). An unparseable af.json is
-  the formal `phase` finding's territory already; this returns the defaults.
-- `checks.effective_lenses(root, f) -> list[str]` — the ONE function: `adds`, `drops` parsed
-  from `f.lenses` (None → both empty); `base = project_defaults(root)[0] if f.owns.code is a
-  non-empty list else ()`; `return sorted((set(base) | adds) - drops)` — union first, then
-  the drops (the precedence is the point); the explicit `adds` apply whether or not the
-  feature owns code (a docs-only feature naming `ux-usability` keeps it — an early
-  `return []` on empty `owns.code` is the RED break). A drop of a slug not in the base is
-  legal and inert.
+  project-wide off switch (the gate's schema check rejects it too, through the same
+  validator). An unparseable af.json is the formal `phase` finding's territory already; this
+  returns `(DEFAULT_LENSES, [])` without raising.
+- `checks.effective_lenses(root, f) -> (slugs, origin, drops)` — the ONE function, called
+  only on validated features: `adds, drops = spec.parse_lens_entries(f.lenses or [])`;
+  `base = project_defaults(root)[0] if f.owns.code is a non-empty list else ()`;
+  `slugs = sorted((set(base) | adds) - {s for s, _ in drops})` — union first, then the drops
+  (the precedence is the point); `origin = {slug: "project default" | "added"}` (a slug in
+  both is `"added"`); the explicit `adds` apply whether or not the feature owns code (a
+  docs-only feature naming `ux-usability` keeps it — an early `return` on empty `owns.code`
+  is the RED break). A drop of a slug not in the base is legal and inert. The callers unpack
+  what they need and never re-parse: `check_lenses` labels findings from `origin`,
+  `cmd_lenses` prints `origin` and `drops` — one spelling of the origin everywhere,
+  `project default` / `added` (the CLI column, the spawn-prompt label `lens: security
+  (project default)`, and the finding text `(project default)` / `(added)`).
 - `checks.check_lenses(root, features)`: for `f.status in ACTIVE` (`checks.ACTIVE =
   ("in-progress", "shipped")` — status-scoped exactly as today; the graduating phase is a
   repo phase, not a status, and changes nothing here) resolves `effective_lenses(root, f)`;
-  per effective slug with no `docs/lenses/<slug>.md`: `F-NNN: lens 'security' (default) has
-  no docs/lenses/security.md` / `(added)` for a bare-slug entry; per effective slug whose doc
-  carries the literal `<fill at the first /af:plan>`: `F-NNN: lens 'security' has unfilled ##
-  Project specifics in docs/lenses/security.md`. `project_defaults`' findings are emitted
-  once per run (not per feature). `check_lenses`' own basename guard is deleted (the schema
-  rule owns it).
-- `af spec lenses [F-NNN]` (`cli.py` + `specgen.cmd_lenses`): with an ID, prints one line per
-  effective slug — `<slug>  default` or `<slug>  added` — then `off: <slug> — <reason>` per
-  drop, exit 0; with NO ID, prints the project default set one slug per line (the spec interview's
+  per effective slug with no `docs/lenses/<slug>.md`: `F-NNN: lens 'security' (project
+  default) has no docs/lenses/security.md` / `(added)` for a bare-slug entry; per effective
+  slug whose doc carries the literal `<fill at the first /af:plan>`: `F-NNN: lens 'security'
+  has unfilled ## Project specifics in docs/lenses/security.md` — for defaults and added slugs
+  alike; a doc that cannot be read as UTF-8 is the finding `F-NNN: lens 'x': docs/lenses/x.md
+  is not readable as UTF-8`, never a traceback. A feature with a schema error on its
+  `lenses:` is skipped here (check_schema already reports it; no path is ever joined from an
+  unvalidated entry). `project_defaults`' findings are emitted once per run (not per
+  feature). `check_lenses`' own basename guard is deleted (the schema rule owns it).
+- `af spec lenses [F-NNN]` (`cli.py` + `specgen.cmd_lenses`): with an ID, runs
+  `spec.validate` on that feature first (a schema error → its text on stderr, exit 1, no path
+  joined), then prints one line per effective slug — `<slug>  project default` or `<slug>
+  added` — then `off: <slug> — <reason>` per drop, exit 0; with NO ID, prints the project default set one slug per line (the spec interview's
   one read path); in both forms a `project_defaults` finding (af.json `lenses` non-list,
   empty or non-slug) is printed to stderr and exits 1 — the one read path never reports a
   set the project did not configure; unknown ID → `af spec: unknown id F-NNN`, exit 1; a feature with `owns.code: []` and no entries prints nothing, exit 0. This
@@ -193,18 +223,24 @@ game or a CLI; a lens that must presume one says so in its first question.
   `LENS_SLUG_RE` strings; any other value → the existing schema finding, whose text names the
   key; F-003's `tests/test_gate.py` gains one row — genuine co-change.
 
-LOC: 3196 today; estimate +70 (checks +30 incl. the specifics check, spec +10, specgen +16,
-cli +6, gate +6), planned as ≈+84 because v1's estimate ran 19% over; ceiling 3300, margin
-≈20. On overshoot the remedy is a `MAX_LOC` raise with a LOG entry per CLAUDE.md (the only
-deletion candidate, `check_lenses`' own guard, is already taken above) — never the entry
-grammar, the af.json override or the `(default)`/`(added)` origin in the message, all of
-which R7 requires.
+LOC: 3196 today; estimate +76 (checks +30 incl. the specifics and UTF-8 checks, spec +16
+incl. the parser and the list validator, specgen +16, cli +6, gate +4 after the validator
+replaces its inline rule), planned as ≈+90 because v1's estimate ran 19% over; ceiling 3300,
+margin ≈14. Commit 3's ACTUAL delta is recorded as a dated Notes line before anything else is
+proposed (v1's 2026-09-25 precedent). On overshoot the remedy of FIRST resort is a deletion
+inside Commit 3's own files: the optional-list-field set is restated at five sites
+(`spec._FIELDS`, `spec.validate`, `specgen.TOP_KEYS`, `specgen._render`, `specgen.cmd_new` —
+named by the v1 R2 acceptance review) and collapses onto one `spec` table — a net-negative
+diff with no new owner; only if that does not fit is `MAX_LOC` raised, by the minimum that
+fits, with a LOG entry naming what was weighed — never the entry grammar, the af.json
+override or the origin in the message, all of which R7 requires.
 
 ### D5 — the altitudes (`skills/spec-writing/SKILL.md`, `skills/planning/SKILL.md`, `skills/implementing/SKILL.md`, `skills/completing/SKILL.md`, `agents/specialist.md`, `agents/critic.md`, `agents/advocate.md`, `docs/ARCHITECTURE_PRINCIPLES.md`, `commands/plan.md`, `commands/spec.md`, `docs/workflow.md`)
 
 - spec-writing 5b: "**Lenses** — the project default set applies to any feature that will own
   code: `./bin/af spec lenses` (no ID) prints it. Ask only for ADDITIONS (list every other
-  `docs/lenses/*.md` intent and the catalog) and for DROPS, each with its one-line reason as
+  `docs/lenses/*.md` intent and the catalog in `"${CLAUDE_PLUGIN_ROOT}"/docs/spec-format.md`
+  — an adopter carries no copy; directory-source installs only, as D5 labels the lens copy) and for DROPS, each with its one-line reason as
   `<slug>: off — <reason>`; omit the field when the human adds and drops nothing." The `≤3`
   wording, "recommend `testing`" and any hand-derivation of defaults leave. The harvest
   section's `python3 -c` one-liner (it runs `checks._argv`, unrelated to lenses) is untouched.
@@ -218,7 +254,8 @@ which R7 requires.
   whose doc is blank is `af check`'s finding for an in-progress feature, so the build cannot
   start on it). A slug outside the catalog follows the JIT research rule as before. Honest
   cost: an adopter's first code-owning plan copies up to seven starters and fills security's
-  specifics in one commit." The sentence `More than three matched lenses is a named tradeoff
+  specifics in one commit — that plan commit may exceed the 5–10 files rule until F-005
+  vendors the starters (named on the sunset Notes line too)." The sentence `More than three matched lenses is a named tradeoff
   line in the plan, never a silent load` is DELETED; "one `specialist` per effective lens"
   replaces every "matched lens"; the spawn prompt names the origin: `lens: security (project
   default)` / `lens: data (added)`; the `### Lens self-report` carries one line per effective
@@ -264,17 +301,18 @@ Two data points, both recorded as dated SHA-bearing Notes lines before any LOG d
   unit` (no second scratch run — the one the checkpoint needs anyway is the measurement).
 - **(c2) in-repo, F-023 itself** — Commits 5–6's unit passes are docs-only diffs (labelled
   so); F-023's `/af:done` panel over `origin/main...HEAD` is the code-bearing in-repo number,
-  and its Notes line states the range's composition (≈84 LOC of `af_lib` plus ~25 prose
-  files: fourteen lens docs, skills, agents, commands, docs) beside the figures so the LOG
-  decision reads it as what it is.
+  and its Notes line states the range's composition (≈90 LOC of `af_lib` plus ~25 prose
+  files: fourteen lens docs, skills, agents, commands, docs) beside the figures, and says
+  "build altitude: docs-only units only — the code-bearing build number is (c1), scratch",
+  so the LOG decision reads exactly the evidence it has.
 The scratch adopter is a FRESH repo (`af-ckpt-lenses-2`, `af init` formal, no `docs/lenses/`)
 with `F-002`, `F-003`, `F-004` minted in the states named here — v1's `af-ckpt-lenses` was
 deleted after its checkpoint. Leg (d) runs FIRST on it so the finding is seen firing: `F-004`
 names `product-value` and `data` (both added) and, being code-owning, has the seven defaults
 effective — its `/af:plan` therefore copies NINE starters (the honest first-plan cost of
-D5); `af check --fast` on it in-progress is red on `unfilled ## Project specifics` for the
-freshly copied `security.md` AND `data.md`, the plan fills both with the human, the check is
-green, and the committed adopter docs carry none of this repo's values (the reset observed);
+D5); the working-tree order is pinned so the red is produced: flip `F-004` to in-progress, copy
+the starters, run `af check --fast` and RECORD the red on `unfilled ## Project specifics` for
+`security.md` AND `data.md`, then fill both with the human, run it again green, then commit; and the committed adopter docs carry none of this repo's values (the reset observed);
 `product-value.md` is copied with `Depth: product/VISION.md` and no specifics — so the
 named-slug copy (`data`, R9(d)'s fill), the Depth-only copy and the default-driven fill are
 each observed on the slug the must points at. Leg (a): `F-002`
@@ -296,30 +334,38 @@ a framework bug fixed forward in a numbered commit.
   finding on the `af check` path AND the gate's schema finding; a default with no doc → the
   `(default)` finding; an unfilled specifics doc → its finding, and zero such findings over
   THIS repo's tree; unknown ID → exit 1 with the message; `owns.code: []` → defaults off but
-  explicit adds kept); R8's text pins are tripwires, honestly labelled. Named error path or
-  boundary with no test: none — R9's legs own the prose.
+  explicit adds kept); R8's
+  text pins are tripwires, honestly labelled. Named error paths and the rows that close them:
+  `af spec lenses F-NNN` on a bad af.json `lenses` (R7 with-ID `capsys` row); the blank
+  specifics of an ADDED slug (R7 `data` row); unparseable af.json, a non-string af.json
+  element, an empty reason after the separator (three R7 rows); a lens doc not readable as
+  UTF-8 (R7 row); a schema-invalid `lenses:` entry reaching `af spec lenses` or
+  `check_lenses` (two R7 rows). Prose-only: the spawn counts, the fill and the reset — R9's
+  legs.
 - **simplicity**: new moving parts, one per line — (1) `code-quality` lens doc; (2) nine more
   starter docs; (3) the optional `## Project specifics` section; (4) `DEFAULT_LENSES` + the
   af.json `lenses` key; (5) the `<slug>: off — <reason>` entry grammar; (6)
   `effective_lenses`; (7) `af spec lenses`; (8) the copy-and-reset rule in the planning skill;
   (9) the blank-specifics finding in `check_lenses`; (10) the plugin-reload session boundary
-  between Commits 4b and 5 (D5). Ten — (4) counted as one trio (constant + key + reader).
-  Deleted or replaced: `code quality
+  between Commits 4b and 5 (D5); (11) the origin label contract across CLI, spawn prompts
+  and finding text (one spelling). Eleven — (4) counted as one trio (constant + key +
+  reader). Deleted or replaced: `code quality
   +` in the simplicity intent; the "Not a lens: quality" sentence; `≤3 recommended` in two
   docs and the spec-writing step; the more-than-three tradeoff sentence; "recommend testing";
   the hand-derivation of defaults at spec time; `check_lenses`' own basename guard (the
-  schema rule owns it); "matched lens" → one phrase, "effective lens"; the best-effort fill
-  expectation (replaced by part 9, a promotion to a check); a second scratch measurement run
-  (the checkpoint's own run is the number). Cheaper alternatives quoted and rejected: no
+  schema rule owns it); "matched lens" → one phrase, "effective lens"; the gate's inline af.json list rule (replaced by the one validator);
+  the 2–6 count bound on specifics (dropped — form only). Cheaper alternatives quoted and rejected: no
   subcommand (four one-liner copies, untypeable); defaults written into each feature's
   `lenses:` by `af spec new` (freezes the set per feature, a 25-file project-wide edit); a
   consecutive-words tokenizer for the anti-mirror rule (a check of a check); no `## Project
   specifics` at all with the facts re-asked per plan (D2: project-stable facts, the costlier
   repetition); no af.json override — drops per feature only — refused by R7 itself, the
-  human's 2026-10-03 shape. Deletion drill: removing the evolution edits checks/spec/specgen/cli/gate, four
-  skills, three agent files, one principles doc, two commands, two docs, the test file and ten
-  lens docs — about twenty-five files; nearly every one was already touched by v1, so the
-  evolution's marginal deletion cost is close to zero.
+  human's 2026-10-03 shape. Deletion drill: removing the evolution edits
+  checks/spec/specgen/cli/gate, four skills, three agent files, one principles doc, two
+  commands, two docs, the test file and ten lens docs — about twenty-five files, five times
+  the lens's threshold: the feature IS load-bearing for the altitude wiring by design (four
+  altitudes read it), and its deletable core is the five `af_lib` files, `tests/test_lenses.py`
+  and `docs/lenses/`.
 
 ### Architecture-time self-report
 
@@ -343,28 +389,37 @@ a framework bug fixed forward in a numbered commit.
 
 `tests/test_lenses.py` (owned). `CATALOG` gains `code-quality` (14); `LENS_SEEDS` becomes the
 14 starters at Commit 6 (R1); `NO_CODE_TIME` unchanged; `lens_shape` accepts the optional
-`## Project specifics` section in order with 2–6 `- <fact>: <value>` lines and still refuses
-any other heading. Owned pins that MOVE: `test_lenses_field_resolves_fail_closed` (R2's node —
+`## Project specifics` section in order with `- <fact>: <value>` lines only and still refuses
+any other heading. `lens_catalog` parses the fourth `default` column. `LENS_SEEDS` GROWS with
+every doc commit (1: +code-quality; 2: +security, performance, type-safety; 5: +architecture,
+product-value, data; 6: +observability, api-compat, privacy) so each starter is asserted from
+the commit it lands and R1's node is never green on an unmet claim. Owned pins that MOVE: `test_lenses_field_resolves_fail_closed` (R2's node —
 its traversal rows become `spec.validate` schema-error rows and its message assertion gains
 `(added)`; its fixture features use `owns.code: []` so no default is resolved against a
 missing doc; moves in Commit 3) and `test_altitudes_wired` (R4's node — its more-than-three
 and recommend-testing pins leave and its spawn-shape pin stays; moves in Commit 4). Pins have
 one owner: R4's node keeps "one specialist per effective lens in the same parallel message";
-R8's node pins only what R8 adds. Co-owner rows: `tests/test_gate.py` (af.json `lenses` key,
-F-003), `tests/test_cli.py` (`spec lenses` on the parser surface, F-002), and whichever of
-`tests/test_spec_command.py`, `tests/test_plan_command.py`, `tests/test_build_command.py`,
-`tests/test_done_command.py` pin a `≤3` or "matched lens" literal today — found by running
-the full suite BEFORE Commit 4 is proposed; each lands in the commit that breaks it (4 or 4b).
+R8's node pins only what R8 adds. Co-owner rows:
+`tests/test_gate.py` (af.json `lenses` key, F-003), `tests/test_cli.py` (`spec lenses` on the
+parser surface, F-002), and the pins the plan-time sweep found (grep over `tests/` for `≤3`,
+"matched lens", "more than three", "recommend `testing`", "Not a lens", "code quality +" at
+plan time, 2026-10-03): `tests/test_plan_command.py:217` pins the planning skill's "one
+`specialist` subagent per matched lens" (moves in Commit 4) and `:211` pins commands/plan.md's
+"one `specialist` per matched lens" (moves in 4b) — F-009's test, genuine co-change; nothing
+pins the `≤3` text Commit 1 removes or the F-016 principles doc's lens paragraph
+(`tests/test_architecture_principles.py` pins the closed-eight rule only). The sweep is re-run
+before every commit proposal; a pin found broken lands in that commit.
 
 - **R1 `test_seeds_and_catalog_shaped`** (rewritten at Commit 6; until then the existing node
   with `CATALOG` at 14) — all 14 `docs/lenses/<slug>.md` exist; every file passes
   `lens_shape`; the catalog has 14 rows with `none` for exactly simplicity, architecture,
   product-value, security; the "quality is simplicity's territory" sentence is absent; the
   five specifics starters (security, privacy, data, api-compat, observability) carry the
-  section with 2–6 `- <fact>: <value>` lines and the other nine do not. RED against: a starter
-  missing; a fourth heading; `## Project specifics` before `## Code-time`; a one-line or
-  seven-line section; a line not of the `- <fact>: <value>` form; a `yes` slug with no
-  `## Code-time`; the catalog at 13.
+  section with `- <fact>: <value>` lines and the other nine do not; the catalog's `default`
+  column marks exactly `checks.DEFAULT_LENSES`. RED against: a starter missing; a fourth
+  heading; `## Project specifics` before `## Code-time`; a line not of the `- <fact>: <value>`
+  form; a `yes` slug with no `## Code-time`; the catalog at 13; a `default` column that
+  disagrees with the constant.
 - **R6 `test_code_quality_lens_split`** — `simplicity.md`'s intent equals the catalog cell and
   contains neither `code quality` nor `quality +`, and its `## Plan-time` has exactly five
   question lines; `code-quality.md` has 3–5 plan-time questions and 3–5 Code-time lines each
@@ -388,23 +443,33 @@ the full suite BEFORE Commit 4 is proposed; each lands in the commit that breaks
   `check_lenses` emits it once per run with no `../x` path ever joined; bad entries (`"Type
   Safety"`, `"testing.md"`, `"type-safety: off"`, `"../x"`) → `spec.validate` returns the exact
   schema error text; `af spec new --json` with `["data", "type-safety: off — x"]` round-trips
-  both strings verbatim; `check_lenses` on an in-progress feature with no
-  `docs/lenses/security.md` → the `(default)` finding naming the path, and none when
-  `security: off — <reason>` is present; a `security.md` carrying `<fill at the first
-  /af:plan>` → the `unfilled ## Project specifics` finding for the in-progress feature and none
-  for a backlog one; `check_lenses(REPO, load_features(REPO))` over THIS repo's real tree →
+  both strings verbatim; `check_lenses` on an in-progress code-owning feature in a
+  mini_repo with NO lens docs → the exact sorted list of SEVEN `(project default)` findings,
+  and the exact six when `security: off — <reason>` is present (a membership check would pass
+  a loop that stops at the first); a `security.md` carrying `<fill at the first /af:plan>` →
+  the `unfilled ## Project specifics` finding for the in-progress feature and none for a
+  backlog one; the same finding for an ADDED slug — `owns.code: []`, `lenses: ["data"]`,
+  `data.md` with the literal (RED: the scan living in the default branch only); a lens doc
+  with a latin-1 byte → the `not readable as UTF-8` finding, no traceback; a feature with
+  `lenses: ["../x"]` → the schema finding only and no `docs/lenses/../x.md` lookup
+  (`check_lenses` skips it); af.json `{"lenses": [1]}` → the named finding (RED: `re.match`
+  on an int raising); malformed af.json → `project_defaults` returns the defaults and no
+  finding, without raising; `"type-safety: off — "` and `"type-safety: off —  "` → the exact
+  schema error (empty reason); `check_lenses(REPO, load_features(REPO))` over THIS repo's real tree →
   zero `unfilled` findings (the dogfood wall asserted, not assumed); The gate rows live in
   `tests/test_gate.py` only (F-003's co-owner row, one owner per pin): a range adding
   `{"lenses": ["testing"]}` with a decisions line → clean, `{"lenses": "testing"}`,
   `{"lenses": []}` and `{"lenses": ["../x"]}` → the schema finding naming `lenses` (RED: a
   str-only gate check). `specgen.cmd_lenses` through its function with `capsys`: no ID → the
   seven defaults one per line, exit 0; no ID with af.json `{"lenses": []}` → the
-  `project_defaults` finding text on stderr, exit 1 (RED: `[0]` indexing that drops the
-  finding); unknown ID → stderr `af spec: unknown id F-999`, exit 1; `owns.code: []` with no
-  entries → empty stdout, exit 0.
+  `project_defaults` finding text on stderr, exit 1, empty stdout; WITH an ID and af.json
+  `{"lenses": "testing"}` → the same finding on stderr, exit 1, empty stdout (RED:
+  `cmd_lenses` reading only `effective_lenses`' slugs); with an ID whose `lenses:` carries
+  `"../x"` → the schema error on stderr, exit 1, no path joined; unknown ID → stderr `af spec:
+  unknown id F-999`, exit 1; `owns.code: []` with no entries → empty stdout, exit 0.
   ONE subprocess row with the exact expected stdout: `bin/af spec lenses F-001` on a fixture
   with `["data", "type-safety: off — shell-only"]` prints
-  `code-quality  default\ndata  added\nperformance  default\nresilience  default\nsecurity  default\nsimplicity  default\ntesting  default\noff: type-safety — shell-only\n`
+  `code-quality  project default\ndata  added\nperformance  project default\nresilience  project default\nsecurity  project default\nsimplicity  project default\ntesting  project default\noff: type-safety — shell-only\n`
   exit 0. RED against: defaults applied when owns.code is empty; adds dropped when owns.code
   is empty; drops ignored (`set(base) | adds - drops`); the off-regex accepting a reasonless
   entry or `Type Safety`; af.json `lenses` ignored or unguarded; the gate rejecting the key;
@@ -433,18 +498,20 @@ precedent, 94c06ce; the gate's `status_flip` requires an owned file in the diff)
 `shipped` at `/af:done` with the review, in this one PR. Honest label on the wall: from the
 spec commit (4314dfa) until the last of the R6/R7/R8 nodes exists, `./bin/af check --all
 --strict` is red on exactly F-023's not-yet-built `test:` nodes — the inherent state of a
-shipped feature's evolution the F-012 follow-up names. Every unit's verify is TWO commands:
-`./bin/af check --all --strict` and `python3 -m pytest -q`; the only tolerated deviation is
-the exact set of unbuilt F-023 `tests:` lines named per commit below (`tests:
-product/features/F-023-specialist-lenses.md: F-023 R7 …` etc.), checked by `./bin/af check
---all --strict 2>&1 | grep -E '^[a-z_]+: ' | grep -vE "^tests: .*F-023 (<unbuilt>)" | wc -l`
-printing `0`, where `<unbuilt>` is the per-commit alternation — `R7|R8` after Commits 1–2,
-`R8` after Commit 3, and from Commit 4 on NO `grep -v` at all (plain `wc -l` = 0); `pytest` must be fully green at
-EVERY commit (no shipped or co-owner node ever fails — the moving pins land in the commit
+shipped feature's evolution the F-012 follow-up names. Every unit's verify is TWO commands and
+EXIT STATUS is the gate, never a pipe: `./bin/af check --all --strict; echo "exit $?"` and
+`python3 -m pytest -q; echo "exit $?"`. From Commit 4 on both print `exit 0`. For Commits 1–3
+the checker's exit is `1` (a `2` or a traceback is a crash, red) and its stdout is DIFFED
+against a pinned here-doc holding exactly the unbuilt `tests:` lines for that commit
+(`tests: product/features/F-023-specialist-lenses.md: F-023 R7 …` — the line format is
+`<check>: <path>: <message>`, cli.py line 166) plus the `af check: N finding(s)` summary —
+`R7` and `R8` after Commits 1–2, `R8` after Commit 3; `pytest` must print `exit 0` at EVERY
+commit (no shipped or co-owner node ever fails — the moving pins land in the commit
 that breaks them). Docs land BEFORE the code that resolves defaults, and this repo's
-`security.md` is filled BEFORE the finding that would flag it exists. Honest label: R1's node
-EXISTS and is green from Commit 1 on a must that is only partly met (four seeds, then more)
-until Commit 6 rewrites it — `tests:` sees node existence, the verifier sees content. Co-owner `co_change`
+`security.md` is filled BEFORE the finding that would flag it exists. The pre-commit hook runs
+`./bin/af check --fast --changed` (`.githooks/pre-commit` line 6) — no test execution — so
+Commits 1–3 pass it honestly; nothing is committed with `--no-verify`. `LENS_SEEDS` grows per
+doc commit, so R1's node asserts exactly the starters that exist at each commit. Co-owner `co_change`
 findings over the range (F-001 spec-format, F-002 cli, F-003 gate, F-008/F-009/F-011/F-012
 skills and agents, F-016 ARCHITECTURE_PRINCIPLES, F-007 commands) are listed by the gate
 preview before `/af:done`; the ones whose tests move genuinely clear themselves, the rest are
@@ -461,17 +528,30 @@ the human's `Sync-Waived:` trailer as in PR #74.
 3. **`feat(F-023): effective lens set — defaults, reasoned drops, af spec lenses`** —
    `af_lib/checks.py`, `af_lib/spec.py`, `af_lib/specgen.py`, `af_lib/cli.py`, `af_lib/gate.py`
    (D4), `tests/test_lenses.py` (R7 node; R2's node moved), `tests/test_gate.py`,
-   `tests/test_cli.py`. 8 files. Unbuilt after: R8. The specifics finding is silent here (the
-   only default specifics doc is filled) — the R7 dogfood row asserts it.
+   `tests/test_cli.py`, `docs/checks.md` (the three new finding texts and `af spec lenses` in
+   the `lenses` row — co-owned by F-002 and F-024, whose tests move here and whose docs this
+   is). 9 files. Unbuilt after: R8. The specifics finding is silent here (the only default
+   specifics doc is filled) — the R7 dogfood row asserts it. BEFORE this commit is proposed,
+   one structured question to the human (recorded as a dated Notes line): an existing adopter
+   with shipped code-owning features and no `docs/lenses/` goes red on seven `(project
+   default)` findings per feature at `af init --upgrade` until a plan copies the starters —
+   accept that consequence now, or pull F-005's vendoring forward first? A "pull forward"
+   answer sets `blocked:` naming F-005; the check itself is never weakened. Commit 3's actual
+   LOC delta is recorded as a dated Notes line (A5).
 4. **`docs(F-023): the altitudes read the effective set`** — four skills,
    `agents/specialist.md`, `agents/critic.md`, `agents/advocate.md`,
    `docs/ARCHITECTURE_PRINCIPLES.md` (D5), `tests/test_lenses.py` (R8 node's skill/agent/
-   principles rows; R4's node moved) — 9 files. Unbuilt after: none; `./bin/af check --all
+   principles rows; R4's node moved — its `More than three matched lenses` and `recommend
+   \`testing\`` pins at lines 304/354), `tests/test_plan_command.py` (F-009's `:217` pin on the
+   planning skill) — 10 files. Unbuilt after: none; `./bin/af check --all
    --strict` exits 0 from here on, pytest green.
    **4b `docs(F-023): commands and workflow read the effective set; pins follow`** —
    `commands/plan.md`, `commands/spec.md`, `docs/workflow.md`, `tests/test_lenses.py` (the R8
    node's three command/workflow rows appended), the feature file (`lenses:` field dropped;
-   the copy-clause sunset Notes line), plus every co-owner pin that breaks here. ≤10 files.
+   the copy-clause sunset Notes line naming the >10-files first-plan cost; one dated pointer
+   clause on R5 — "v1 checkpoint 2026-09-26; the spawn shape is R9's now" — and a one-line
+   superseded marker at the head of `## Why`), `tests/test_plan_command.py` (F-009's `:211`
+   pin). ≤10 files.
    Then the session ENDS (D5 plugin reload).
 5. **`docs(F-023): starters — architecture, product-value, data`** — fresh session; 3 files;
    the per-unit pass runs seven specialists with `(project default)` in each spawn prompt
