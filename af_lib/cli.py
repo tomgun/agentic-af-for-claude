@@ -81,8 +81,9 @@ def build_parser() -> argparse.ArgumentParser:
                            f"proto-plans, tests + trace CI, a pre-commit trace hook — no "
                            f"specs ({INIT_DOC})")
     path.add_argument("--graduate", action="store_true",
-                      help="discovery → formal: baseline = HEAD, hooks, adopter wall; "
-                           f"refused outside the discovery phase ({INIT_DOC})")
+                      help="in discovery: open the graduating phase (baseline = HEAD, hooks, "
+                           "adopter wall); in graduating: the finish — drops the phase once "
+                           f"every feature is shipped or retired and watched ({INIT_DOC})")
     ini.add_argument("--mode", choices=MODES,
                      help="record the involvement-mode preset in product/af.json "
                           "(absent = tech-lead; consumed by /af:auto, F-013)")
@@ -116,6 +117,9 @@ def build_parser() -> argparse.ArgumentParser:
                                       "refuses existing IDs and paths)")
     new.add_argument("--json", required=True, metavar="PATH|-",
                      help="JSON document ('-' = stdin)")
+    new.add_argument("--harvest", action="store_true",
+                     help="graduating phase only: mint a harvest proposal (af spec new is "
+                          "otherwise refused while graduating — docs/workflow.md)")
     evo = ssub.add_parser("evolve", help="append a dated [Discovered] entry to "
                                          "## Notes / decisions — byte-identical "
                                          "elsewhere, unknown ID refused")

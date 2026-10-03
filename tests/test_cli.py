@@ -150,6 +150,9 @@ def test_spec_subcommand_registration(tmp_path):
     assert p.returncode == 0
     for verb in ("next-id", "new", "evolve"):
         assert verb in p.stdout
+    # F-024 co-change: the graduating phase's mint flag is on the `new` surface
+    assert " --harvest " in subprocess.run([str(AF), "spec", "new", "--help"], cwd=tmp_path,
+                                           capture_output=True, text=True, timeout=60).stdout
     # a missing verb is an argparse error (exit 2), never a silent 0
     assert run_af(tmp_path, "spec").returncode == 2
     # backend refusals map to exit 1 through the CLI (fail-closed convention)

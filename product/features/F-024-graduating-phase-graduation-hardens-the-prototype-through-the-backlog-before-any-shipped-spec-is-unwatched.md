@@ -1,7 +1,7 @@
 ---
 id: "F-024"
 title: "Graduating phase: graduation hardens the prototype through the backlog before any shipped spec is unwatched"
-status: "backlog"
+status: "in-progress"
 parent: null
 blocked: null
 personas: ["solo developer or small team whose tested idea is now a product and who wants every shipped spec backed by executing tests", "the same team later reading a shipped feature file and trusting that CI would have caught the behaviour breaking"]

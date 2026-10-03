@@ -1,14 +1,18 @@
-"""F-024 R1/R3: the graduating phase — `af init --graduate` opens it from discovery
+"""F-024 R1–R4: the graduating phase — `af init --graduate` opens it from discovery
 (the phase key stays, the rest of graduation is unchanged, graduating is formal to every
-existing check) and finishes it only when every feature is shipped or retired and none
-is unwatched. Fixtures are tmp_path git repos (test_init/test_discovery helpers);
-run_init/run_checks/run_gate in-process, the vendored bin/af by subprocess for one
-black-box row per requirement. Rows are parametrized helpers so the `test:` node selects
-every case; each docstring names the break it was seen failing against."""
+existing check), `af spec new` is refused in it without --harvest, `af status` leads with
+the hardening debt and ends with the finish command, and the finish drops the phase only
+when every feature is shipped or retired and none is unwatched. Fixtures are tmp_path git
+repos (test_init/test_discovery helpers); run_init/run_checks/run_gate/specgen.run/
+build_status in-process, the vendored bin/af by subprocess for one black-box row per
+requirement. Rows are parametrized helpers so the `test:` node selects every case; each
+docstring names the break it was seen failing against."""
+import io
 import json
 import os
 import re
 import shutil
+import subprocess
 import sys
 from pathlib import Path
 
@@ -17,7 +21,7 @@ import pytest
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO))
 
-from af_lib import checks, gate, init, retro  # noqa: E402
+from af_lib import checks, cli, gate, init, retro, specgen, status  # noqa: E402
 from tests.test_checks import feature, mini_repo, write  # noqa: E402
 from tests.test_discovery import SETUP, TEST, discovery, run_af  # noqa: E402
 from tests.test_init import brownfield, commit_all, git, snapshot  # noqa: E402
@@ -30,6 +34,17 @@ REFUSAL_TAIL = (" — harden through the queue (/af:build or /af:auto), then rer
 GRADUATED_RE = re.compile(r"^- \d{4}-\d{2}-\d{2} \[graduated\] graduating → formal; every "
                           r"feature shipped or retired, none unwatched \(F-024\)$", re.M)
 STARTER = f"product/features/{init.STARTER}"
+FINISH_LINE = f"finish: {init.GRADUATE_CMD}"
+NEW_REFUSED = ("af spec: graduating phase — new specs wait until the hardening queue is paid "
+               "(./bin/af status shows what is open); harvest proposals pass --harvest; "
+               f"finish: {init.GRADUATE_CMD}\n")
+HARVEST_REFUSED = ("af spec: --harvest is the graduating phase's flag — this repo is not "
+                   "graduating (./bin/af status shows the phase)\n")
+INVALID_REFUSED = ("af spec: product/af.json is unparseable or carries an unknown phase — fix "
+                   "it before af spec new (./bin/af check names the error)\n")
+HANDOFF = {"id": "F-002", "title": "Observed thing", "why": "the trail",
+           "requirements": [{"must": "does x", "test": "python3 -m pytest tests/test_x.py -q"}],
+           "owns": {"code": ["src/x.py"], "tests": ["tests/test_x.py"], "docs": []}}
 
 
 def rows(*fns):
@@ -62,10 +77,26 @@ def unwatched(fid, name):
             f"src/{name}.py": f"{name} = 1\n"}
 
 
+def dashboard(root, monkeypatch, verbose=False):
+    """build_status with gh stubbed out: the render under test never reaches the network."""
+    monkeypatch.setattr(status, "_gh_prs", lambda root: [])
+    return status.build_status(root, verbose=verbose).splitlines()
+
+
+def spec_new(root, monkeypatch, capsys, body, *flags):
+    """`af spec new --json -` in-process through the real parser; -> (rc, stderr, stdin)."""
+    stdin = io.StringIO(body)
+    monkeypatch.chdir(root)
+    monkeypatch.setattr(sys, "stdin", stdin)
+    capsys.readouterr()
+    rc = specgen.run(cli.build_parser().parse_args(["spec", "new", "--json", "-", *flags]))
+    return rc, capsys.readouterr().err, stdin
+
+
 # ---------------------------------------------------------------- R1
 
 
-def opens_graduating(tmp_path, capsys):
+def opens_graduating(tmp_path, capsys, monkeypatch):
     """Breaks seen: _phase_key still writing `discovery`; the phase key dropped at the
     opening (read_phase None); the LOG line without the finish command; plain `af init`
     refusing a graduating repo as if it were discovery."""
@@ -99,7 +130,7 @@ def opens_graduating(tmp_path, capsys):
     assert snapshot(root) == before and init.read_phase(root) == "graduating"
 
 
-def mode_survives_beside_phase(tmp_path, capsys):
+def mode_survives_beside_phase(tmp_path, capsys, monkeypatch):
     """Break seen: the opening rewriting af.json to the phase alone."""
     root = discovery(tmp_path, mode="visionary")
     commit_all(root, "prototype")
@@ -107,7 +138,7 @@ def mode_survives_beside_phase(tmp_path, capsys):
     assert af_json(root) == {"mode": "visionary", "phase": "graduating"}
 
 
-def checks_treat_graduating_as_formal(tmp_path, capsys):
+def checks_treat_graduating_as_formal(tmp_path, capsys, monkeypatch):
     """Break seen: PHASES left at one value — read_phase INVALID, a phase finding on a
     graduating repo; check_nonempty skipped as in discovery."""
     root = mini_repo(tmp_path, {"product/features/F-001.md": feature("F-001", "backlog"),
@@ -124,7 +155,7 @@ def checks_treat_graduating_as_formal(tmp_path, capsys):
     assert checks.run_checks(root)[0] == []
 
 
-def budgets_run_while_graduating(tmp_path, capsys):
+def budgets_run_while_graduating(tmp_path, capsys, monkeypatch):
     """Break seen: run_checks skipping budgets for every phase that is not None."""
     over = "\n".join(f"line {i}" for i in range(checks.MAX_CLAUDE_LINES + 1)) + "\n"
     root = mini_repo(tmp_path, {"product/features/F-001.md": feature("F-001", "backlog"),
@@ -137,7 +168,7 @@ def budgets_run_while_graduating(tmp_path, capsys):
     assert [f.check for f in fnds] == ["phase"]
 
 
-def gate_validates_graduating(tmp_path, capsys):
+def gate_validates_graduating(tmp_path, capsys, monkeypatch):
     """Break seen: the schema message built from a one-value PHASES; `graduating`
     refused by phase_valid at the gate."""
     root = mini_repo(tmp_path, {"product/features/F-001.md": feature("F-001", "backlog")})
@@ -157,7 +188,7 @@ def gate_validates_graduating(tmp_path, capsys):
     assert any('and/or "phase" (discovery|graduating)' in f.message for f in fnds)
 
 
-def graduate_refused_outside_both_phases(tmp_path, capsys):
+def graduate_refused_outside_both_phases(tmp_path, capsys, monkeypatch):
     """Breaks seen: the INVALID arm dropped from the dispatch (a bad af.json fell into
     the `not in … phase` refusal); the None arm reworded without `graduating`."""
     root, _x = brownfield(tmp_path)
@@ -175,11 +206,102 @@ def graduate_refused_outside_both_phases(tmp_path, capsys):
         assert snapshot(root) == before, body
 
 
+def status_header_graduating(tmp_path, capsys, monkeypatch):
+    """Break seen: build_status dispatching every non-None phase to the discovery render."""
+    root = mini_repo(tmp_path, {"product/features/F-001.md": feature("F-001", "backlog"),
+                                "product/af.json": GRADUATING})
+    text = "\n".join(dashboard(root, monkeypatch))
+    assert " — GRADUATING phase" in text.splitlines()[0]
+    assert "DISCOVERY" not in text and "Graduate when ready" not in text
+
+
 @rows(opens_graduating, mode_survives_beside_phase, checks_treat_graduating_as_formal,
       budgets_run_while_graduating, gate_validates_graduating,
-      graduate_refused_outside_both_phases)
-def test_graduate_opens_phase(tmp_path, capsys, row):
-    row(tmp_path, capsys)
+      graduate_refused_outside_both_phases, status_header_graduating)
+def test_graduate_opens_phase(tmp_path, capsys, monkeypatch, row):
+    row(tmp_path, capsys, monkeypatch)
+
+
+# ---------------------------------------------------------------- R2
+
+
+def refused_without_flag_before_reading_stdin(tmp_path, monkeypatch, capsys, opened):
+    """Breaks seen: the phase check placed after _load_doc (the body's `invalid JSON` won
+    the refusal and stdin was consumed); the message without the finish command."""
+    root = mini_repo(tmp_path, {"product/features/F-001.md": feature("F-001", "backlog"),
+                                "product/af.json": GRADUATING})
+    before = snapshot(root)
+    rc, err, stdin = spec_new(root, monkeypatch, capsys, "{not json")
+    assert (rc, err) == (1, NEW_REFUSED)
+    assert err.startswith("af spec: graduating phase — new specs wait") \
+        and "hardening queue" in err and FINISH_LINE in err
+    assert stdin.tell() == 0 and snapshot(root) == before
+
+
+def harvest_mints_while_graduating(tmp_path, monkeypatch, capsys, opened):
+    """Break seen: the `and not args.harvest` clause dropped — the flag minted nothing."""
+    root = mini_repo(tmp_path, {"product/features/F-001.md": feature("F-001", "backlog"),
+                                "product/af.json": GRADUATING})
+    rc, err, _ = spec_new(root, monkeypatch, capsys, json.dumps(HANDOFF), "--harvest")
+    assert (rc, err) == (0, "")
+    assert (root / "product" / "features" / "F-002-observed-thing.md").is_file()
+
+
+def harvest_refused_outside_graduating(tmp_path, monkeypatch, capsys, opened):
+    """Break seen: --harvest licensing a mint in a formal or discovery repo (R2: no phase
+    licenses it); both `None` shapes (no af.json, a mode-only one) and discovery named."""
+    for i, af in enumerate((None, '{"mode": "visionary"}\n', '{"phase": "discovery"}\n')):
+        files = {"product/features/F-001.md": feature("F-001", "backlog")}
+        if af is not None:
+            files["product/af.json"] = af
+        root = mini_repo(tmp_path / str(i), files)
+        before = snapshot(root)
+        rc, err, stdin = spec_new(root, monkeypatch, capsys, "{not json", "--harvest")
+        assert (rc, err) == (1, HARVEST_REFUSED), af
+        assert "not graduating" in err and snapshot(root) == before, af
+        assert stdin.tell() == 0, af  # the arm runs before _load_doc reads the body
+
+
+def invalid_af_json_refused(tmp_path, monkeypatch, capsys, opened):
+    """Break seen: the INVALID arm dropped — a bad af.json fell through to the formal mint
+    (fail-open in the enforcement path), with and without the flag."""
+    for i, (af, flags) in enumerate((('{"phase": "beta"}\n', ()), ('{"phase": "beta"}\n', ("--harvest",)),
+                                     ('{"phase": "graduating",}\n', ()),
+                                     ('{"phase": "graduating",}\n', ("--harvest",)))):
+        root = mini_repo(tmp_path / str(i), {"product/features/F-001.md": feature("F-001", "backlog"),
+                                             "product/af.json": af})
+        before = snapshot(root)
+        rc, err, _ = spec_new(root, monkeypatch, capsys, json.dumps(HANDOFF), *flags)
+        assert (rc, err) == (1, INVALID_REFUSED), (af, flags)
+        assert err.startswith("af spec: product/af.json is unparseable") and snapshot(root) == before
+
+
+def evolve_unaffected(tmp_path, monkeypatch, capsys, opened):
+    """Break seen: the phase check hoisted into run() — a sweep that made evolve refuse too."""
+    notes = feature("F-001", "backlog") + "\n## Notes / decisions\n\n- 2026-01-01 seeded\n"
+    root = mini_repo(tmp_path, {"product/features/F-001.md": notes, "product/af.json": GRADUATING})
+    monkeypatch.chdir(root)
+    args = cli.build_parser().parse_args(["spec", "evolve", "F-001", "--discovered", "a finding"])
+    assert specgen.run(args) == 0
+    text = (root / "product" / "features" / "F-001.md").read_text(encoding="utf-8")
+    assert re.search(r"^- \d{4}-\d{2}-\d{2} \[Discovered\] a finding$", text, re.M)
+
+
+def spec_new_refusal_through_the_binary(tmp_path, monkeypatch, capsys, opened):
+    """Black-box: exit 1, the refusal on stderr, stdout empty, the features dir untouched."""
+    root = graduating(opened, tmp_path, {})
+    before = snapshot(root / "product" / "features")
+    p = subprocess.run([sys.executable, str(root / "bin" / "af"), "spec", "new", "--json", "-"],
+                       cwd=root, capture_output=True, text=True, timeout=120, input="{}")
+    assert (p.returncode, p.stdout, p.stderr) == (1, "", NEW_REFUSED)
+    assert snapshot(root / "product" / "features") == before
+
+
+@rows(refused_without_flag_before_reading_stdin, harvest_mints_while_graduating,
+      harvest_refused_outside_graduating, invalid_af_json_refused, evolve_unaffected,
+      spec_new_refusal_through_the_binary)
+def test_spec_new_refused_while_graduating(tmp_path, monkeypatch, capsys, opened, row):
+    row(tmp_path, monkeypatch, capsys, opened)
 
 
 # ---------------------------------------------------------------- R3
@@ -327,6 +449,17 @@ def interrupted_graduation_completes_then_refuses(tmp_path, opened, capsys, monk
     assert (root / STARTER).is_file() and af_json(root) == {"phase": "graduating"}
 
 
+def dashboard_names_what_the_finish_refuses(tmp_path, opened, capsys, monkeypatch):
+    """The joint starter row: one fixture, one predicate — the hardened line's open list and
+    the refusal name the same debt. Break seen: the dashboard filtering the starter out
+    of M and open while the finish refused on it (`open 0` beside a refusal)."""
+    bare = graduating(opened, tmp_path / "bare", {})
+    assert dashboard(bare, monkeypatch)[1] == "hardened 0 of 0 · open 1: F-001 (backlog)"
+    root = graduating(opened, tmp_path, shipped("F-002", "a"))
+    assert dashboard(root, monkeypatch)[1] == "hardened 1 of 1 · open 1: F-001 (backlog)"
+    refused(root, "graduation unfinished — not shipped or retired: F-001 (backlog)" + REFUSAL_TAIL)
+
+
 def check_refs_guards_both_sides(tmp_path, opened, capsys, monkeypatch):
     """The dependency the finish's `unwatched` rests on, asserted on both sides: a shipped
     feature whose owns.tests names a missing file is red at the wall (so the finish never
@@ -371,6 +504,108 @@ def refusal_through_the_binary(tmp_path, opened, capsys, monkeypatch):
       unwatched_rendered_sorted, refused_unparseable_feature,
       finishes_when_phase_is_the_only_key, finishes_keeping_mode_then_rerun_refused,
       red_self_verify_returns_before_the_predicate, interrupted_graduation_completes_then_refuses,
-      check_refs_guards_both_sides, refusal_through_the_binary)
+      dashboard_names_what_the_finish_refuses, check_refs_guards_both_sides,
+      refusal_through_the_binary)
 def test_graduate_finish(tmp_path, opened, capsys, monkeypatch, row):
     row(tmp_path, opened, capsys, monkeypatch)
+
+
+# ---------------------------------------------------------------- R4
+
+
+def hardening_repo(tmp_path, files):
+    """A committed graduating repo whose formal lines (queue:, checks:, hooks:) all render."""
+    root = mini_repo(tmp_path, {"product/af.json": GRADUATING, "BACKLOG.md": init.BACKLOG_SKEL,
+                                **files})
+    git(root, "init", "-q", "-b", "main")
+    commit_all(root, "graduating")
+    return root
+
+
+def renders_debt_then_formal_lines_then_finish(tmp_path, monkeypatch, capsys):
+    """Breaks seen: M counting the starter; the starter omitted from open; `retired` listed
+    as open; unwatched before open_ ; the finish line missing."""
+    root = hardening_repo(tmp_path, {STARTER: feature("F-001", "backlog"), **shipped("F-002", "a"),
+                                     **unwatched("F-003", "b"),
+                                     "product/features/F-004-c.md": feature("F-004", "in-progress"),
+                                     "product/features/F-005-d.md": feature("F-005", "retired")})
+    lines = dashboard(root, monkeypatch)
+    assert lines[0].endswith(" — GRADUATING phase")
+    assert lines[1] == ("hardened 1 of 4 · open 3: F-001 (backlog), F-004 (in-progress), "
+                        "F-003 (shipped, unwatched)")
+    assert any(ln.startswith("queue") for ln in lines) and any(ln.startswith("checks:") for ln in lines)
+    assert lines[-1] == FINISH_LINE
+    text = "\n".join(lines)
+    assert "DISCOVERY" not in text and "Graduate when ready" not in text
+
+
+def open_zero_when_all_hardened(tmp_path, monkeypatch, capsys):
+    """Break seen: a trailing `: ` rendered with an empty list."""
+    root = hardening_repo(tmp_path, {STARTER: feature("F-001", "retired"), **shipped("F-002", "a"),
+                                     **shipped("F-003", "b")})
+    assert dashboard(root, monkeypatch)[1] == "hardened 2 of 2 · open 0"
+
+
+def blocked_renders_in_the_superset(tmp_path, monkeypatch, capsys):
+    """Break seen: a second render function without the formal lines — a hardening
+    feature's blocked: hidden."""
+    f4 = feature("F-004", "in-progress").replace("status: in-progress\n",
+                                                 'status: in-progress\nblocked: "which api"\n', 1)
+    root = hardening_repo(tmp_path, {STARTER: feature("F-001", "retired"), **shipped("F-002", "a"),
+                                     "product/features/F-004-c.md": f4})
+    lines = dashboard(root, monkeypatch)
+    assert lines[1] == "hardened 1 of 2 · open 1: F-004 (in-progress)"
+    assert lines[2:4] == ["blocked (1):", "  F-004: which api"]
+
+
+def every_open_id_on_one_line(tmp_path, monkeypatch, capsys):
+    """Break seen: the open list capped at three with a `+N more` tail — a debt list that
+    elides is a dashboard that lies by omission."""
+    ids = [f"F-{i:03d}" for i in range(1, checks.MAX_FEATURES + 1)]
+    root = hardening_repo(tmp_path, {f"product/features/{fid}.md": feature(fid, "backlog") for fid in ids})
+    assert dashboard(root, monkeypatch)[1] == (
+        f"hardened 0 of {len(ids)} · open {len(ids)}: " + ", ".join(f"{fid} (backlog)" for fid in ids))
+
+
+def finish_line_last_verbose_or_not(tmp_path, monkeypatch, capsys):
+    """Break seen: the finish line appended before the verbose features/prs blocks."""
+    root = hardening_repo(tmp_path, {STARTER: feature("F-001", "backlog"), **shipped("F-002", "a")})
+    for verbose in (False, True):
+        lines = dashboard(root, monkeypatch, verbose=verbose)
+        assert lines[-1] == FINISH_LINE, verbose
+        assert any(ln.startswith("features (") for ln in lines) is verbose
+
+
+def unparseable_feature_degrades_nothing(tmp_path, monkeypatch, capsys):
+    """Break seen: the hardened-line insertion raising through retro's parse error — the
+    whole dashboard replaced by `status: degraded`."""
+    root = hardening_repo(tmp_path, {STARTER: feature("F-001", "backlog"), **shipped("F-002", "a"),
+                                     "product/features/F-009-bad.md": "---\nid: [\n---\n"})
+    monkeypatch.setattr(status, "_gh_prs", lambda root: [])
+    monkeypatch.chdir(root)
+    capsys.readouterr()
+    assert cli.main(["status"]) == 0
+    lines = capsys.readouterr().out.splitlines()
+    assert lines[1] == "hardened — unparseable feature file(s), see unparseable below"
+    at = lines.index("unparseable (1):")
+    assert lines[at + 1].startswith("  product/features/F-009-bad.md: ")
+    assert lines[-1] == FINISH_LINE and "status: degraded" not in "\n".join(lines)
+
+
+def formal_and_invalid_renders_untouched(tmp_path, monkeypatch, capsys):
+    """Break seen: the two graduating guards in build_status loosened to `!= "discovery"`,
+    so every formal and INVALID dashboard grew a hardened line and a finish line."""
+    for i, af in enumerate(('{"mode": "visionary"}\n', '{"phase": "beta"}\n')):
+        root = mini_repo(tmp_path / str(i), {STARTER: feature("F-001", "backlog"),
+                                             **shipped("F-002", "a"), "product/af.json": af})
+        lines = dashboard(root, monkeypatch)
+        assert not any(ln.startswith("hardened") for ln in lines), af
+        assert lines[-1] != FINISH_LINE and "GRADUATING" not in lines[0], af
+    assert " — phase: INVALID af.json" in lines[0]
+
+
+@rows(renders_debt_then_formal_lines_then_finish, open_zero_when_all_hardened,
+      blocked_renders_in_the_superset, every_open_id_on_one_line, finish_line_last_verbose_or_not,
+      unparseable_feature_degrades_nothing, formal_and_invalid_renders_untouched)
+def test_status_graduating(tmp_path, monkeypatch, capsys, row):
+    row(tmp_path, monkeypatch, capsys)

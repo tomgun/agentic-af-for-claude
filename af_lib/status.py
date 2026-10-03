@@ -316,6 +316,21 @@ def _feature_line(f, p) -> str:
     return f"{_line(f.id)} {_line(f.status)} {p or '-'} owns {counts}"
 
 
+def _hardened_line(root, features) -> str:
+    """F-024 R4: the finish debt as the dashboard's second line, read from the ONE
+    predicate the finish refuses with, so `open 0` and a refusal can never coexist.
+    M excludes the starter (the harvest retires it, nothing hardens it); N = shipped
+    and watched. Never capped: a debt list that elides lies by omission."""
+    open_, unwatched, errors = init.finish_debt(root)
+    if errors:
+        return "hardened — unparseable feature file(s), see unparseable below"
+    real = [f for f in features if Path(f.path).name != init.STARTER]
+    n = sum(1 for f in real if f.status == "shipped" and f.id not in unwatched)
+    debt = [_line(o) for o in open_] + [f"{_line(i)} (shipped, unwatched)" for i in unwatched]
+    return (f"hardened {n} of {len(real)} · open {len(debt)}"
+            + (f": {', '.join(debt)}" if debt else ""))
+
+
 def _proto_plans(root) -> list:
     """(date, slug, path) newest first over checks.PROTO_GLOB, the one proto-plan grammar."""
     plans = sorted(Path(root).glob(checks.PROTO_GLOB), key=lambda p: p.name, reverse=True)
@@ -447,8 +462,12 @@ def build_status(root, verbose=False) -> str:
     def ids(pos):
         return [_line(f.id) for f, p, _ in derived if p == pos]
 
-    # INVALID af.json is routed as formal (strict) but announced, never silent
-    out = [_head_line(root) + (" — phase: INVALID af.json" if phase is init.INVALID else "")]
+    # the formal render is a superset: INVALID af.json is routed here (strict) but
+    # announced, never silent; graduating is announced and leads with its debt
+    out = [_head_line(root) + (" — phase: INVALID af.json" if phase is init.INVALID
+                               else " — GRADUATING phase" if phase == "graduating" else "")]
+    if phase == "graduating":
+        out.append(_hardened_line(root, features))
     blocked = [f for f, p, _ in derived if p == "awaiting-human"]
     if blocked:
         out.append(f"blocked ({len(blocked)}):")
@@ -511,4 +530,6 @@ def build_status(root, verbose=False) -> str:
         if prs:
             out.append(f"prs ({len(prs)}):")
             out += [f"  #{_line(pr.get('number'))} {_line(pr.get('headRefName'))}" for pr in prs]
+    if phase == "graduating":  # last always: the command a session must never have to remember
+        out.append(f"finish: {init.GRADUATE_CMD}")
     return "\n".join(out)
