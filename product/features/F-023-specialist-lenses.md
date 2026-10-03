@@ -1,7 +1,7 @@
 ---
 id: "F-023"
 title: "Specialist lenses"
-status: "shipped"
+status: "in-progress"
 parent: null
 blocked: null
 personas: ["maintainer", "product-owner"]
@@ -64,6 +64,7 @@ Reviewer perspectives exist today at three altitudes but are generic and fixed: 
 - 2026-10-03 [Discovered] plan 2026-10-03 (panel round 2, r2A6): R7 gains the clause that check_lenses also flags an in-progress or shipped feature whose effective lens doc still carries an unfilled ## Project specifics placeholder — the fail-closed form of the fill-at-first-plan expectation, in the spec so the verifier can defend it; this repo's own docs/lenses/security.md values are filled with the human in the build (Commit 2), never left blank, so the check is silent here from the commit that adds it
 - 2026-10-03 [Discovered] plan 2026-10-03 (panel round 3, r3C9/r3-testing-5): the '≤3 recommended leaves docs/spec-format.md' clause moves from R7 to R6 — its assertion lives in R6's node, which lands with the spec-format edit in Commit 1; one owner per pin
 - 2026-10-03 [Discovered] 2026-10-03 blocked cleared by the human (structured question, answer 'Clear blocked, start Run 2'): the round-3 standing finding r3-testing-1 (upholds C1 — R8 rows pinned one commit before their files) is accepted as fixed in the plan (the three command/workflow rows land in 4b); every other reviewer had withdrawn every blocker; /af:plan F-023 Run 2 starts from the corrected draft with the default cap
+- 2026-10-03 [Discovered] build Commit 1 (2026-10-03): plan D1 named no edit for docs/spec-format.md's 'this repo seeds only the four lenses' sentence, which this commit makes false — it is now a pointer to docs/lenses/ (tests/test_lenses.py names which starters exist), so no later commit maintains a count
 
 ## Acceptance review
 
