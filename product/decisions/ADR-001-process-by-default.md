@@ -5,6 +5,13 @@
 - Supersedes: LOG 2026-08-23 "No Stop hook in v1" (re-entry was the promotion rule; this ADR
   is the human pre-empting it, recorded as such)
 - Amends: ANTIPATTERNS rule 4 (the hook budget), VISION Values and Out of Scope
+- Amended 2026-10-03 (Fable re-verification; LOG 2026-10-03), decision text left as accepted:
+  decision 5 names `ci.yml` among the budget-raise files — a dead reference, the hook budget
+  lives in `MAX_HOOKS` (af_lib/checks.py), CLAUDE.md and `test_exactly_two_hooks`; the F-004
+  work item's "untraced source commits" count was dropped 2026-10-01 (LOG) and its Untested
+  count shipped as F-020 R10; decision 8's per-session token-cost sentence is a consequence
+  applied PR by PR (the F-017 Ideas line carries it), not a standing rule — no ANTIPATTERNS
+  clause enforces it
 - First ADR in this repo. `ADR-002` in older plans refers to the predecessor framework's
   involvement-mode ADR, not to a file here.
 
