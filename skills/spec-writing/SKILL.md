@@ -115,15 +115,20 @@ a feature ID already present is never re-proposed. The content bar:
   `untested` (next bullet) — never a fabricated node claimed to pass; a node
   that does not pass is a lie the wall catches at the flip. `"manual": true`
   only for behaviour no test could assert.
-- Every proposal is tagged by evidence. `tested`: every `test:` node passes
-  now under the bar above. `untested`: at least one behaviour has no passing
-  node — a proto-plan's non-struck `## Untested` line names it, or no test
+- Every proposal is tagged by evidence, and the tag is READ OFF its `test:`
+  nodes — never a key in the handoff (`af spec new` refuses unknown keys).
+  `tested`: every `test:` node passes now under the bar above. `untested`: at
+  least one `test:` node names a file absent from `git ls-files` — a
+  proto-plan's non-struck `## Untested` line names the behaviour, or no test
   exists — and its `why` quotes the ledger line. An untested proposal's
   `test:` nodes name the file and node the hardening plan will create, under
   the directory the CI test command runs (`tests/` when none exists), e.g.
   `python3 -m pytest tests/test_<slug>.py::test_<behaviour> -q` — never
   `"manual": true` for behaviour a test could assert, never a node claimed
   to pass. The harvest never claims a test discovery declared absent.
+- `lenses` names only slugs whose `docs/lenses/<slug>.md` exists in the repo —
+  a harvested feature has no plan step to seed one, and `check_lenses` is red
+  for a shipped feature naming a doc that is absent; an empty list is honest.
 - `owns.code` and `owns.docs` globs name paths present in `git ls-files`;
   an untested proposal's `owns.tests` names the test file its nodes name,
   not yet in `git ls-files`. An
