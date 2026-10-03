@@ -108,6 +108,7 @@ def test_init_discovery_scaffold(tmp_path, capsys, monkeypatch):
     assert snapshot(root) == before
     dids = [ln for ln in second.splitlines() if ln.startswith("did:")]
     assert dids and all("self-verify" in ln for ln in dids)
+    assert "skip: product/af.json (phase already discovery)" in second
     assert "note: test command exited" not in second
     # a formal `af init` in a discovery repo is refused (it would strand the repo)
     with pytest.raises(RuntimeError, match="graduate"):
@@ -255,7 +256,7 @@ def test_gate_accepts_phase_key(tmp_path):
     write(root, "product/af.json", '{"phase": "beta"}\n')
     head2 = commit_all(root, "bad phase")
     fnds = gate.run_gate(root, f"{head}...{head2}")
-    assert any('and/or "phase" (discovery)' in f.message for f in fnds)
+    assert any('and/or "phase" (discovery|graduating)' in f.message for f in fnds)
 
 
 # ---------------------------------------------------------------- R3
@@ -440,11 +441,11 @@ def test_init_graduate(tmp_path, capsys):
     capsys.readouterr()
     assert init.run_init(root, graduate=True) == 0
     got = capsys.readouterr().out
-    assert got.index("note: if interrupted after this point, finish with ./bin/af init") \
-        < got.index("did: product/af.json")
-    assert not (root / "product" / "af.json").exists()  # phase was the only key
+    assert got.index("note: if interrupted after this point, rerun ./bin/af init "
+                     "(completes the opening's formal steps)") < got.index("did: product/af.json")
+    assert json.loads((root / "product" / "af.json").read_text()) == {"phase": "graduating"}
     assert f"did: product/baseline.json ({sha[:12]} — the prototype's last commit" in got
-    assert init.read_phase(root) is None
+    assert init.read_phase(root) == "graduating"
     assert json.loads((root / "product" / "baseline.json").read_text()) == {"commit": sha}
     for name in ("pre-commit", "pre-push"):
         assert os.access(root / ".githooks" / name, os.X_OK)
@@ -469,16 +470,18 @@ def test_init_graduate(tmp_path, capsys):
     log = (root / "product" / "decisions" / "LOG.md").read_text(encoding="utf-8")
     grad = [ln for ln in log.splitlines() if "[graduate]" in ln]
     assert len(grad) == 1 and sha[:12] in grad[0] and "one-feature-one-PR" in grad[0]
+    assert "finish:" in grad[0]
     p = run_af(root, "check", "--fast")
     assert p.returncode == 0, (p.stdout, p.stderr)
     assert init.run_init(root, upgrade=True) == 0  # expected_ci parity: nothing staged
     assert not (root / ".github" / "workflows" / "ci.yml.new").exists()
 
-    # mode survives alone in af.json
+    # mode survives beside the graduating key
     m = discovery(tmp_path / "m", mode="visionary")
     commit_all(m, "p")
     assert init.run_init(m, graduate=True) == 0
-    assert json.loads((m / "product" / "af.json").read_text()) == {"mode": "visionary"}
+    assert json.loads((m / "product" / "af.json").read_text()) \
+        == {"mode": "visionary", "phase": "graduating"}
 
     # hand-edited ci.yml: left byte-identical, the graduated content staged as .new
     h = discovery(tmp_path / "h", test_cmd=TEST)
@@ -499,7 +502,7 @@ def test_init_graduate(tmp_path, capsys):
     formal, _x = brownfield(tmp_path / "f")
     assert init.run_init(formal) == 0
     before = snapshot(formal)
-    with pytest.raises(RuntimeError, match="not in discovery phase"):
+    with pytest.raises(RuntimeError, match="not in the discovery or graduating phase"):
         init.run_init(formal, graduate=True)
     assert snapshot(formal) == before
 

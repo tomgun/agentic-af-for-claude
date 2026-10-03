@@ -43,6 +43,8 @@ Graduation today converts the prototype as it is: the harvest turns observed beh
 - 2026-09-26 seeded at /af:spec
 - 2026-10-03 [Discovered] Fable review at d51bcd8: R1 reverses F-020 R5 (graduation drops the phase today; tests/test_discovery.py::test_init_graduate pins it) and R6 contradicts F-020 R7 (the unwatched note), so the plan must rewrite F-020 R5–R7 with a dated Notes entry (shipped_requirements rule) and this feature must own tests/test_discovery.py, whose graduation tests change — added to owns.tests now. The owns overlap with F-020 on init/checks/status/cli is information, acknowledged in F-020's Notes.
 - 2026-10-03 [Discovered] Plan 2026-10-03: R2's backend is af_lib/specgen.py (cmd_new), not af_lib/spec.py (the frontmatter parser, untouched) — owns.code swaps spec.py for specgen.py
+- 2026-10-03 [Discovered] Build 2026-10-03 (Commit 1): R3's "nothing written" is scoped to the finish's own writes (phase key, af.json removal, the [graduated] LOG line); the idempotent formal steps run first and print did:/skip: as always — they are R3's own rerun recovery and cannot make the predicate pass vacuously, because an empty product/features/ gets the backlog starter back and F-001 (backlog) is then refused by name
+- 2026-10-03 [Discovered] follow-up for F-003: tests/test_gate.py's comment above the w6p/w6q rows still says the only valid phase value is "discovery" — the literal beneath it now reads (discovery|graduating); the comment is F-003's to reword
 
 ## Acceptance review
 

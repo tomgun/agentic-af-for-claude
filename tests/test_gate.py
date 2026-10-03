@@ -343,7 +343,7 @@ def test_status_flip_and_wip_limit(tmp_path):
     fnds = three_wip("w6q", {"product/af.json": '{"wip_limit": 3, "phase": "formal"}',
                              "product/decisions/LOG.md":
                              "- 2026-09-13 raised wip\n"})
-    assert any('and/or "phase" (discovery)' in f.message for f in fnds)
+    assert any('and/or "phase" (discovery|graduating)' in f.message for f in fnds)
     assert any("3 in-progress" in f.message for f in fnds)
     # whitespace-only LOG.md touch is NOT a decisions line (D4)
     fnds = three_wip("w7", {"product/af.json": '{"wip_limit": 3}',

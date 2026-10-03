@@ -3,8 +3,10 @@ CLAUDE.md append, baseline, vendored checker — then self-verified activation
 (existence != activation). Every step is idempotent (exists -> skip:); only
 --upgrade writes updates, and only to <path>.new (originals are never touched;
 a later --upgrade may overwrite a stale .new). One exception, provable: graduation
-may replace a file every byte of which init itself wrote. F-020 adds the two phase
-transitions (--discovery, --graduate) and owns the phase truth. Contract: docs/adoption.md."""
+may replace a file every byte of which init itself wrote. F-020 adds the phase
+transitions (--discovery, --graduate) and owns the phase truth; F-024 splits graduation
+into an opening (discovery -> graduating) and a finish (graduating -> formal) that
+refuses while any feature is unshipped or unwatched. Contract: docs/adoption.md."""
 from __future__ import annotations
 
 import json
@@ -25,7 +27,7 @@ MARKETPLACE = "agentic-af"                          # F-007: the plugin referenc
 PLUGIN_KEY = "af@agentic-af"
 GH_SOURCE = {"source": {"source": "github", "repo": "tomgun/agentic-af-for-claude"}}
 MODES = ("tech-lead", "visionary", "autonomous")    # ADR-002 spectrum; F-013 consumes
-PHASES = ("discovery",)                             # absent key IS the formal phase
+PHASES = ("discovery", "graduating")                # absent key IS the formal phase
 INVALID = object()                                  # read_phase: unparseable/unknown — routed as formal, never silent
 GRADUATE_CMD = "./bin/af init --graduate"
 DISCOVERY_TEST_MARKER = "# af-test-command"
@@ -356,8 +358,8 @@ def phase_valid(value) -> bool:
 
 
 def read_phase(root):
-    """"discovery" | None (absent file/key = formal) | INVALID (unparseable, non-object,
-    unknown value) — routed as the strict formal phase by callers, never silently."""
+    """"discovery" | "graduating" | None (absent file/key = formal) | INVALID (unparseable,
+    non-object, unknown value) — routed as the strict formal phase by callers, never silently."""
     p = Path(root) / "product" / "af.json"
     if not p.exists():
         return None
@@ -629,20 +631,27 @@ def _claude_block_state(root: Path) -> str:
     return "discovery" if CLAUDE_DISCOVERY_BLOCK in text else "other"
 
 
-def _phase_key(root: Path, mode) -> None:
-    """Entry-level merge of phase (+ mode) into product/af.json; the gate validates both."""
+def _phase_key(root: Path, phase: str, mode=None) -> None:
+    """The one place that SETS the phase key (the finish's drop is _run_finish):
+    entry-level merge of phase (+ mode) into product/af.json; the gate validates both."""
     p = root / "product" / "af.json"
     data = _read_json_object(p, "product/af.json")
     if data is False:
         return
     data = data or {}
-    want = dict(data, phase="discovery", **({"mode": mode} if mode else {}))
+    want = dict(data, phase=phase, **({"mode": mode} if mode else {}))
     if want == data:
-        _say("skip: product/af.json (phase already discovery)")
+        _say(f"skip: product/af.json (phase already {phase})")
         return
     p.parent.mkdir(parents=True, exist_ok=True)
     p.write_text(json.dumps(want) + "\n", encoding="utf-8")
-    _say("did: product/af.json phase = discovery")
+    _say(f"did: product/af.json phase = {phase}")
+
+
+def _append_log(root: Path, line: str) -> None:
+    log = root / "product" / "decisions" / "LOG.md"
+    text = log.read_text(encoding="utf-8") if log.is_file() else LOG_HEADER
+    log.write_text(text + ("" if text.endswith("\n") else "\n") + line, encoding="utf-8")
 
 
 def _run_test_once(root: Path, cmd: str) -> None:
@@ -737,7 +746,7 @@ def _run_discovery(root: Path, mode, test_cmd, setup_cmd) -> int:
                                 "setup")
     _claude(root, CLAUDE_DISCOVERY_BLOCK)
     _plugin_ref(root)
-    _phase_key(root, mode)
+    _phase_key(root, "discovery", mode)
     _vendor(root)
     _write(hook, DISCOVERY_HOOK_T, ".githooks/pre-commit")
     _exec_bit(hook)
@@ -746,13 +755,9 @@ def _run_discovery(root: Path, mode, test_cmd, setup_cmd) -> int:
 
 
 def _run_graduate(root: Path, today: str) -> int:
-    """R5: discovery → formal, one way; every precondition refuses BEFORE the first write."""
-    phase = read_phase(root)
-    if phase is INVALID:
-        raise RuntimeError("product/af.json is unparseable or carries an unknown phase "
-                           "— fix the file; af init wrote nothing")
-    if phase != "discovery":
-        raise RuntimeError("not in discovery phase — nothing to graduate; af init wrote nothing")
+    """The opening (F-020 R5 as evolved by F-024 R1): discovery → graduating, one way;
+    every precondition refuses BEFORE the first write. The phase key stays so the
+    finish can be read off feature status alone."""
     if _feature_files(root):
         raise RuntimeError("feature files exist in a discovery repo — remove or relocate "
                            "them, then rerun")
@@ -763,18 +768,14 @@ def _run_graduate(root: Path, today: str) -> int:
     if sha is None:
         raise RuntimeError("no commits yet — commit the prototype, then rerun "
                            + GRADUATE_CMD)
-    _say("note: if interrupted after this point, finish with ./bin/af init")
-    p = root / "product" / "af.json"
-    data = json.loads(p.read_text(encoding="utf-8"))
-    del data["phase"]
-    p.write_text(json.dumps(data) + "\n", encoding="utf-8") if data else p.unlink()
-    _say("did: product/af.json (phase dropped" + (")" if data else " — file removed, no keys left)"))
-    log = root / "product" / "decisions" / "LOG.md"
-    text = log.read_text(encoding="utf-8") if log.is_file() else LOG_HEADER
-    line = (f"- {today} [graduate] discovery → formal; baseline {sha[:12]}; harvest next "
-            f"(/af:spec --harvest, then /af:done --harvest); the graduation PR carries every "
-            f"harvested feature — logged exception to one-feature-one-PR (F-020)\n")
-    log.write_text(text + ("" if text.endswith("\n") else "\n") + line, encoding="utf-8")
+    _say("note: if interrupted after this point, rerun ./bin/af init "
+         "(completes the opening's formal steps)")
+    _phase_key(root, "graduating")
+    _append_log(root, f"- {today} [graduate] discovery → graduating; baseline {sha[:12]}; "
+                "harvest next (/af:spec --harvest, then /af:done --harvest); the graduation PR "
+                "carries every harvested feature — logged exception to one-feature-one-PR "
+                f"(F-020); finish: {GRADUATE_CMD} once every feature is shipped or retired "
+                "and watched (F-024)\n")
     _say("did: product/decisions/LOG.md (+1 [graduate] line)")
     claude = root / "CLAUDE.md"
     if _claude_block_state(root) == "discovery":
@@ -791,6 +792,48 @@ def _run_graduate(root: Path, today: str) -> int:
              "apply .githooks/pre-commit.new — the formal pre-commit runs af check --fast --changed")
     return _run_formal(root, upgrade=False, mode=None,
                        baseline_what="the prototype's last commit, grandfathered")
+
+
+def finish_debt(root):
+    """The ONE finish predicate, read by the finish and the dashboard: (features not
+    shipped or retired as "F-NNN (status)" in path order, unwatched shipped IDs sorted,
+    parse errors). Never raises — with parse errors nothing is judged; the caller decides."""
+    # local imports: retro → gate → init would cycle at module import (tactical, logged in
+    # the F-024 plan), and the C36 import pin keeps init's module-level set to itself
+    from af_lib import retro, spec
+    features, errors = spec.load_features(root)
+    if errors:
+        return [], [], errors
+    open_ = [f"{f.id} ({f.status})" for f in features
+             if f.status not in ("shipped", "retired")]
+    return open_, sorted(retro.unwatched(root)), []
+
+
+def _run_finish(root: Path, today: str) -> int:
+    """F-024 R3: the idempotent formal steps first (an interrupted graduation completes on
+    rerun, and a red self-verify returns with the phase intact), then the phase drops only
+    when nothing is owed — otherwise the finish itself writes nothing and names the debt."""
+    rc = _run_formal(root, upgrade=False, mode=None)
+    if rc:
+        return rc
+    open_, unwatched, errors = finish_debt(root)
+    if errors:
+        raise RuntimeError("graduation unfinished — unparseable: "
+                           + "; ".join(f"{e.path}: {e.message}" for e in errors))
+    debt = ([f"not shipped or retired: {', '.join(open_)}"] if open_ else []) \
+        + ([f"unwatched (owns.tests empty): {', '.join(unwatched)}"] if unwatched else [])
+    if debt:
+        raise RuntimeError("graduation unfinished — " + "; ".join(debt) + " — harden through "
+                           f"the queue (/af:build or /af:auto), then rerun {GRADUATE_CMD}")
+    p = root / "product" / "af.json"
+    data = json.loads(p.read_text(encoding="utf-8"))
+    del data["phase"]
+    p.write_text(json.dumps(data) + "\n", encoding="utf-8") if data else p.unlink()
+    _say("did: product/af.json (phase dropped" + (")" if data else " — file removed, no keys left)"))
+    _append_log(root, f"- {today} [graduated] graduating → formal; every feature shipped "
+                "or retired, none unwatched (F-024)\n")
+    _say("did: product/decisions/LOG.md (+1 [graduated] line)")
+    return 0
 
 
 def _handoff(root: Path, path: Path, own: str, new: str, did: str, todo: str) -> None:
@@ -831,7 +874,16 @@ def run_init(root, upgrade=False, mode=None, discovery=False, graduate=False,
                            "(af init wrote nothing)")
     if discovery:
         return _run_discovery(root, mode, test_cmd, setup_cmd)
-    if graduate:
+    if graduate:  # one phase read dispatches: discovery opens, graduating finishes
+        phase = read_phase(root)
+        if phase is INVALID:
+            raise RuntimeError("product/af.json is unparseable or carries an unknown phase "
+                               "— fix the file; af init wrote nothing")
+        if phase == "graduating":
+            return _run_finish(root, date.today().isoformat())
+        if phase != "discovery":
+            raise RuntimeError("not in the discovery or graduating phase — nothing to "
+                               "graduate or finish; af init wrote nothing")
         return _run_graduate(root, date.today().isoformat())
     if read_phase(root) == "discovery":  # a formal init here would strand the repo
         raise RuntimeError(f"repo is in the discovery phase — graduate with {GRADUATE_CMD} "
