@@ -21,7 +21,7 @@ render, announced in the header — never a silent switch.
 
 | Line | Format | When |
 |---|---|---|
-| header | `af status @ <branch> <short-sha> · last <age>: <subject>` — age of HEAD's commit as one coarse unit (`Nm` under an hour, `Nh` under two days, else `Nd`), subject on one line and cut to 60 characters as 59 + `…`; the whole ` · last …` fragment is omitted (never `unknown`) when HEAD is unborn, and the header is `af status @ (no git)` if git fails. Suffixed ` — phase: INVALID af.json` when `product/af.json` is INVALID (the matching `phase` finding also shows under `checks`) | always |
+| header | `af status @ <branch> <short-sha> · last <age>: <subject>` — age of HEAD's commit as one coarse unit (`Nm` under an hour, `Nh` under two days, else `Nd`), subject on one line and cut to 60 characters as 59 + `…`; the header is `af status @ (no git)` (never `unknown`) when HEAD is unborn or git fails. Suffixed ` — phase: INVALID af.json` when `product/af.json` is INVALID (the matching `phase` finding also shows under `checks`) | always |
 | blocked | `blocked (N):` then one `  F-NNN: <question>` per feature — the question collapsed to one line, control characters stripped (the dashboard is injected into the agent's context by the SessionStart hook; repo text must not be able to imitate its structure) | any `blocked:` set — always first, directly after the header |
 | building | `building (N): F-NNN, ...` | any |
 | awaiting-merge | `awaiting-merge (N): F-NNN (#PR), ...` | any |
@@ -39,7 +39,9 @@ render, announced in the header — never a silent switch.
 Every repository- or gh-derived fragment on these lines and under `--verbose` —
 feature id, status, area, `blocked:` question, queue title, PR number and branch,
 finding message, path — passes through the one-line sanitizer, so a frontmatter
-`id:` carrying a newline cannot start a dashboard line of its own.
+`id:` carrying a newline cannot start a dashboard line of its own. The header's branch
+name is the one fragment that does not: git refuses control characters and whitespace
+in ref names, so there is nothing to strip.
 
 ## Derived position precedence (pinned total order, nothing stored)
 
@@ -93,7 +95,7 @@ while the feature lived in another worktree). One git scan per render feeds
   `in-progress` features render on `worktrees:`; `--where` locates any status, by
   parsed id or by file name (`F-NNN.md`, `F-NNN-*.md`), so a corrupt or misnamed file
   is still found — the same rule on the current checkout and on a branch. Any other
-  failure reading a file (a timeout, say) fails the scan instead of being skipped.
+  failure reading a file (a timeout, a corrupt object) fails the scan instead of being skipped.
 - **Time bound**: the 3 s budget (the same bound gh has) is checked between branches,
   and each git call has its own 10 s subprocess timeout, so one slow branch can run
   past the budget. A cut says so —
@@ -104,8 +106,8 @@ while the feature lived in another worktree). One git scan per render feeds
 ## --where F-NNN (the locator)
 
 `af status --where F-NNN` prints exactly one line; the exit code is the answer, so
-route text (`/af:done`, `/af:build`, `/af:plan` on "feature not on this branch")
-branches on it. This grammar is a **stable interface** — restated here from the
+the route text `/af:done`, `/af:build` and `/af:plan` will carry on "feature not on
+this branch" branches on it (their evolutions; no command calls `--where` yet). This grammar is a **stable interface** — restated here from the
 feature's R7, never re-worded:
 
 | Line | Exit | Meaning |
@@ -228,7 +230,7 @@ work`, the `Trail`/`CI`/`Test`/`Hooks`/`Checks` block, and the graduate line.
 | `Recent work` | up to three proto-plans, newest first by filename date then name, `  <date>  <slug>` | any proto-plan |
 | `WIP` | `  <date>  <slug>` padded to a column, then `(uncommitted)`, for every proto-plan untracked or modified per `git status --porcelain -- product/plans` — a task commits plan + tests + code together, so an uncommitted plan is a task started and not landed | any |
 | `Open for you (N)` | N = open items, then `  <slug>: <line>` for every non-blank line under a proto-plan's `## Open` heading (to the next `## ` or EOF) — lines starting `~~` (struck) or `- [x]` (checked) are answered and skipped, and everything inside a fenced ``` block is skipped, so a STOP's one-line failure summary renders as one item, not its tail — and last the one explainer `  (answer: strike, check, or remove the line in the commit that resolves it)`. This is the discovery-phase `blocked:`; the explainer is the mechanic's only in-session reminder, one line, rendered only when N > 0 | any |
-| `Untested` | `  <slug>: <line>` for every line under a proto-plan's `## Untested` heading, across all proto-plans in `Recent work` order — the ledger of what a task left untested and why (R10). Same parser and same strike-to-answer mechanic as `Open for you` (struck, checked and fenced lines skipped); a plan with no `## Untested` heading, or an empty one, contributes nothing | any |
+| `Untested` | `  <slug>: <line>` for every line under a proto-plan's `## Untested` heading, across all proto-plans in `Recent work` order — the ledger of what a task left untested and why (F-020 R10). Same parser and same strike-to-answer mechanic as `Open for you` (struck, checked and fenced lines skipped); a plan with no `## Untested` heading, or an empty one, contributes nothing | any |
 | `Trail` | `Trail   proto-plans N · decisions N · ideas N · open N · untested N` — proto-plan count, `product/decisions/LOG.md` lines matching `- YYYY-MM-DD `, `## Ideas` entries via the shared `af_lib/backlog.py` parser, and the row counts of `Open for you` and `Untested` (`0` is rendered) | always |
 | `CI` | the session-start pull check on the one wall, render-only (never an exit code, never a build-route input). Precedence: `CI      test command marker missing — see docs/adoption.md` (the `# af-test-command` anchor is gone from ci.yml); `CI      test command unset → ./bin/af init --discovery --test CMD` (the placeholder still stands); `CI      unknown (no commits yet)` on an unborn HEAD; otherwise `gh run list --branch <branch> --limit 1` (3 s timeout) → `CI      last run on <branch>: <conclusion or status> (HEAD\|behind: not HEAD) → <url>` — `behind` means the run's head is not the local HEAD, so a green run over unpushed commits never reads as current; an empty list → `CI      no runs for <branch> (workflow runs on main pushes/PRs)`; gh degrading is one returncode switch, three renders: `CI      unknown (gh not installed)`, `CI      unknown (gh exit N — run gh auth status)`, `CI      unknown (gh timed out)` | always |
 | `Test` | `Test    <command>` — the test command CI runs, resolved by `af_lib.init.discovery_test_command` from the marker line in ci.yml (the one grammar; nothing re-parses ci.yml by eye), or `Test    unset → ./bin/af init --discovery --test CMD`, or `Test    marker missing — see docs/adoption.md` | always |

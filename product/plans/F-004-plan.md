@@ -107,7 +107,7 @@ two are never collapsed (C2, A3). Pinned mechanics:
   `note = "scan cut after N of M branches (3s)"` — never a silent truncation, never a
   hang the SessionStart hook's own timeout would kill into no dashboard at all.
   Documented in `docs/status.md` with the number.
-- **Record**: `(id, status, branch, worktree_path | None, committerdate)`; ordering =
+- **Record**: `(id, status, branch, worktree_path | None, committerdate, file_name)` — the file name is the R7 file-name locator's key (build-time sixth field); ordering =
   worktree-backed records first, then bare branches, each group newest-first.
 - **Fail direction**: any `_git` failure inside the scanner → `(records so far,
   "local branch scan failed")`. R6/R12 render from `records`; the `note` is rendered
