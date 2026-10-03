@@ -326,13 +326,15 @@ def graduating(opened, tmp_path, features):
 
 
 def refused(root, exact):
-    """The finish refuses with exactly `exact` and writes none of its own three writes."""
-    before_log = log_text(root)
+    """The finish refuses with exactly `exact` and writes nothing — the formal steps all
+    skip on these fixtures, so the whole tree is the oracle (a swapped `upgrade=True`
+    would stage .new files and a dropped `mode` key would vanish)."""
+    before = snapshot(root)
     with pytest.raises(RuntimeError) as e:
         init.run_init(root, graduate=True)
     assert str(e.value) == exact
-    assert af_json(root)["phase"] == "graduating"
-    assert log_text(root) == before_log and graduated_lines(root) == []
+    assert af_json(root)["phase"] == "graduating" and graduated_lines(root) == []
+    assert snapshot(root) == before
 
 
 def refused_while_starter_open(tmp_path, opened, capsys, monkeypatch):
@@ -424,12 +426,14 @@ def red_self_verify_returns_before_the_predicate(tmp_path, opened, capsys, monke
     over a broken hook wiring."""
     root = graduating(opened, tmp_path, {STARTER: feature("F-001", "retired"), **shipped("F-002", "a")})
     (root / ".githooks" / "pre-commit").write_text("#!/bin/sh\nexit 7\n", encoding="utf-8")
+    before = snapshot(root)
     capsys.readouterr()
     assert init.run_init(root, graduate=True) == 1
     got = capsys.readouterr().out
     assert "self-verify: FAIL — pre-commit hook wiring failure (exit 7)" in got
     assert "graduation unfinished" not in got
     assert af_json(root) == {"phase": "graduating"} and graduated_lines(root) == []
+    assert snapshot(root) == before
 
 
 def interrupted_graduation_completes_then_refuses(tmp_path, opened, capsys, monkeypatch):

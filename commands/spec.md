@@ -29,8 +29,8 @@ the source); NEVER hand-write a feature file's frontmatter.
      `## Touches` name. Its output: a JSON array of `af spec new` handoffs
      (the skill's JSON shape, no `id`), one per observed capability, under the
      skill's harvest content bar, sorted by evidence — each proposal `tested`
-     or `untested` as that bar defines them, the tag read off its `test:`
-     nodes (a node naming a file absent from `git ls-files`), never a key.
+     or `untested` as that bar defines them (read off its `test:` nodes, never
+     a handoff key).
    - Present each proposal with its tag; the human confirms, edits, or
      strikes it. Per confirmed entry `<i>`:
      `python3 -c 'import json,sys; print(json.dumps(json.load(open(sys.argv[1]))[int(sys.argv[2])]))' product/plans/harvest-<YYYY-MM-DD>.json <i> | ./bin/af spec new --harvest --json -`

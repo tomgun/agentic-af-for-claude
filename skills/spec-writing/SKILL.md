@@ -126,9 +126,9 @@ a feature ID already present is never re-proposed. The content bar:
   `python3 -m pytest tests/test_<slug>.py::test_<behaviour> -q` — never
   `"manual": true` for behaviour a test could assert, never a node claimed
   to pass. The harvest never claims a test discovery declared absent.
-- `lenses` names only slugs whose `docs/lenses/<slug>.md` exists in the repo —
-  a harvested feature has no plan step to seed one, and `check_lenses` is red
-  for a shipped feature naming a doc that is absent; an empty list is honest.
+- `lenses` is `[]` — lenses are chosen when the hardening feature is planned
+  or evolved, never at harvest (`check_lenses` is red for a shipped feature
+  naming a lens doc the repo does not carry).
 - `owns.code` and `owns.docs` globs name paths present in `git ls-files`;
   an untested proposal's `owns.tests` names the test file its nodes name,
   not yet in `git ls-files`. An
