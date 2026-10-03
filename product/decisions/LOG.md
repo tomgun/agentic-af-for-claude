@@ -691,3 +691,28 @@
   config key (honest limit in docs/status.md), and the local-branch scan is bounded by a 3 s
   budget, the gh timeout reused, with a visible cut note rather than a silent truncation. Built
   across Fable 5.1 and Opus 5.5 (the Fable spend limit hit mid batch 2), the review on Opus.
+- 2026-10-03 [decision] Fable 5.1 re-verified everything merged 2026-09-25 → 2026-10-02 (PRs
+  #53–#67, head d51bcd8) with four fresh-context auditors, one per body: F-020 light loop
+  (match), F-023 specialist lenses (match), F-004 dashboard evolution (match), ADR-001 + the
+  groom chain (consistent in enforced behaviour, stale in prose). Full suite 134 passed,
+  `af check --all --strict` ok, LOG append-only, no AI attribution, every shipped flip one
+  commit on its own PR. Fixes land by owning feature — fix(F-004), fix(F-020), fix(F-023), this
+  governance PR and one groom PR — never one omnibus. Decided here: (1) a build PR followed by
+  a checkpoint-and-flip PR (F-022 #52+#53, F-023 #54+#61) is an accepted shape of
+  one-feature-one-PR — the flip stays a single commit over the reviewed sha; CLAUDE.md says
+  so. (2) The 2026-09-26 groom entry's re-open route is corrected by F-020's Notes of the same
+  day: the spec commit flips shipped → backlog and /af:build flips in-progress with the first
+  green content commit — an in-progress feature with unbuilt test nodes is a red wall.
+  (3) ADR-001 is amended in its Status block, decision text untouched: decision 5's `ci.yml`
+  is a dead reference (MAX_HOOKS, CLAUDE.md, test_exactly_two_hooks are the three places); the
+  F-004 work item's untraced count was dropped 2026-10-01; decision 8's token-cost sentence is
+  a per-PR consequence, not a standing rule. (4) F-024 owns tests/test_discovery.py too — its
+  R1/R6 reverse F-020 R5/R7, so its plan rewrites those with a dated Notes entry. Stale prose
+  removed: CLAUDE.md's "until F-008–F-012 ship", VISION's unqualified hook budget 3 (2 until
+  the Stop hook lands), BACKLOG's "F-001 is in-progress" (groom PR). Open, not fixed: af init
+  vendoring the lens seeds (the ADR-001 F-005 Ideas line — the planning skill's pointer now
+  names the plugin's copy, so nothing is dead, but an adopter's named lens stays red until
+  /af:plan mints the doc); checkpoint evidence is thin — the F-020, F-022 and F-023 scratch
+  repos are deleted and transcripts are the only record, so F-020 R15 leg (a) is weak-form
+  only (re-run at the F-006 Stop-hook checkpoint). Recommended, not ruled: a checkpoint commits
+  a SHA-bearing Notes line per leg (the F-020 R15 shape) so a later verifier can re-derive it.

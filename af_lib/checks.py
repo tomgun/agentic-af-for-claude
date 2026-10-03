@@ -127,9 +127,10 @@ def check_lenses(root, features) -> list:
         if f.status not in ACTIVE or not isinstance(f.lenses, list):
             continue
         for slug in f.lenses:
-            ok = isinstance(slug, str) and slug and Path(slug).name == slug \
-                and (root / "docs" / "lenses" / f"{slug}.md").is_file()
-            if not ok:
+            if not (isinstance(slug, str) and slug and Path(slug).name == slug):
+                out.append(Finding("lenses", f.path, f"{f.id}: lens {slug!r} is not a "
+                                   "basename (docs/lenses/<slug>.md — no separators, no ..)"))
+            elif not (root / "docs" / "lenses" / f"{slug}.md").is_file():
                 out.append(Finding("lenses", f.path,
                                    f"{f.id}: lens {slug!r} has no docs/lenses/{slug}.md"))
     return out

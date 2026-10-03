@@ -124,7 +124,7 @@ customizations.
 
 - Multi-tool instruction parity (Cursor, Copilot, Codex) — Claude Code–first
 - Custom token-accounting subsystems
-- In-session enforcement beyond the hook budget (3 under ADR-001; every hook state-based,
+- In-session enforcement beyond the hook budget (3 under ADR-001, 2 until its Stop hook lands; every hook state-based,
   fail-closed, entered by promotion rule or ADR)
 - IDE plugins or extensions
 - Cloud-hosted agent orchestration

@@ -1,7 +1,7 @@
 # Backlog
 
 Queue lists backlog-status features only; feature PRs never edit this file; /af:groom sweeps
-stale entries. (F-001 is in-progress, so not queued.)
+stale entries.
 
 ## Queue
 1. F-024 — Graduating phase: graduation hardens the prototype through the backlog before any shipped spec is unwatched
