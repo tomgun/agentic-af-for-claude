@@ -9,7 +9,7 @@ platforms: ["cli-tool"]
 lenses: ["testing", "simplicity"]
 owns:
   code: ["af_lib/init.py", "af_lib/checks.py", "af_lib/status.py", "af_lib/spec.py", "af_lib/cli.py", "commands/spec.md", "commands/done.md", "skills/spec-writing/SKILL.md", "skills/completing/SKILL.md"]
-  tests: ["tests/test_graduating.py"]
+  tests: ["tests/test_graduating.py", "tests/test_discovery.py"]
   docs: ["docs/adoption.md", "docs/workflow.md", "docs/status.md", "docs/checks.md"]
 requirements:
   - id: "R1"
@@ -41,6 +41,7 @@ Graduation today converts the prototype as it is: the harvest turns observed beh
 ## Notes / decisions
 
 - 2026-09-26 seeded at /af:spec
+- 2026-10-03 [Discovered] Fable review at d51bcd8: R1 reverses F-020 R5 (graduation drops the phase today; tests/test_discovery.py::test_init_graduate pins it) and R6 contradicts F-020 R7 (the unwatched note), so the plan must rewrite F-020 R5–R7 with a dated Notes entry (shipped_requirements rule) and this feature must own tests/test_discovery.py, whose graduation tests change — added to owns.tests now. The owns overlap with F-020 on init/checks/status/cli is information, acknowledged in F-020's Notes.
 
 ## Acceptance review
 

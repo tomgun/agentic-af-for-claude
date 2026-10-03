@@ -23,8 +23,9 @@ conversation state.
    the 90-day staleness clause — a project's simplicity or testing questions
    do not move on a vendor's schedule, and a hand-tuned lens doc is never
    re-minted by a plan run (regeneration is a human's explicit request). A JIT
-   lens doc follows the lens template in `docs/spec-format.md` and is
-   committed alongside the plan, human-reviewed in the same PR. More than
+   lens doc follows the lens template in the plugin's `docs/spec-format.md`
+   (`"${CLAUDE_PLUGIN_ROOT}"/docs/spec-format.md` — an adopter repo carries no
+   copy) and is committed alongside the plan, human-reviewed in the same PR. More than
    three matched lenses is a named tradeoff line in the plan, never a silent
    load.
 2. **Draft** the plan into `product/plans/F-NNN-plan.md`

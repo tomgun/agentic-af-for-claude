@@ -28,11 +28,11 @@ adopter exists — `product/BACKLOG.md` Ideas).
 
 ## What the plugin bundles
 
-| Surface | As of F-014 (Phase 5, all founding-plan commands shipped) |
+| Surface | As of F-023 (2026-10-03) |
 |---|---|
-| Commands | 8, at budget (≤12): `/af:init`, `/af:spec`, `/af:plan`, `/af:build`, `/af:done`, `/af:groom`, `/af:auto`, `/af:retro` |
-| Agents | 4: `critic`, `advocate`, `verifier`, `auto-reviewer` (F-013 added the last — no cap exists on this roster, none invented) |
-| Skills | 4, at budget (≤8): `spec-writing`, `planning`, `implementing`, `completing` — thin routers |
+| Commands | 9, at budget (≤12): `/af:init`, `/af:spec`, `/af:plan`, `/af:build`, `/af:done`, `/af:groom`, `/af:auto`, `/af:retro`, `/af:kickoff` |
+| Agents | 5: `critic`, `advocate`, `verifier`, `auto-reviewer`, `specialist` (F-013 and F-023 added the last two — no cap exists on this roster, none invented) |
+| Skills | 5, at budget (≤8): `spec-writing`, `planning`, `implementing`, `completing`, `kickoff` — thin routers |
 | Hooks | the 2 (SessionStart, PreToolUse) — budget is exactly 2 |
 
 Only commands whose backend exists ship (dead references are forbidden):
