@@ -716,3 +716,17 @@
   repos are deleted and transcripts are the only record, so F-020 R15 leg (a) is weak-form
   only (re-run at the F-006 Stop-hook checkpoint). Recommended, not ruled: a checkpoint commits
   a SHA-bearing Notes line per leg (the F-020 R15 shape) so a later verifier can re-derive it.
+- 2026-10-03 [decision] F-024 shipped (plan converged round 2, verifier match @ 3c0627f): graduation is
+  two commands under one committed phase — `af init --graduate` OPENS `graduating` (today's graduation
+  otherwise unchanged) and, run again, is the FINISH, dropping the phase only when every feature is
+  shipped or retired and none unwatched; `init.finish_debt` is the one predicate the dashboard's
+  `hardened` line and the finish share, so `open 0` and a refusal never coexist; the open-ID list is
+  never capped (features budget bounds it; eliding debt is lying by omission — plan C10 withdrawn by
+  three reviewers); `af spec new` is refused while graduating unless `--harvest` and refused on INVALID
+  af.json (fail-closed); the harvest sorts by evidence and queues the untested capabilities through a
+  groom commit, `/af:done --harvest` skips them by name, and the hardening runs the ordinary loop. The
+  activation checkpoint ran all four legs in a scratch repo with fresh sessions and a stand-in human
+  (no human approved those commits — flagged in F-024's Notes); it found and fixed forward two harvest
+  content-bar gaps (tag as a handoff key; lenses minted without a doc → now `[]`). The build PR carries
+  eight `co_change` findings on co-owners whose tests/docs had no honest assertion to gain
+  (F-004, F-005, F-007 ×2, F-015, F-021, F-023 ×2) — waived by the human as in PR #60.
