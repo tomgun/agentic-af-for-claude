@@ -730,3 +730,10 @@
   content-bar gaps (tag as a handoff key; lenses minted without a doc → now `[]`). The build PR carries
   eight `co_change` findings on co-owners whose tests/docs had no honest assertion to gain
   (F-004, F-005, F-007 ×2, F-015, F-021, F-023 ×2) — waived by the human as in PR #60.
+- 2026-10-04 [audit] Ran `/claude-api prompt-audit` (Claude Code's bundled prompt-audit procedure,
+  on Claude Opus 5.5) over the plugin's prompt surface; report and proposed diff in
+  product/audits/2026-10-04-prompt-audit.{md,diff}, nothing applied. Dated prompting patterns:
+  essentially none. Real finding: four prompts (verifier, auto-reviewer, done and build routers)
+  still pick lenses from the `lenses:` field instead of F-023's effective set — fold into the
+  open F-023 branch. Medium: this repo's own F-/LOG IDs inside shipped skills; /af:build's
+  unenforced /clear stop. Re-run the audit at each model release or default-model change.
