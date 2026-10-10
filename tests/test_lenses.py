@@ -28,18 +28,19 @@ from tests.test_checks import mini_repo, write  # noqa: E402
 
 
 LENS_DIR = REPO / "docs" / "lenses"
-# R1's seed list grows with every starter commit until it is the catalog's 14
-# slugs, exact basenames; the four `none` slugs are the anti-mirror rule (their
-# code-time lines already ride every implementer spawn), applied directory-wide
-# so a JIT doc obeys it too
+# the catalog's 14 slugs, exact basenames, each with a starter under docs/lenses/;
+# the four `none` slugs are the anti-mirror rule (their code-time lines already
+# ride every implementer spawn), applied directory-wide so a JIT doc obeys it too
 LENS_SEEDS = ("simplicity", "code-quality", "ux-usability", "resilience", "testing",
               "security", "performance", "type-safety", "architecture",
-              "product-value", "data")
-CATALOG = LENS_SEEDS + ("observability", "api-compat", "privacy")
+              "product-value", "data", "observability", "api-compat", "privacy")
 NO_CODE_TIME = ("simplicity", "architecture", "product-value", "security")
 # the rule: a lens with no Code-time lines points at a depth doc instead, plus
-# code-quality, which points by design — the seeded members of that set today
-DEPTH_REQUIRED = tuple(s for s in NO_CODE_TIME if s in LENS_SEEDS) + ("code-quality",)
+# code-quality, which points by design
+DEPTH_REQUIRED = NO_CODE_TIME + ("code-quality",)
+# the starters whose facts have no repo home carry ## Project specifics (plan D2);
+# the other nine are project-neutral and carry none
+SPECIFICS = ("security", "privacy", "data", "api-compat", "observability")
 SECTIONS = ("Plan-time", "Code-time", "Project specifics")
 SPECIFICS_LINE = re.compile(r"- [^:]+: \S.*")
 LENS_KEYS = ("lens", "intent", "generated", "model", "sources")
@@ -133,21 +134,24 @@ def lens_shape(doc, catalog):
 
 
 def test_seeds_and_catalog_shaped():
-    """R1. Genuinely asserts: the seeds exist; EVERY docs/lenses/*.md is on
-    Design §1's shape (a JIT doc fails from the moment it lands); the catalog
-    carries all 14 slugs with `none` for exactly the four pinned and `yes`
-    in the `default` column for exactly the seven defaults; the "quality is
-    simplicity's territory" sentence is gone. Cannot assert: question
-    quality or currency (human PR review), or that a planner loads a doc
-    (R5). Breaks seen red against lens_shape: a ## Code-time section on
-    simplicity; two code-time lines; a code-time line without its pointer;
-    Depth: after Self-report:; a second Self-report:; an intent: off the
-    catalog row; a stray `### ` heading; a fourth `## ` heading; Depth:
-    dropped from any DEPTH_REQUIRED slug — and, pinned for good against scratch docs
+    """R1. Genuinely asserts: all 14 starters exist; EVERY docs/lenses/*.md is
+    on Design §1's shape (a JIT doc fails from the moment it lands); the
+    catalog carries exactly the 14 slugs with `none` for exactly the four
+    pinned and `yes` in the `default` column for exactly the seven defaults;
+    the five specifics starters carry ## Project specifics and the other
+    nine do not; the "quality is simplicity's territory" sentence is gone.
+    Cannot assert: question quality or currency (human PR review), or that a
+    planner loads a doc (R5). Breaks seen red against lens_shape: a
+    ## Code-time section on simplicity; two code-time lines; a code-time
+    line without its pointer; Depth: after Self-report:; a second
+    Self-report:; an intent: off the catalog row; a stray `### ` heading; a
+    fourth `## ` heading; Depth: dropped from any DEPTH_REQUIRED slug;
+    ## Project specifics cut from privacy.md and appended to performance.md
+    (scratch copies, 2026-10-10) — and, pinned for good against scratch docs
     in test_lens_shape_refuses_off_shape, the rules no committed doc
     exercises yet."""
     catalog = lens_catalog()
-    assert set(CATALOG) <= set(catalog), sorted(set(CATALOG) - set(catalog))
+    assert set(catalog) == set(LENS_SEEDS), sorted(set(catalog) ^ set(LENS_SEEDS))
     assert {s for s, (_, c, _) in catalog.items() if c == "none"} == set(NO_CODE_TIME)
     assert {s for s, (_, _, d) in catalog.items() if d == "yes"} == set(checks.DEFAULT_LENSES)
     assert "Not a lens" not in surface("docs", "spec-format.md")
@@ -155,6 +159,8 @@ def test_seeds_and_catalog_shaped():
         assert (LENS_DIR / f"{slug}.md").is_file(), slug
     for doc in sorted(LENS_DIR.glob("*.md")):
         assert lens_shape(doc, catalog) == [], doc.name
+        _, heads, _ = parse_lens(doc)
+        assert ("Project specifics" in heads) == (doc.stem in SPECIFICS), doc.name
 
 
 SCRATCH_PLAN = ("## Plan-time\n- q one?\n- q two?\n- q three?\n"
