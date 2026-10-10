@@ -142,7 +142,7 @@ re-plan via /af:plan, never the fix loop. Any other red — given the router's
 green baseline, this unit's regression — enters the fix loop, whose license
 is this unit's changes: fix your diff, never another feature's files.
 
-Lens review: one specialist (target: diff) per matched lens after a green verify, before the commit is proposed — one fix iteration, then the human decides.
+Lens review: one specialist (target: diff) per effective lens after a green verify, before the commit is proposed — one fix iteration, then the human decides.
 
 One specialist per effective lens — `./bin/af spec lenses <ID>`, the same
 set the plan panel sat; a feature whose set is empty spawns no specialist
@@ -157,7 +157,7 @@ reads itself. A missing or malformed verdict line counts as `reject`. Any
 fix-subagent prompt above, the specialist findings VERBATIM standing in for
 the failure output; re-verify (a red here enters the ordinary verify-fix
 loop and its max-3 count — the lens-fix iteration is a separate, single
-budget); then re-spawn ALL matched specialists fresh — the diff changed, so
+budget); then re-spawn ALL specialists of the effective set fresh — the diff changed, so
 every earlier `approve` is void. Still `reject` → the human decides,
 findings relayed VERBATIM, three routes: fix by hand and re-run the full
 pass; override — the session records `./bin/af spec evolve <ID>

@@ -175,9 +175,9 @@ Verify command: `./bin/af check --all --strict` — the wall /af:done demands.
    baseline, this unit's regression) enters the fix loop.
 5b. Lens review, after a green verify (F-023):
 
-Lens review: one specialist (target: diff) per matched lens after a green verify, before the commit is proposed — one fix iteration, then the human decides.
+Lens review: one specialist (target: diff) per effective lens after a green verify, before the commit is proposed — one fix iteration, then the human decides.
 
-   Only when `lenses:` is non-empty; the skill carries the contract — the
+   Only when the effective set is non-empty; the skill carries the contract — the
    inputs, the single lens-fix iteration, the full re-spawn, the human's
    three routes and the `Lens-Review:` trailer.
 6. Fix loop (R3): on red, spawn a fresh fix subagent — the pinned template

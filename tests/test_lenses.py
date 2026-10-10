@@ -635,7 +635,7 @@ def test_altitudes_wired():
     assert sum("for depth:" in ln for ln in lines) == 1
     assert pinned(SKILL, "Lens review:") == pinned(ROUTER, "Lens review:")
     i = ws(SKILL)
-    for pin in ("one fix iteration", "re-spawn ALL matched specialists",
+    for pin in ("one fix iteration", "re-spawn ALL specialists of the effective set",
                 "the human decides", "Lens-Review:", "lens <slug> override:",
                 "no gate checks the trailer"):
         assert pin in i, pin
@@ -684,11 +684,12 @@ def test_altitudes_consume_effective_set():
     the more-than-three tradeoff sentence; the implementing template's
     Feature lenses line and the completing skill's 2b read the effective set
     and their spawn prompts carry the origin label; the specialist, critic,
-    advocate and ARCHITECTURE_PRINCIPLES name the effective set. The
-    commands/plan.md, commands/spec.md and docs/workflow.md rows land with
-    those files (plan Commit 4b). Cannot assert: a session spawns seven, fills
-    or resets specifics (R9). Breaks seen red: every surface at the
-    pre-Commit-4 text (`matched lens`, `≤3`, `lenses:` match)."""
+    advocate and ARCHITECTURE_PRINCIPLES name the effective set; the plan
+    and spec routers point at `af spec lenses` and docs/workflow.md names it
+    exactly once (the one user-facing doc of the one read path). Cannot
+    assert: a session spawns seven, fills or resets specifics (R9). Breaks
+    seen red: every surface at the pre-Commit-4 text (`matched lens`, `≤3`,
+    `lenses:` match); `af spec lenses` named twice in docs/workflow.md."""
     from tests.test_build_command import template
 
     raw = surface("skills", "spec-writing", "SKILL.md")
@@ -721,3 +722,7 @@ def test_altitudes_consume_effective_set():
     for name in ("critic", "advocate"):
         assert "effective set" in ws(agent(name)), name
     assert "effective set" in ws(surface("docs", "ARCHITECTURE_PRINCIPLES.md"))
+
+    for name in ("plan", "spec"):
+        assert "af spec lenses" in surface("commands", f"{name}.md"), name
+    assert surface("docs", "workflow.md").count("af spec lenses") == 1

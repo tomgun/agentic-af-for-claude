@@ -7,8 +7,9 @@ Route by argument. Plans are git-tracked artifacts, never conversation state.
 1. `F-NNN`/`NFR-NNN` argument → load the `planning` skill and follow it. The
    plan file is `product/plans/F-NNN-plan.md` (`NFR-NNN-plan.md` for NFRs).
    Unknown ID → stop and ask; never invent a feature.
-2. Specialist reviewers are selected by the feature file's `lenses:` field
-   (≤3 recommended) — one `specialist` per matched lens joins the panel
+2. Specialist reviewers are the effective set (`./bin/af spec lenses <ID>`:
+   project defaults for code-owning features plus the file's additions minus
+   its reasoned drops) — one `specialist` per effective lens joins the panel
    alongside critic + advocate (the default panel), never replacing them;
    there is no flag. See the skill.
 3. `--rounds N` after the ID (default 3, 1 ≤ N ≤ 5) → same flow with the
@@ -21,7 +22,7 @@ Hard lines:
 - SAVE the draft plan to product/plans/ BEFORE spawning any reviewer — a plan
   living only in the session is how approved plans got lost (ANTIPATTERNS 6).
 - Spawn the critic and advocate subagents IN PARALLEL (one message, all
-  calls — the matched specialists included), each with fresh context and
+  calls — the specialists included), each with fresh context and
   exactly five inputs: the plan file, the feature file, product/VISION.md,
   docs/ANTIPATTERNS.md, docs/ARCHITECTURE_PRINCIPLES.md, plus
   `docs/domain/<platform>.md` per matched `platforms:` entry — nothing else;
