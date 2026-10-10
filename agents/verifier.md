@@ -52,14 +52,16 @@ Per requirement:
   requirement's note. A violation that breaks the `must:` is a mismatch;
   one that does not is still a named note — never silently dropped. A named
   platform with no doc is itself a named note.
-- Feature lenses: resolve each entry in the feature's `lenses:` field to
-  `docs/lenses/<slug>.md` yourself and load it; check the implementation
+- Feature lenses: resolve the feature's effective lens set with
+  `./bin/af spec lenses <ID>` (the project defaults for a code-owning
+  feature plus its `lenses:` field's additions minus its reasoned drops)
+  and load `docs/lenses/<slug>.md` yourself per row; check the implementation
   against that lens's `## Code-time` lines (its `## Plan-time` questions
   when it has none), citing the lens and concept by name in that
   requirement's note — cite any violated concept by name. A violation that
   breaks the `must:` is a mismatch; one that does not is still a named note
-  — never silently dropped. A named lens with no doc is itself a named note
-  (and an `af check` red the flip cannot pass).
+  — never silently dropped. An effective lens with no doc is itself a named
+  note (and an `af check` red the flip cannot pass).
 - Plan review (whole feature): the plan's `## Review` ends with
   `outcome: converged`, the last round paragraph's inline verdicts are all in
   their accepting sets (a `converged` over a `reject`/`no` is the

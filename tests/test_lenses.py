@@ -513,8 +513,9 @@ def test_specialist_and_reviewer_contracts():
     clauses pinned; critic and advocate name the lens rule and keep their
     platform-doc pin; the verifier's Feature lenses bullet sits inside the
     Per requirement region after Platform fit and its untested-essentials
-    note rides the mutation-probe bullet; the auto-reviewer resolves lens
-    docs itself; ARCHITECTURE_PRINCIPLES names the second gated exception
+    note rides the mutation-probe bullet; the verifier and the auto-reviewer
+    resolve the effective set through `af spec lenses` and the lens docs
+    themselves; ARCHITECTURE_PRINCIPLES names the second gated exception
     under its cap; no agent or plan router drifts off five inputs. Cannot
     assert: a specialist obeys its scope or a verifier writes the note (R5).
     Breaks seen red: agents/specialist.md absent; verifier's bullet moved
@@ -560,7 +561,8 @@ def test_specialist_and_reviewer_contracts():
     for pin in ("`lenses:` field", "`docs/lenses/<slug>.md` yourself",
                 "## Code-time", "cite any violated concept by name",
                 "A violation that breaks the `must:` is a mismatch",
-                "never silently dropped", "A named lens with no doc"):
+                "never silently dropped", "An effective lens with no doc",
+                "`./bin/af spec lenses <ID>`"):
         assert pin in bullet, pin
     probe_at = v.index("run at least one mutation probe")
     assert per_at < probe_at < v.index("untested essentials:") < then_at
@@ -569,7 +571,7 @@ def test_specialist_and_reviewer_contracts():
 
     a = ws(agent("auto-reviewer"))
     hunt = a[a.index("Hunt for:"):a.index("Never re-run")]
-    assert "`lenses:` entry" in hunt and "`docs/lenses/<slug>.md` yourself" in hunt
+    assert "`./bin/af spec lenses <ID>`" in hunt and "`docs/lenses/<slug>.md` per row" in hunt
     assert "## Code-time" in hunt
 
     doc = REPO / "docs" / "ARCHITECTURE_PRINCIPLES.md"
@@ -691,11 +693,15 @@ def test_altitudes_consume_effective_set():
     Feature lenses line and the completing skill's 2b read the effective set
     and their spawn prompts carry the origin label; the specialist, critic,
     advocate and ARCHITECTURE_PRINCIPLES name the effective set; the plan
-    and spec routers point at `af spec lenses` and docs/workflow.md names it
-    exactly once (the one user-facing doc of the one read path). Cannot
-    assert: a session spawns seven, fills or resets specifics (R9). Breaks
-    seen red: every surface at the pre-Commit-4 text (`matched lens`, `≤3`,
-    `lenses:` match); `af spec lenses` named twice in docs/workflow.md."""
+    and spec routers point at `af spec lenses`; docs/workflow.md names it
+    (presence — a count pins nothing the must says), and its build and done
+    rows, like the build and done routers, run the lens passes over the
+    effective set with the pre-evolution wording gone from every router and
+    the workflow doc. Cannot assert: a session spawns seven, fills or resets
+    specifics (R9). Breaks seen red: every surface at the pre-Commit-4 text
+    (`matched lens`, `≤3`, `lenses:` match); commands/done.md at `per
+    matched lens` and `names \`lenses:\``, commands/build.md at `names no
+    lenses` (the pre-fix-forward routers)."""
     from tests.test_build_command import template
 
     raw = surface("skills", "spec-writing", "SKILL.md")
@@ -729,6 +735,17 @@ def test_altitudes_consume_effective_set():
         assert "effective set" in ws(agent(name)), name
     assert "effective set" in ws(surface("docs", "ARCHITECTURE_PRINCIPLES.md"))
 
-    for name in ("plan", "spec"):
+    for name in ("plan", "spec", "done"):
         assert "af spec lenses" in surface("commands", f"{name}.md"), name
-    assert surface("docs", "workflow.md").count("af spec lenses") == 1
+    assert "af spec lenses" in surface("docs", "workflow.md")
+    rows = {ln.split(" | ")[0]: ln for ln in surface("docs", "workflow.md").splitlines()
+            if ln.startswith("| `/af:")}
+    for key in ("| `/af:build F-NNN`", "| `/af:done F-NNN`"):
+        assert "effective lens set is non-empty" in rows[key], key
+    for name in ("build", "done"):
+        assert "effective lens set is non-empty" in ws(surface("commands", f"{name}.md")), name
+    for rel in (("commands", "build.md"), ("commands", "done.md"), ("commands", "plan.md"),
+                ("commands", "spec.md"), ("docs", "workflow.md")):
+        t = ws(surface(*rel))
+        for stale in ("matched lens", "≤3", "≤ 3", "names no lenses", "names `lenses:`"):
+            assert stale not in t, (rel, stale)

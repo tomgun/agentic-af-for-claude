@@ -157,9 +157,9 @@ Sequence:
    Resume state is derived from git (`git log --name-only` on the branch vs
    the plan's batches), never session memory; partial overlap → stop and ask
    which batch is next. Per unfinished batch: spawn (step 4), verify
-   (step 5), lens review when `lenses:` is set (step 5b), then propose the
-   batch commit to the human — every commit is proposed for approval, none
-   is made without it.
+   (step 5), lens review when the effective lens set is non-empty (step
+   5b), then propose the batch commit to the human — every commit is
+   proposed for approval, none is made without it.
 4. Implementer spawn (R1+R2): spawn ONE fresh implementer subagent per unit
    via the platform's agent tool — zero engine code — with the skill's
    pinned template: the five context inputs and nothing else. It returns
@@ -190,7 +190,7 @@ At most 3 fix iterations, then STOP and report — red work is never committed.
    tree as evidence, propose NO commit, and hand the decision to the human
    (fix by hand, re-plan, or set `blocked:`).
 7. After the last unit: report the batch commits made — each with its
-   `Lens-Review:` trailer, or none when the feature names no lenses — AND
+   `Lens-Review:` trailer, or none when its effective lens set is empty — AND
    enumerate every skipped `## Commits` entry by name — silence is permission. An unrun
    ACTIVATION CHECKPOINT entry → that human-run checkpoint is the pinned
    next step (set `blocked:` per the plan's convention and stop); recommend

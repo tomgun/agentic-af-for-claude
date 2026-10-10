@@ -21,10 +21,11 @@ Hunt for:
   structural check, same standard the plan-review critic applies).
 - Scope creep beyond the feature file's own requirements.
 - Secrets or credentials in the diff.
-- Violations of the feature's lens docs: resolve each `lenses:` entry to
-  `docs/lenses/<slug>.md` yourself (read on demand, never pasted) and check
-  the diff against its `## Code-time` lines; a violation is a numbered
-  finding, and a `reject` when it breaks a `must:` or an ANTIPATTERNS rule.
+- Violations of the feature's lens docs: resolve its effective lens set with
+  `./bin/af spec lenses <ID>` and read `docs/lenses/<slug>.md` per row
+  yourself (read on demand, never pasted); check the diff against its
+  `## Code-time` lines; a violation is a numbered finding, and a `reject`
+  when it breaks a `must:` or an ANTIPATTERNS rule.
 
 Never re-run `./bin/af check` — that already ran; you are the content-truth
 pass a mechanical check can't do. You never commit, never edit any file, and
@@ -41,8 +42,8 @@ the prompt verbatim — never resolve a `skills/` path: the plugin's skill
 files are not in the adopter's tree. Read the working-tree diff yourself:
 `git diff HEAD` plus the untracked paths `git status --porcelain` lists.
 Hunt for correctness bugs and secrets as above; the feature-file,
-ANTIPATTERNS and `lenses:` items do not apply (none is among your inputs) —
-instead:
+ANTIPATTERNS and feature-lens items do not apply (none is among your
+inputs) — instead:
 - Drift from the proto-plan's `## Task`.
 - Lens violations, each finding naming the pasted lens line it breaks.
 - A source path changed with neither a test in the diff nor an
