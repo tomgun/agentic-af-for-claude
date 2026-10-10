@@ -33,9 +33,9 @@ LENS_DIR = REPO / "docs" / "lenses"
 # code-time lines already ride every implementer spawn), applied directory-wide
 # so a JIT doc obeys it too
 LENS_SEEDS = ("simplicity", "code-quality", "ux-usability", "resilience", "testing",
-              "security", "performance", "type-safety")
-CATALOG = LENS_SEEDS + ("architecture", "product-value", "data", "observability",
-                        "api-compat", "privacy")
+              "security", "performance", "type-safety", "architecture",
+              "product-value", "data")
+CATALOG = LENS_SEEDS + ("observability", "api-compat", "privacy")
 NO_CODE_TIME = ("simplicity", "architecture", "product-value", "security")
 # the rule: a lens with no Code-time lines points at a depth doc instead, plus
 # code-quality, which points by design — the seeded members of that set today
@@ -143,7 +143,7 @@ def test_seeds_and_catalog_shaped():
     simplicity; two code-time lines; a code-time line without its pointer;
     Depth: after Self-report:; a second Self-report:; an intent: off the
     catalog row; a stray `### ` heading; a fourth `## ` heading; Depth:
-    dropped from code-quality or from security — and, pinned for good against scratch docs
+    dropped from any DEPTH_REQUIRED slug — and, pinned for good against scratch docs
     in test_lens_shape_refuses_off_shape, the rules no committed doc
     exercises yet."""
     catalog = lens_catalog()
