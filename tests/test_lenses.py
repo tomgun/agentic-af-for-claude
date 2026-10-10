@@ -342,7 +342,8 @@ def test_default_lenses_resolve(tmp_path, capsys, monkeypatch):
     ID and ONE subprocess row with the literal stdout. Cannot assert: that a session spawns the set
     (R9). Breaks seen red: an early return on empty owns.code (the added
     `data` lost); `set(base) | adds - drops` precedence (drops ignored);
-    LENS_OFF_RE accepting an empty reason; `re.match` on an int af.json
+    LENS_OFF_RE accepting an empty reason; `^…$` with `.match` passing a
+    trailing "\\n" (feature entry, drop and af.json); `re.match` on an int af.json
     element (TypeError); cmd_lenses reading only effective_lenses' slugs (the
     with-ID form silent on a bad af.json); the UTF-8 try dropped (traceback);
     a loop over the defaults only (the added slug's placeholder unseen)."""
@@ -378,7 +379,8 @@ def test_default_lenses_resolve(tmp_path, capsys, monkeypatch):
 
     # the grammar's refusals, each the exact schema error through spec.validate
     for bad in ('"Type Safety"', '"testing.md"', '"type-safety: off"', '"../x"', '"-x"',
-                '"type-safety: off — "', '"type-safety: off —  "'):
+                '"type-safety: off — "', '"type-safety: off —  "',
+                r'"security\n"', r'"data: off — x\n"'):  # `$` passes a trailing newline
         assert spec.validate(load(f"[{bad}]")) == [f"lenses[0]: {ENTRY_ERR}"], bad
     assert spec.validate(load('["data", "data: off — x"]')) == [
         "lenses: 'data' is both added and dropped"]
@@ -424,7 +426,7 @@ def test_default_lenses_resolve(tmp_path, capsys, monkeypatch):
     assert checks.project_defaults(a) == (["testing"], [])
     assert checks.effective_lenses(a, one_feature(a))[0] == ["testing"]
     for value, found in (('"testing"', "'testing'"), ("[]", "[]"), ('["../x"]', "'../x'"),
-                         ("[1]", "1")):
+                         ("[1]", "1"), (r'["security\n"]', r"'security\n'")):
         write(a, "product/af.json", '{"lenses": %s}' % value)
         expect = checks.Finding("lenses", "product/af.json", f"{LIST_ERR} (got {found})")
         assert checks.project_defaults(a) == (list(checks.DEFAULT_LENSES), [expect]), value

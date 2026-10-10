@@ -22,7 +22,8 @@ _ESCAPES = {"n": "\n", "t": "\t", "\\": "\\", '"': '"'}
 # the `lenses:` grammar (F-023 R7) — one slug definition, one drop shape; a human
 # types `-`, `--` or `—` for the separator, so all three are the same drop
 _SLUG = r"[a-z][a-z0-9-]*"
-LENS_SLUG_RE, LENS_OFF_RE = re.compile(rf"^{_SLUG}$"), re.compile(rf"^({_SLUG}): off (?:-|--|—) (\S.*)$")
+# \Z, not $: `$` also matches before a trailing newline ("security\n" would pass)
+LENS_SLUG_RE, LENS_OFF_RE = re.compile(rf"\A{_SLUG}\Z"), re.compile(rf"\A({_SLUG}): off (?:-|--|—) (\S.*)\Z")
 
 
 class _Err(Exception):
@@ -397,8 +398,8 @@ def parse_lens_entries(entries):
         raise ValueError(f"lenses: must be a list of strings, got {entries!r}")
     adds, drops = set(), {}
     for i, entry in enumerate(entries):
-        m = LENS_OFF_RE.match(entry)
-        if LENS_SLUG_RE.match(entry):
+        m = LENS_OFF_RE.fullmatch(entry)
+        if LENS_SLUG_RE.fullmatch(entry):
             adds.add(entry)
         elif m:
             drops.setdefault(m.group(1), m.group(2))
@@ -414,7 +415,7 @@ def validate_lens_list(value):
     checks.project_defaults and gate._wip_limit): None for a non-empty list of slugs,
     else the one message — `[]` is a finding, never a silent project-wide off switch."""
     ok = isinstance(value, list) and value
-    bad = [v for v in value if not (isinstance(v, str) and LENS_SLUG_RE.match(v))] \
+    bad = [v for v in value if not (isinstance(v, str) and LENS_SLUG_RE.fullmatch(v))] \
         if ok else [value]
     if ok and not bad:
         return None
