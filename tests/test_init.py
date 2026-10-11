@@ -201,16 +201,20 @@ def test_self_verified_activation(tmp_path, capsys, monkeypatch):
     assert "bin/af not executable" in capsys.readouterr().out
     (root / "bin" / "af").chmod(0o755)
 
-    # R4 (2026-10-11): every managed doc, the seeded ANTIPATTERNS and a lens starter are
-    # probed by name, each with the recovery hint; two missing are both named
-    lens = init.LENS_DIR + init._lens_starters()[0].name
-    for rel in (*init.MANAGED_DOCS, init.ANTIPATTERNS_DOC, lens):
+    # R4 (2026-10-11): every managed doc, the seeded ANTIPATTERNS and EVERY lens starter are
+    # probed by name, each with the recovery hint; two missing are both named — the last
+    # starter, so a probe list truncated to the first one goes red; the oracle is the
+    # repo's own docs/lenses/ listing, independent of the helper _probe_docs consults
+    lenses = [init.LENS_DIR + p.name for p in sorted((REPO / "docs" / "lenses").glob("*.md"))]
+    assert len(lenses) > 1
+    last_lens = lenses[-1]
+    for rel in (*init.MANAGED_DOCS, init.ANTIPATTERNS_DOC, *lenses):
         blob = (root / rel).read_bytes()
         (root / rel).unlink()
         assert init.self_verify(root) == 1
         assert f"self-verify: FAIL — {rel} missing — {DOC_HINT}" in capsys.readouterr().out
         (root / rel).write_bytes(blob)
-    blobs = {rel: (root / rel).read_bytes() for rel in (init.MANAGED_DOCS[0], lens)}
+    blobs = {rel: (root / rel).read_bytes() for rel in (init.MANAGED_DOCS[0], last_lens)}
     for rel in blobs:
         (root / rel).unlink()
     assert init.self_verify(root) == 1
@@ -281,7 +285,7 @@ def test_self_verified_activation(tmp_path, capsys, monkeypatch):
     disc, _x = brownfield(tmp_path / "disc")
     assert init.run_init(disc, discovery=True) == 0
     capsys.readouterr()
-    for rel in (*init.MANAGED_DOCS, init.ANTIPATTERNS_DOC, lens):
+    for rel in (*init.MANAGED_DOCS, init.ANTIPATTERNS_DOC, last_lens):
         assert (disc / rel).is_file(), rel
     (disc / "docs" / "CODE_QUALITY.md").unlink()
     assert init.self_verify_discovery(disc, ran_test=False) == 1

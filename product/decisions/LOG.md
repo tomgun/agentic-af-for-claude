@@ -840,3 +840,9 @@
   every ANTIPATTERNS number to 8–10 plus the two rationale pointers (implementing's 4, plan.md's
   6) the groom PR tracks; the planning skill's 7 became prose. Per-skill halves ride F-009/F-022's
   and F-008's tests (co-change genuine, not waived); docs/workflow.md is the docs half.
+- 2026-10-11 [decision] Correction to the 2026-10-11 LOC-raise line above: deletion (a) — init.py's
+  pre-trace-wall `note: ci.yml lacks the af-trace-check step` branch — was KEPT, not deleted:
+  tests/test_discovery.py asserts the note and docs/adoption.md documents it, both F-020's
+  (F-005 Notes, 2026-10-11). Its deletion joins the `_run_test_once` F-020 evolution the
+  groom PR tracks; (c) was deleted as stated. LOC stands at 3398/3400 with (a) in. Found by
+  the F-005 /af:done simplicity lens and verifier (mismatch review 85b59b6).
