@@ -58,8 +58,8 @@ strict YAML errors — quote the value if other YAML tooling must read the file.
 - `## Acceptance review` — written by the verifier subagent at `/af:done`: `verdict: match|mismatch`,
   `reviewed-sha: <implementation head>`, per-requirement notes. The gate refuses a shipped
   flip without `verdict: match` at the implementation head; the commit(s) writing the
-  review/flip themselves may sit on top of the reviewed sha (exact gate rule lands with
-  F-003 — a head that only appends review/flip content to the reviewed sha is valid).
+  review/flip themselves may sit on top of the reviewed sha (a head that only appends
+  review/flip content to the reviewed sha is valid).
 
 ## Lens docs
 
@@ -73,8 +73,7 @@ platform-doc rules (the planning skill's Load rule, UNCOMMITTED handling and JIT
 but are EXEMPT from the 90-day staleness clause: a project's simplicity or testing questions
 do not move on a vendor's schedule, and a hand-tuned lens doc is never re-minted by a plan
 run — regeneration is a human's explicit request. Every `docs/lenses/*.md` follows this template
-(`tests/test_lenses.py` asserts the shape directory-wide, so a JIT-generated doc fails pytest
-the moment it lands off-shape; question quality is human PR-review territory):
+(question quality is human PR-review territory):
 
 ```
 ---
@@ -101,6 +100,11 @@ Self-report: <one line the planner answers in the plan's ### Lens self-report �
 - <fact>: <fill at the first /af:plan>   # the literal placeholder until the project fills it
 ```
 
+<!-- af:framework -->
+In the framework repo `tests/test_lenses.py` asserts this shape directory-wide; a
+JIT-generated doc fails pytest the moment it lands off-shape.
+<!-- /af:framework -->
+
 Shape rules: the five frontmatter keys, `sources:` a non-empty inline list; only the three
 `## ` headings above, in that order (`## Plan-time` required, `## Code-time` and
 `## Project specifics` optional); plan-time questions name a threshold or an observable,
@@ -115,8 +119,8 @@ bytes per doc. A lens backed by existing material carries ONLY what does not exi
 every implementer spawn; procedure lines that apply them by heading name (`code-quality`)
 are not a copy.
 
-The catalog below is a menu, not a load-out: this repo seeds its starters under
-`docs/lenses/` (`tests/test_lenses.py` names which exist). Naming an unseeded
+The catalog below is a menu, not a load-out: `af init` seeds every lens starter under
+`docs/lenses/`. Naming an unseeded
 catalog slug is legal — `/af:plan` generates the doc JIT, human-reviewed in that plan's PR —
 and so is a project-specific slug outside the catalog, generated the same way. The `default`
 column marks the project default set.

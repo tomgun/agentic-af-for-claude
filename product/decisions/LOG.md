@@ -794,3 +794,35 @@
   lenses and the fourteen lens starters (their adopter vendoring stays in the F-005 line); struck
   as absorbed by milestone (2): the interim plugin-path route text; the prompt-audit re-run line
   re-entered with its stale "high finding belongs to F-023's open branch" clause corrected.
+- 2026-10-11 [decision] Custom LOC budget raised 3300 → 3400 for the F-005 adopter-docs
+  evolution — measured 3296 at d788a0b (`checks.total_loc`; the feature file's "3115/3300"
+  predates the F-023 and F-004 merges), estimated ~+91 (init.py +~90 for the doc classes,
+  seeds, probes and the CLAUDE.md.new window; gate.py +1; round 2's `_own_docs` +1;
+  checks.py 0) → ~3388. Raised through the governed path: `MAX_LOC` in af_lib/checks.py, the
+  CLAUDE.md budget line, the docs/checks.md budget row and this line; the F-002 test that
+  pins the cap now derives it from `MAX_LOC`, so a raise never again edits a literal. Sized
+  to this feature's need only: milestone items (4) F-006 and (5) F-002 bring their own raise
+  or deletion in their own plans. The deletion list the 2026-09-26 line demanded, from the
+  drill over F-005's own files: (a) init.py's pre-trace-wall `note: ci.yml lacks the
+  af-trace-check step` branch (3 LOC) and (c) `_probe_bin_af`'s list shape (~2 LOC) are
+  deleted in the build commit; (b) `_run_test_once` and its `ran_test` plumbing (~20 LOC)
+  is an F-020 evolution, tracked as an Ideas line by the next groom PR. Fallback: a build
+  total above 3400 reds the wall on `budgets` and the human chooses between a second
+  governed line and a deletion — never a silent second raise.
+- 2026-10-11 [decision] F-005 evolution, three doc classes (plan converged 2026-10-11,
+  product/plans/F-005-plan.md): framework development and adopter usage are distinct, so
+  the docs the agents read travel with `af init` in three classes. MANAGED — generic body,
+  framework-maintained, skip-on-identical, `.new` on --upgrade: docs/CODE_QUALITY.md,
+  docs/SECURITY_PRINCIPLES.md, docs/ARCHITECTURE_PRINCIPLES.md, docs/spec-format.md; the
+  body is the source doc minus its `<!-- af:framework -->` … `<!-- /af:framework -->`
+  spans (marked in this commit: the closed-list, byte-cap and context-budget preambles, and
+  spec-format's pytest sentence), derived at copy time from the plugin's docs/ beside
+  bin/af, never a committed second copy. SEEDED once, then project-owned and never staged
+  by --upgrade: an adopter docs/ANTIPATTERNS.md carrying the review-loop rules 8–10 under
+  their framework numbers, and every lens starter under docs/lenses/ with its ## Project
+  specifics reset to the placeholder. NOT SHIPPED: the framework's own ANTIPATTERNS as
+  written (rules 1–7 and 11–14 govern building enforcement), the spans, docs/domain/
+  (platform docs stay JIT in the adopter). Frontmatter cannot carry a span, so the three
+  principle docs' purpose: fields are written adopter-true; spec-format's two stale
+  phrases (the "lands with F-003" clause; "this repo seeds its starters …
+  tests/test_lenses.py names which exist") are truth fixes, not spans.

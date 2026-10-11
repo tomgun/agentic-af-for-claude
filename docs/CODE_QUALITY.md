@@ -15,6 +15,7 @@ Distilled in our own words — never quoted — from an external AI-code-shippin
 course (eight concepts) and John Ousterhout's *A Philosophy of Software
 Design* (pull-complexity-downward and define-errors-out-of-existence).
 
+<!-- af:framework -->
 This list is CLOSED at ten: an eleventh concept is a deliberate F-017 spec
 evolution (a dated `[Discovered]` entry plus a decision), never a side effect
 of a review or fix. The file is capped at 10240 bytes, asserted by its test.
@@ -24,6 +25,7 @@ carry each rule's short form and name this file for depth, so a spawn pays
 whose always-on panel-input cost is paid once per plan review, these lenses
 ride EVERY implementer and fix spawn, which is why this doc stays
 read-on-demand and must never become a sixth context input.
+<!-- /af:framework -->
 
 ## Explicit dependencies
 
