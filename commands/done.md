@@ -12,8 +12,9 @@ empty) — a dirty tree makes reviewed-sha a lie.
    feature's requirement tests in one command. ANY finding → relay VERBATIM
    and STOP: no verifier spawn, no flip, no fix loop here — fixing is
    `/af:build`'s job (the bounded verify-fix loop lives there, not here).
-1b. `lenses:` non-empty → the specialist diff panel (the skill's step 2b):
-   one `specialist` subagent (`lens: <slug>`, `target: diff`) per matched
+1b. Effective lens set non-empty (`./bin/af spec lenses <ID>`) → the
+   specialist diff panel (the skill's step 2b): one `specialist` subagent
+   (`lens: <slug> (project default|added)`, `target: diff`) per effective
    lens, in parallel, over `BASE...HEAD` (`BASE` = `origin/main` when an
    `origin` remote exists, else `main`), before any human step or verifier
    spawn; a missing verdict counts as `reject`; any `reject` → relay the
@@ -70,10 +71,10 @@ never a mismatch, never a verifier spawn; continue with the next ID.
 finding → relay VERBATIM and STOP (this feature's own `test:` nodes ran at
 harvest time; `check_tests` skips backlog features, so they run again as
 the verifier's probes and after the flip). (1b) The specialist diff panel
-when the feature names `lenses:`, over the graduation PR's `BASE...HEAD`
-(never empty by precondition (c)), the specialist told no plan file exists;
-any `reject` → relay VERBATIM and STOP. (2) Re-verify its `manual: true`
-requirements with the human, outcomes verbatim. (3) Record
+when the feature's effective lens set is non-empty, over the graduation
+PR's `BASE...HEAD` (never empty by precondition (c)), the specialist told
+no plan file exists; any `reject` → relay VERBATIM and STOP. (2) Re-verify
+its `manual: true` requirements with the human, outcomes verbatim. (3) Record
 `head=$(git rev-parse HEAD)`, spawn the `verifier` (fresh context; no plan
 file exists — the prompt says so) — this per-feature head IS the
 reviewed-sha: the graduation base cannot be, because the gate refuses a

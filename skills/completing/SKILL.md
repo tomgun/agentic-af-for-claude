@@ -22,11 +22,14 @@ human accepts by merging.
    no verifier spawn, no flip. Red is a build problem; /af:done is not
    where building happens (no fix loop — that is `/af:build`'s job, the
    bounded verify-fix loop lives there, not here).
-2b. **Specialist diff panel** (F-023): only when the feature's `lenses:`
-   field is non-empty — a feature naming no lenses goes straight to step 3.
-   Spawn one `specialist` subagent (`lens: <slug>`, `target: diff`) per
-   matched lens IN PARALLEL, foreground, each with the feature file, the
-   plan file, `docs/lenses/<slug>.md` and the range `BASE...HEAD` (`BASE` =
+2b. **Specialist diff panel** (F-023): over the feature's effective lens
+   set — `./bin/af spec lenses <ID>`, the same set the plan panel and the
+   per-unit pass ran; a feature whose set is empty goes straight to step 3.
+   Spawn one `specialist` subagent per effective lens (`lens: <slug>
+   (project default)` or `lens: <slug> (added)` — the planning skill's label,
+   from that command's row — and `target: diff`) IN PARALLEL, foreground, each with the
+   feature file, the plan file, `docs/lenses/<slug>.md` and the range
+   `BASE...HEAD` (`BASE` =
    `origin/main` when an `origin` remote exists, else `main`), which it
    reads itself. A missing or malformed verdict line counts as `reject`.
    Any `reject` → relay the findings VERBATIM and STOP: no manual
@@ -121,7 +124,7 @@ feature's own head recorded before its review+flip commit (the graduation
 base cannot be it — no harvested file exists there, and the gate refuses a
 reviewed-sha at which the feature file is absent); no plan file exists and
 the verifier is told so, as is the specialist — step 2b runs per feature
-naming `lenses:` over the graduation PR's `BASE...HEAD`, a range that is
+whose effective set is non-empty over the graduation PR's `BASE...HEAD`, a range that is
 never empty (the harvest route runs on a branch off `main` by router
 precondition (c); an empty diff is the specialist's `reject` regardless);
 `check_tests` runs only in-progress/shipped nodes, so step 2's `af check

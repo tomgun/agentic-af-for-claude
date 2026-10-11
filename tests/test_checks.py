@@ -38,6 +38,20 @@ def mini_repo(tmp_path, files):
     return tmp_path
 
 
+def lens_docs(root):
+    """A minimal docs/lenses/<slug>.md for every project-default lens (F-023 R7): a
+    code-owning in-progress/shipped feature resolves its effective set fail-closed,
+    so a fixture that asserts anything else about `checks:` carries these. Kept out
+    of mini_repo on purpose — the doc-less repo is R7's own red fixture. Returns
+    root so it composes with the repo builders: repo(lens_docs(tmp_path), files)."""
+    for slug in checks.DEFAULT_LENSES:
+        write(root, f"docs/lenses/{slug}.md", "\n".join([
+            "---", f"lens: {slug}", "intent: i", "generated: 2026-10-03", "model: m",
+            'sources: ["s"]', "---", f"# {slug} — lens", "", "## Plan-time",
+            "- q1?", "- q2?", "- q3?", "Self-report: n", ""]))
+    return root
+
+
 def test_schema_validation_all_files(tmp_path):
     # real repo, library-level: every feature file parses and validates clean
     feats, errs = spec.load_features(REPO)

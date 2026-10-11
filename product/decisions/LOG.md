@@ -760,3 +760,24 @@
   its own PR — text-tier until the F-002 check learns it. Deferred past the milestone: /af:auto
   parallel mode, PyPI packaging, the app-store workflow, track-shaped plans, the playbook
   comparison, screenshot evidence.
+- 2026-10-10 [decision] F-023 R9(c), the merged-pass question, decided by the human from the
+  measurement (feature Notes, checkpoint legs d/a/b and Commits 5–6): keep one specialist per
+  lens; control cost per project, never in the plugin. Measured: a pass spawns one reviewer per
+  effective lens (7 to 9 at the defaults) and any reject re-spawns all of them; the checkpoint
+  alone ran ~120 spawns / ~5.3M subagent tokens, almost all on the session model because
+  subagents inherit it. On the same diff a Fable specialist cost 36–160k tokens and a Sonnet one
+  22–24k with equivalent verdicts. Rules (human, 2026-10-10, in conversation):
+  (1) model choice is per project and changes over time, so the plugin names no model; the next
+  work item is an optional per-role model map in product/af.json, absent = every subagent
+  inherits the session model; (2) reviewers advise and the session model has the last word: the
+  session synthesizes findings and decides dispositions, and the verifier, the one writer of the
+  verdict, runs on the session's model by default; (3) until the map exists, sessions pass the
+  model by hand: Sonnet for every subagent in scratch or checkpoint runs, never the session's
+  most expensive model there; Opus for the security lens, the critic and complex or real-world
+  reviews; cheaper models for the narrow lenses. This repo's product/af.json now sets its lens
+  set to simplicity, code-quality, testing, security (resilience, performance, type-safety
+  dropped for framework work here only). The human accepted the stand-in checkpoint run as
+  R5/R9's outcome. Follow-ups for /af:groom: the af.json model map; the done panels' approve-level
+  notes (effective_lenses reads af.json per call; the af.json key set restated in gate.py;
+  test_default_lenses_resolve bundles ~40 behaviours; the stale Run 2 placeholder in the F-023
+  plan's Review; the frozen v1 plan copy near the no-mirror rule).

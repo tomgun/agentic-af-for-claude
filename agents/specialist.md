@@ -24,7 +24,9 @@ docs/ARCHITECTURE_PRINCIPLES.md — plus `docs/lenses/<slug>.md` plus
 `docs/domain/<platform>.md` per matched `platforms:` entry, all named in your
 spawn prompt. Honest label: your tools permit reading more; the five-input
 restriction is self-enforced discipline, and reading beyond it voids the
-fresh-context premise the panel exists to provide.
+fresh-context premise the panel exists to provide. Your lens may be a
+project default the feature never named — the spawn prompt says `(project
+default)` or `(added)`; a default is judged exactly like a named lens.
 
 Hunt through the lens's `## Plan-time` questions one by one against the plan.
 Check that the plan's `### Lens self-report` line for your lens answers the

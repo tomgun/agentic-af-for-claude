@@ -19,6 +19,11 @@ _NULLS = {"", "~", "null", "Null", "NULL"}
 _TRUES = {"true", "True", "TRUE"}
 _FALSES = {"false", "False", "FALSE"}
 _ESCAPES = {"n": "\n", "t": "\t", "\\": "\\", '"': '"'}
+# the `lenses:` grammar (F-023 R7) — one slug definition, one drop shape; a human
+# types `-`, `--` or `—` for the separator, so all three are the same drop
+_SLUG = r"[a-z][a-z0-9-]*"
+# \Z, not $: `$` also matches before a trailing newline ("security\n" would pass)
+LENS_SLUG_RE, LENS_OFF_RE = re.compile(rf"\A{_SLUG}\Z"), re.compile(rf"\A({_SLUG}): off (?:-|--|—) (\S.*)\Z")
 
 
 class _Err(Exception):
@@ -296,8 +301,9 @@ class Feature:
     raw: dict = field(default_factory=dict)
 
 
-_FIELDS = ("id", "title", "status", "parent", "blocked", "area",
-           "personas", "platforms", "lenses", "owns", "requirements")
+SCALAR_FIELDS = ("id", "title", "status", "parent", "blocked", "area")
+LIST_FIELDS = ("personas", "platforms", "lenses")  # the optional list-of-strings fields
+FIELDS = SCALAR_FIELDS + LIST_FIELDS + ("owns", "requirements")
 
 
 def load_features(root):
@@ -314,7 +320,7 @@ def load_features(root):
             errors.append(ParseError(str(p), err))
             continue
         features.append(Feature(path=str(p), raw=data,
-                                **{k: data.get(k) for k in _FIELDS}))
+                                **{k: data.get(k) for k in FIELDS}))
     return features, errors
 
 
@@ -369,11 +375,51 @@ def validate(f: Feature) -> list:
         errs.append(f"blocked: must be null or a string, got {f.blocked!r}")
     if f.area is not None and not isinstance(f.area, str):
         errs.append(f"area: must be a string, got {f.area!r}")
-    for opt in ("personas", "platforms", "lenses"):
+    for opt in LIST_FIELDS:
         v = getattr(f, opt)
         if v is not None and not _is_str_list(v):
             errs.append(f"{opt}: must be a list of strings, got {v!r}")
+    if _is_str_list(f.lenses):
+        try:
+            parse_lens_entries(f.lenses)
+        except ValueError as e:
+            errs.append(str(e))
     return errs
+
+
+def parse_lens_entries(entries):
+    """The ONE parser of `lenses:` (None = no entries) → (adds: set of slugs, drops:
+    [(slug, reason)]), duplicates deduped. A non-list, an entry of neither shape or a
+    slug both added and dropped raises ValueError carrying the schema error text —
+    validate turns it into the finding; later callers run on validated features only."""
+    if entries is None:
+        return set(), []
+    if not _is_str_list(entries):
+        raise ValueError(f"lenses: must be a list of strings, got {entries!r}")
+    adds, drops = set(), {}
+    for i, entry in enumerate(entries):
+        m = LENS_OFF_RE.fullmatch(entry)
+        if LENS_SLUG_RE.fullmatch(entry):
+            adds.add(entry)
+        elif m:
+            drops.setdefault(m.group(1), m.group(2))
+        else:
+            raise ValueError(f"lenses[{i}]: must be a slug or '<slug>: off — <reason>'")
+    for slug in sorted(adds & set(drops)):
+        raise ValueError(f"lenses: {slug!r} is both added and dropped")
+    return adds, list(drops.items())
+
+
+def validate_lens_list(value):
+    """The ONE validator of a project-wide lens list (product/af.json `lenses`; read by
+    checks.project_defaults and gate._wip_limit): None for a non-empty list of slugs,
+    else the one message — `[]` is a finding, never a silent project-wide off switch."""
+    ok = isinstance(value, list) and value
+    bad = [v for v in value if not (isinstance(v, str) and LENS_SLUG_RE.fullmatch(v))] \
+        if ok else [value]
+    if ok and not bad:
+        return None
+    return f"lenses: must be a non-empty list of slugs (got {bad[0]!r})"
 
 
 def find_duplicate_ids(features: list) -> list:

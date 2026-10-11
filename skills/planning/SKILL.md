@@ -14,20 +14,31 @@ conversation state.
 
 1. **Load essential context**: the feature file (its requirements ARE the
    scope), product/VISION.md, docs/ANTIPATTERNS.md, and the files the feature
-   `owns`. Nothing else — small batches, essential context. When the
-   feature's `lenses:` field is set, `docs/lenses/<slug>.md` per entry joins
-   this load — resolved and JIT-generated under the Platform docs rules below,
-   applied with `lenses:` for `platforms:` and `docs/lenses/` for
-   `docs/domain/` (one rule set, referenced never copied): the Load rule, the
-   UNCOMMITTED handling and the JIT fallback apply; lens docs are exempt from
-   the 90-day staleness clause — a project's simplicity or testing questions
-   do not move on a vendor's schedule, and a hand-tuned lens doc is never
-   re-minted by a plan run (regeneration is a human's explicit request). A JIT
-   lens doc follows the lens template in the plugin's `docs/spec-format.md`
-   (`"${CLAUDE_PLUGIN_ROOT}"/docs/spec-format.md` — an adopter repo carries no
-   copy) and is committed alongside the plan, human-reviewed in the same PR. More than
-   three matched lenses is a named tradeoff line in the plan, never a silent
-   load.
+   `owns`. Nothing else — small batches, essential context. Resolve the
+   feature's effective lens set with `./bin/af spec lenses <ID>` (its rows
+   are the set; never derive it by hand) and load `docs/lenses/<slug>.md`
+   per effective slug, under
+   the Platform docs rules below applied with the effective set for
+   `platforms:` and `docs/lenses/` for `docs/domain/` (one rule set,
+   referenced never copied): the Load rule and the UNCOMMITTED handling
+   apply; lens docs are exempt from the 90-day staleness clause — a project's
+   simplicity or testing questions do not move on a vendor's schedule, and a
+   hand-tuned lens doc is never re-minted by a plan run (regeneration is a
+   human's explicit request). An effective catalog slug with no repo doc is
+   COPIED from the plugin's starter
+   (`"${CLAUDE_PLUGIN_ROOT}"/docs/lenses/<slug>.md` — verified for
+   directory-source installs only) with every `## Project specifics` value
+   reset to `<fill at the first /af:plan>` (the reset is yours, reviewed by
+   the human in this plan's commit); then every effective lens doc — copied
+   or already present — that still carries that literal has its values
+   filled WITH THE HUMAN in this plan's commit (`af check` fails an
+   in-progress feature on an unfilled doc). Only a slug outside the catalog (the table in
+   `"${CLAUDE_PLUGIN_ROOT}"/docs/spec-format.md` — an adopter repo carries
+   no copy) follows the JIT fallback rule, its doc shaped by that file's
+   lens template and committed alongside the plan, human-reviewed in the
+   same PR. Honest cost: an adopter's first code-owning plan copies up to
+   seven starters and fills security's specifics in one commit — that plan
+   commit may exceed the 5–10 files rule until F-005 vendors the starters.
 2. **Draft** the plan into `product/plans/F-NNN-plan.md`
    (`NFR-NNN-plan.md` for NFRs) using the template below. SAVE BEFORE REVIEW —
    the panel reads the file, not your conversation.
@@ -60,9 +71,10 @@ conversation state.
    - General-purpose vs. special-purpose: push one caller's special case up
      into the caller. Depth: docs/ARCHITECTURE_PRINCIPLES.md
 
-   **Lens self-report.** When `lenses:` is non-empty, `## Design` carries a
-   `### Lens self-report` subsection: one line per matched lens answering
-   that doc's `Self-report:` line. Absent when the feature names no lenses.
+   **Lens self-report.** When the effective lens set is non-empty,
+   `## Design` carries a `### Lens self-report` subsection: one line per
+   effective lens answering that doc's `Self-report:` line. Absent when the
+   set is empty.
    That lens's `specialist` checks the answer against its `## Plan-time`
    questions — a missing or evasive line is its finding.
 
@@ -105,15 +117,17 @@ conversation state.
      platform (every later round's re-spawns carry the same set).
 3. **Panel, round r (r ≥ 1)**: Spawn EVERY reviewer fresh, IN PARALLEL, in
    the foreground (one message, all calls): the `critic` and `advocate`
-   subagents, plus one `specialist` subagent per matched lens (`lens: <slug>`,
-   `target: plan`) in the SAME parallel message, every round — the same five
+   subagents, plus one `specialist` subagent per effective lens (`lens:
+   <slug> (project default)` or `lens: <slug> (added)` — the second column
+   of that `./bin/af spec lenses <ID>` row, parenthesised — and `target: plan`) in the SAME
+   parallel message, every round — the same five
    inputs plus `docs/lenses/<slug>.md` plus the matched platform docs;
    findings `<slug>-1..n` in round 1 and `r<N>-<slug>-k` from round 2
    (`r2-simplicity-1`, the round prefix supplied by the spawn prompt), the
    critic's verdict vocabulary; specialist findings enter the same
    disposition table and its verdicts the convergence test; the fail-closed
    panel rule below covers a specialist's missing verdict exactly as the
-   critic's. No flag selects reviewers — the feature file's `lenses:` field
+   critic's. No flag selects reviewers — the feature's effective lens set
    does. Inputs per reviewer, fresh context, exactly
    five: the plan file, the feature file, product/VISION.md,
    docs/ANTIPATTERNS.md, docs/ARCHITECTURE_PRINCIPLES.md — plus

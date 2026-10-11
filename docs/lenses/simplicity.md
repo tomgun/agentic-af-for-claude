@@ -1,6 +1,6 @@
 ---
 lens: simplicity
-intent: code quality + simplicity as a dedicated perspective: deletion, complexity pulled downward, one source of truth, illegal states, moving-part count; depth in the existing docs
+intent: simplicity as a dedicated perspective: deletion, complexity pulled downward, one source of truth, illegal states, moving-part count; depth in the existing docs
 generated: 2026-09-26
 model: claude-fable-5-1
 sources: ["docs/CODE_QUALITY.md", "docs/ARCHITECTURE_PRINCIPLES.md", "product/VISION.md (KISS)", "model knowledge only — claude-fable-5-1"]

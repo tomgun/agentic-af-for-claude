@@ -22,13 +22,18 @@ JSON handoff and let the backend refuse anything schema-invalid.
 5. **Owns skeleton** — where code, tests, docs will live (globs from repo root;
    trailing `/` = dir/**). Criterion: plausible paths in THIS repo's layout;
    empty lists are legal while status is backlog.
-5b. **Lenses** — which perspectives (≤3) should review this feature's plan
-   and diffs: list the `intent:` line of every existing `docs/lenses/*.md`,
-   then the catalog table in `docs/spec-format.md` for anything unseeded (an
-   unseeded slug is JIT-generated at `/af:plan`, human-confirmed first);
-   recommend `testing` for every feature whose `owns.tests` is non-empty —
-   the human may decline; omit the field honestly. Criterion: each chosen
-   lens names a concern this feature's `must:` lines can violate.
+5b. **Lenses** — the project default set applies to any feature that will
+   own code: `./bin/af spec lenses` (no ID) prints it; never derive it by
+   hand. Ask only for ADDITIONS — list the `intent:` line of every other
+   `docs/lenses/*.md`, then the catalog table in
+   `"${CLAUDE_PLUGIN_ROOT}"/docs/spec-format.md` (an adopter carries no
+   copy; verified for directory-source installs only) for anything unseeded,
+   which `/af:plan` resolves at its step 1 (copy or JIT, human-confirmed
+   first) — and for DROPS, each with
+   its one-line reason as `<slug>: off — <reason>`; omit the field when the
+   human adds and drops nothing. Criterion: each addition names a concern
+   this feature's `must:` lines can violate; each drop names why this
+   feature cannot.
 6. **Open questions** — anything unanswered. Criterion: each lands verbatim in
    `blocked:` — an open question in `blocked:` is a feature; the same question
    resolved by your guess is a defect.
@@ -63,7 +68,7 @@ deterministic subject, a test this feature's own plan creates.
   "title": "short noun phrase",
   "personas": ["optional"],
   "platforms": ["optional"],
-  "lenses": ["optional — at most three recommended"],
+  "lenses": ["optional — additions by slug, drops as '<slug>: off — <reason>'"],
   "area": "optional relative subfolder",
   "parent": "optional F-NNN",
   "blocked": "optional — the open questions, verbatim",

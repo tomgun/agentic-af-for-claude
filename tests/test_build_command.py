@@ -100,10 +100,10 @@ def test_minimal_context_assembly():
     assert ("Security lenses — apply while coding; for depth, each names "
             "docs/SECURITY_PRINCIPLES.md:") in tw
     # F-023 co-change (content tripwire): the Feature lenses placeholder is
-    # ONE indented template line — the matched docs/lenses/<slug>.md
+    # ONE indented template line — each effective docs/lenses/<slug>.md's
     # Code-time lines pasted under it, read on demand like the ten and five
     # above, never a sixth `- ` input (the EXACTLY-five assertion stays
-    # true); omitted when `lenses:` is empty. Break seen: template without
+    # true); omitted when the effective set is empty. Break seen: template without
     # the line (len == 0).
     lens_lines = [ln for ln in t.splitlines() if "Feature lenses" in ln]
     assert len(lens_lines) == 1, lens_lines

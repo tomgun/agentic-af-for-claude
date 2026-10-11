@@ -14,6 +14,11 @@ from pathlib import Path
 from af_lib import init, spec
 
 ACTIVE = ("in-progress", "shipped")
+# F-023 R7: the project default lens set for every code-owning feature; product/af.json
+# `lenses` overrides it project-wide, a feature's `<slug>: off — <reason>` drops one
+DEFAULT_LENSES = ("simplicity", "code-quality", "resilience", "security",
+                  "performance", "type-safety", "testing")
+LENS_PLACEHOLDER = "<fill at the first /af:plan>"
 LOC_DIRS = ("bin", "af_lib", ".githooks", "hooks")
 LOC_EXTS = (".py", ".sh")
 MAX_CLAUDE_LINES = 60
@@ -116,23 +121,62 @@ def check_refs(root, features) -> list:
     return out
 
 
+def project_defaults(root):
+    """(slugs, findings): DEFAULT_LENSES unless product/af.json carries `lenses` (`null`
+    = absent, as wip_limit — the gate reads it the same way); an invalid value keeps the
+    defaults AND is a finding (spec.validate_lens_list — the same guard feature entries
+    face, and `[]` is not an off switch). Unparseable = the phase check's finding."""
+    try:
+        data = json.loads((Path(root) / "product" / "af.json").read_text(encoding="utf-8"))
+    except (ValueError, OSError):  # absent, or unparseable (the phase check's finding)
+        data = {}
+    if not isinstance(data, dict) or data.get("lenses") is None:
+        return list(DEFAULT_LENSES), []
+    why = spec.validate_lens_list(data["lenses"])
+    if why is not None:
+        return list(DEFAULT_LENSES), [Finding("lenses", "product/af.json", why)]
+    return list(data["lenses"]), []
+
+
+def effective_lenses(root, f):
+    """The ONE effective-set function (every altitude reads it via `af spec lenses`), for
+    validated features only → (sorted slugs, {slug: "project default" | "added"}, drops
+    [(slug, reason)]). Union first, then the drops — a reasoned drop beats a default;
+    an explicit add holds whether or not the feature owns code."""
+    adds, drops = spec.parse_lens_entries(f.lenses)
+    code = f.owns.get("code")
+    origin = {s: "project default" for s in (project_defaults(root)[0] if code else ())}
+    origin.update((s, "added") for s in adds)
+    slugs = sorted(set(origin) - {s for s, _ in drops})
+    return slugs, {s: origin[s] for s in slugs}, drops
+
+
 def check_lenses(root, features) -> list:
-    """Status-scoped like refs: every lenses entry of an in-progress/shipped
-    feature must resolve to docs/lenses/<slug>.md by exact basename equality.
-    backlog is exempt — /af:plan's JIT pass seeds the doc; a non-list value is
-    check_schema's finding (spec.validate), never silently skipped here."""
+    """Status-scoped like refs: every slug of an in-progress/shipped feature's EFFECTIVE
+    set resolves to docs/lenses/<slug>.md, readable as UTF-8, with no unfilled
+    ## Project specifics; backlog is exempt (/af:plan's copy-and-fill pass lands the
+    doc). A feature whose lenses: has a schema error is check_schema's and is skipped
+    here — no path is joined from an unvalidated entry; project_defaults' finding is
+    emitted once per run."""
     root = Path(root)
-    out = []
+    out = project_defaults(root)[1]
     for f in features:
-        if f.status not in ACTIVE or not isinstance(f.lenses, list):
+        if f.status not in ACTIVE or spec.validate(f):  # check_schema owns the invalid file
             continue
-        for slug in f.lenses:
-            if not (isinstance(slug, str) and slug and Path(slug).name == slug):
-                out.append(Finding("lenses", f.path, f"{f.id}: lens {slug!r} is not a "
-                                   "basename (docs/lenses/<slug>.md — no separators, no ..)"))
-            elif not (root / "docs" / "lenses" / f"{slug}.md").is_file():
-                out.append(Finding("lenses", f.path,
-                                   f"{f.id}: lens {slug!r} has no docs/lenses/{slug}.md"))
+        slugs, origin, _ = effective_lenses(root, f)
+        for slug in slugs:
+            rel = f"docs/lenses/{slug}.md"
+            doc = root / rel
+            if not doc.is_file():
+                msg = f" ({origin[slug]}) has no {rel}"
+            else:
+                try:
+                    msg = "" if LENS_PLACEHOLDER not in doc.read_text(encoding="utf-8") \
+                        else f" has unfilled ## Project specifics in {rel}"
+                except (UnicodeDecodeError, OSError):
+                    msg = f": {rel} is not readable as UTF-8"
+            if msg:
+                out.append(Finding("lenses", f.path, f"{f.id}: lens {slug!r}{msg}"))
     return out
 
 
