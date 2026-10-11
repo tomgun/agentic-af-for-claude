@@ -730,6 +730,36 @@
   content-bar gaps (tag as a handoff key; lenses minted without a doc → now `[]`). The build PR carries
   eight `co_change` findings on co-owners whose tests/docs had no honest assertion to gain
   (F-004, F-005, F-007 ×2, F-015, F-021, F-023 ×2) — waived by the human as in PR #60.
+- 2026-10-04 [audit] Ran `/claude-api prompt-audit` (Claude Code's bundled prompt-audit procedure,
+  on Claude Opus 5.5) over the plugin's prompt surface; report and proposed diff in
+  product/audits/2026-10-04-prompt-audit.{md,diff}, nothing applied. Dated prompting patterns:
+  essentially none. Real finding: four prompts (verifier, auto-reviewer, done and build routers)
+  still pick lenses from the `lenses:` field instead of F-023's effective set — fold into the
+  open F-023 branch. Medium: this repo's own F-/LOG IDs inside shipped skills; /af:build's
+  unenforced /clear stop. Re-run the audit at each model release or default-model change.
+- 2026-10-10 [decision] Milestone "adopter-ready" (plugin 1.0.0 → 1.0.1 at its close — a patch
+  number: still in development, the human's call): the aim is that a new project started from a
+  GitHub-source install of the plugin runs the whole loop — /af:init, /af:spec, /af:plan,
+  /af:build, /af:done — with every input the agents read present in the adopter repo and
+  upgradeable through `af init --upgrade`, so a later framework update costs a `.new` merge, not
+  rework. Verified 2026-10-10: `af init` vendors none of docs/ANTIPATTERNS.md,
+  docs/ARCHITECTURE_PRINCIPLES.md, docs/CODE_QUALITY.md, docs/SECURITY_PRINCIPLES.md or
+  docs/lenses/, while the critic, advocate, verifier, specialist and the implementer template
+  name them by repo-relative path with no plugin-root fallback, and the planning skill's starter
+  copy is labelled "verified for directory-source installs only". Work, in this order, each an
+  existing Ideas line routed through the loop (the queue order itself is set by the next
+  /af:groom, never here): (1) F-023 merges — checkpoint, /af:done, its LOG entry; (2) ADR-001 ·
+  F-005 evolution — the four docs and the fourteen lens starters become managed files
+  (byte-copied, skip-on-identical, `.new` on --upgrade), the adopter CLAUDE.md block routes by
+  intent, self-verify probes the vendored docs, and its activation checkpoint runs from a
+  GitHub-source install in a fresh repo; (3) the worktree-per-session route text; (4) the F-006
+  dashboard next: line clauses plus DX extra (1), the checker-behind-plugin flag; (5) the F-002
+  dead-reference check. Closes when a fresh repo passes (2)'s checkpoint and this LOG gains the
+  "1.0.1 tagged" line; the version bump rides the closing PR. Standing rule from then on: a
+  shipped feature that changes plugin-visible behaviour bumps `.claude-plugin/plugin.json` in
+  its own PR — text-tier until the F-002 check learns it. Deferred past the milestone: /af:auto
+  parallel mode, PyPI packaging, the app-store workflow, track-shaped plans, the playbook
+  comparison, screenshot evidence.
 - 2026-10-10 [decision] F-023 R9(c), the merged-pass question, decided by the human from the
   measurement (feature Notes, checkpoint legs d/a/b and Commits 5–6): keep one specialist per
   lens; control cost per project, never in the plugin. Measured: a pass spawns one reviewer per

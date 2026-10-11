@@ -1,0 +1,227 @@
+--- a/agents/auto-reviewer.md
++++ b/agents/auto-reviewer.md
+@@ -21,8 +21,9 @@
+   structural check, same standard the plan-review critic applies).
+ - Scope creep beyond the feature file's own requirements.
+ - Secrets or credentials in the diff.
+-- Violations of the feature's lens docs: resolve each `lenses:` entry to
+-  `docs/lenses/<slug>.md` yourself (read on demand, never pasted) and check
++- Violations of the feature's lens docs: resolve its effective lens set with
++  `./bin/af spec lenses <ID>` and read `docs/lenses/<slug>.md` per row
++  yourself (read on demand, never pasted) and check
+   the diff against its `## Code-time` lines; a violation is a numbered
+   finding, and a `reject` when it breaks a `must:` or an ANTIPATTERNS rule.
+ 
+@@ -41,7 +42,7 @@
+ files are not in the adopter's tree. Read the working-tree diff yourself:
+ `git diff HEAD` plus the untracked paths `git status --porcelain` lists.
+ Hunt for correctness bugs and secrets as above; the feature-file,
+-ANTIPATTERNS and `lenses:` items do not apply (none is among your inputs) —
++ANTIPATTERNS and feature-lens items do not apply (none is among your inputs) —
+ instead:
+ - Drift from the proto-plan's `## Task`.
+ - Lens violations, each finding naming the pasted lens line it breaks.
+--- a/agents/verifier.md
++++ b/agents/verifier.md
+@@ -52,13 +52,15 @@
+   requirement's note. A violation that breaks the `must:` is a mismatch;
+   one that does not is still a named note — never silently dropped. A named
+   platform with no doc is itself a named note.
+-- Feature lenses: resolve each entry in the feature's `lenses:` field to
+-  `docs/lenses/<slug>.md` yourself and load it; check the implementation
++- Feature lenses: resolve the feature's effective lens set with
++  `./bin/af spec lenses <ID>` (the project defaults for a code-owning
++  feature plus its `lenses:` field's additions minus its reasoned drops)
++  and load `docs/lenses/<slug>.md` yourself per row; check the implementation
+   against that lens's `## Code-time` lines (its `## Plan-time` questions
+   when it has none), citing the lens and concept by name in that
+   requirement's note — cite any violated concept by name. A violation that
+   breaks the `must:` is a mismatch; one that does not is still a named note
+-  — never silently dropped. A named lens with no doc is itself a named note
++  — never silently dropped. An effective lens with no doc is itself a named note
+   (and an `af check` red the flip cannot pass).
+ - Plan review (whole feature): the plan's `## Review` ends with
+   `outcome: converged`, the last round paragraph's inline verdicts are all in
+--- a/commands/build.md
++++ b/commands/build.md
+@@ -130,10 +130,11 @@
+    plan, no build; route to /af:plan. Retroactive planning is the refused
+    improvisation.
+ 4. Prior work visible in this session (earlier tool output, edits, another
+-   /af: command's work) → RECOMMEND `/clear` and re-run `/af:build <ID>`,
+-   then stop. Honest label: self-assessed prose, not structural — the
+-   checkpoint proves it fires, and the fresh-subagent rule bounds the damage
+-   when it is ignored (the implementer context is assembled fresh anyway).
++   /af: command's work) → say so and recommend `/clear` for context hygiene,
++   then proceed. Honest label: self-assessed prose, not structural — the
++   fresh-subagent rule bounds the damage (the implementer context is
++   assembled fresh anyway), and `/af:auto` runs plan and build in one session
++   by design.
+ 5. Working tree clean (`git status --porcelain` empty) — a dirty tree makes
+    the unit diff and any failure output unattributable.
+ 6. Green baseline: `./bin/af check --all --strict` ONCE before branching or
+@@ -150,14 +151,14 @@
+ 2. If `status: backlog` → flip to `in-progress` riding the FIRST content
+    commit of step 3 whose diff leaves every requirement `test:` command it
+    activates green — when node-scoped test commands span batches, that is
+-   the last content commit (LOG 2026-09-12) — never a separate state commit.
++   the last content commit — never a separate state commit.
+ 3. Work-unit loop: the plan's `## Commits` entries that name files are the
+    units, in order; entries labeled ACTIVATION CHECKPOINT or naming /af:done
+    are skipped by those literal markers; an ambiguous entry → stop and ask.
+    Resume state is derived from git (`git log --name-only` on the branch vs
+    the plan's batches), never session memory; partial overlap → stop and ask
+    which batch is next. Per unfinished batch: spawn (step 4), verify
+-   (step 5), lens review when `lenses:` is set (step 5b), then propose the
++   (step 5), lens review when the effective lens set is non-empty (step 5b), then propose the
+    batch commit to the human — every commit is proposed for approval, none
+    is made without it.
+ 4. Implementer spawn (R1+R2): spawn ONE fresh implementer subagent per unit
+@@ -190,7 +191,7 @@
+    tree as evidence, propose NO commit, and hand the decision to the human
+    (fix by hand, re-plan, or set `blocked:`).
+ 7. After the last unit: report the batch commits made — each with its
+-   `Lens-Review:` trailer, or none when the feature names no lenses — AND
++   `Lens-Review:` trailer, or none when its effective lens set is empty — AND
+    enumerate every skipped `## Commits` entry by name — silence is permission. An unrun
+    ACTIVATION CHECKPOINT entry → that human-run checkpoint is the pinned
+    next step (set `blocked:` per the plan's convention and stop); recommend
+@@ -208,8 +209,7 @@
+   command cannot even reach its own last step. The ONLY status write is
+   `backlog → in-progress`, riding the first content commit whose diff leaves
+   every requirement `test:` command it activates green — when node-scoped
+-  test commands span batches, that is the last content commit (LOG
+-  2026-09-12).
++  test commands span batches, that is the last content commit.
+ - NEVER edit BACKLOG.md — queue changes ride only in groom commits.
+ - NEVER hand-write `verdict:` or `reviewed-sha:` — those are /af:done's
+   verifier's.
+--- a/commands/done.md
++++ b/commands/done.md
+@@ -12,9 +12,9 @@
+    feature's requirement tests in one command. ANY finding → relay VERBATIM
+    and STOP: no verifier spawn, no flip, no fix loop here — fixing is
+    `/af:build`'s job (the bounded verify-fix loop lives there, not here).
+-1b. `lenses:` non-empty → the specialist diff panel (the skill's step 2b):
+-   one `specialist` subagent (`lens: <slug>`, `target: diff`) per matched
+-   lens, in parallel, over `BASE...HEAD` (`BASE` = `origin/main` when an
++1b. Effective lens set non-empty (`./bin/af spec lenses <ID>`) → the
++   specialist diff panel (the skill's step 2b): one `specialist` subagent
++   (`lens: <slug> (project default|added)`, `target: diff`) per effective lens, in parallel, over `BASE...HEAD` (`BASE` = `origin/main` when an
+    `origin` remote exists, else `main`), before any human step or verifier
+    spawn; a missing verdict counts as `reject`; any `reject` → relay the
+    findings VERBATIM and STOP — fix by hand or record the override/deferral
+@@ -70,7 +70,7 @@
+ finding → relay VERBATIM and STOP (this feature's own `test:` nodes ran at
+ harvest time; `check_tests` skips backlog features, so they run again as
+ the verifier's probes and after the flip). (1b) The specialist diff panel
+-when the feature names `lenses:`, over the graduation PR's `BASE...HEAD`
++when the feature's effective lens set is non-empty, over the graduation PR's `BASE...HEAD`
+ (never empty by precondition (c)), the specialist told no plan file exists;
+ any `reject` → relay VERBATIM and STOP. (2) Re-verify its `manual: true`
+ requirements with the human, outcomes verbatim. (3) Record
+--- a/skills/completing/SKILL.md
++++ b/skills/completing/SKILL.md
+@@ -51,14 +51,13 @@
+ 3. **Manual re-verification**: each `manual: true` requirement is re-verified
+    with the human BEFORE the verifier spawn; outcomes are collected verbatim
+    and passed in the spawn prompt. No human answer = unconfirmed → the
+-   verifier writes mismatch. Never auto-confirmed — a headless session
+-   (F-013 territory) without a human therefore cannot flip a feature with
++   verifier writes mismatch. Never auto-confirmed — a headless session (an autonomous run) without a human therefore cannot flip a feature with
+    manual requirements, by design.
+ 4. **Verifier**: record `head=$(git rev-parse HEAD)`, spawn the `verifier`
+    subagent fresh-context. It is the ONLY writer of `verdict:` and
+    `reviewed-sha:` — the session NEVER writes or edits those lines
+    (self-attestation shrunk to one writer; residual trust is the gate's
+-   freshness check + human merge review, the F-009 ## Review precedent).
++   freshness check + human merge review, as with the plan's `## Review`).
+    The verifier replaces the `## Acceptance review` section wholesale;
+    on a dirty tree or SHA mismatch it writes NOTHING and aborts.
+ 5. **Route by outcome**: ABORT → relay the reason verbatim, no flip, re-run
+--- a/skills/implementing/SKILL.md
++++ b/skills/implementing/SKILL.md
+@@ -63,8 +63,7 @@
+ ```
+ 
+ Discoveries are recorded by the implementer, not handed back: files survive
+-the session and a handoff routed later is exactly where findings leaked — a
+-cross-feature finding once survived only as conversation prose (F-021 build).
++the session and a handoff routed later is exactly where findings leak.
+ 
+ The fix-subagent prompt is the SAME template PLUS `Previous attempt failed;
+ full failure output:` + the red output relayed VERBATIM (up to the last 200
+@@ -72,7 +71,7 @@
+ the session report) + `Diagnose and fix; the verify command is
+ ./bin/af check --all --strict.`
+ 
+-The R1 boundary (C8): R1 governs UP-FRONT context assembly — the spawn
++The R1 boundary: R1 governs UP-FRONT context assembly — the spawn
+ prompt names five inputs and nothing else; following direct references out
+ of owned files during the work is reading reality, not context assembly.
+ /af:done's verifier reads R1 as satisfied by design when the template is
+@@ -188,8 +187,7 @@
+ loop cannot even reach its own last step. The ONLY status write is
+ `backlog → in-progress`, riding the first content commit whose diff leaves
+ every requirement `test:` command it activates green — when node-scoped test
+-commands span batches, that is the last content commit (LOG 2026-09-12); the
+-gate already says so — `check_tests` binds at in-progress and goes red on an
++commands span batches, that is the last content commit; the gate already says so — `check_tests` binds at in-progress and goes red on an
+ earlier flip, so this wording matches the exit code. The implementer never
+ commits; the session never commits without human approval.
+ 
+--- a/skills/planning/SKILL.md
++++ b/skills/planning/SKILL.md
+@@ -278,6 +278,6 @@
+   that makes them true (dead-glob rule: an in-progress feature's owns globs
+   all match files). Framework features that add session-loaded surfaces put
+   an ACTIVATION CHECKPOINT between the last content commit and the shipped
+-  flip (F-007 precedent) — existence is never activation.
++  flip — existence is never activation.
+ - `## Review` — placeholder until the panel returns, then the contract above,
+   closing with the `outcome:` line.
+--- a/tests/test_build_command.py
++++ b/tests/test_build_command.py
+@@ -177,9 +177,8 @@
+     # activation checkpoint, damage bounded by fresh-subagent assembly.
+     r = ws(ROUTER)
+     assert "Prior work visible in this session" in r
+-    assert "RECOMMEND `/clear` and re-run `/af:build <ID>`" in r
++    assert "recommend `/clear` for context hygiene, then proceed" in r
+     assert "self-assessed prose, not structural" in r
+-    assert "checkpoint proves it fires" in r
+     assert "fresh-subagent rule bounds the damage" in r
+     assert "assembled fresh anyway" in r
+ 
+--- a/tests/test_done_command.py
++++ b/tests/test_done_command.py
+@@ -143,7 +143,7 @@
+     s = ws(SKILL)
+     assert "BEFORE the verifier spawn" in s
+     assert "auto-confirmed" in s
+-    assert "F-013" in s  # headless consequence named
++    assert "an autonomous run" in s  # headless consequence named
+     v = ws(VERIFIER)
+     assert "RN (manual): human confirmed — <outcome>" in v
+     assert "unconfirmed → verdict: mismatch" in v
+--- a/tests/test_lenses.py
++++ b/tests/test_lenses.py
+@@ -554,7 +554,8 @@
+     for pin in ("`lenses:` field", "`docs/lenses/<slug>.md` yourself",
+                 "## Code-time", "cite any violated concept by name",
+                 "A violation that breaks the `must:` is a mismatch",
+-                "never silently dropped", "A named lens with no doc"):
++                "never silently dropped", "An effective lens with no doc",
++                "`./bin/af spec lenses <ID>`"):
+         assert pin in bullet, pin
+     probe_at = v.index("run at least one mutation probe")
+     assert per_at < probe_at < v.index("untested essentials:") < then_at
+@@ -563,7 +564,7 @@
+ 
+     a = ws(agent("auto-reviewer"))
+     hunt = a[a.index("Hunt for:"):a.index("Never re-run")]
+-    assert "`lenses:` entry" in hunt and "`docs/lenses/<slug>.md` yourself" in hunt
++    assert "`./bin/af spec lenses <ID>`" in hunt and "`docs/lenses/<slug>.md` per row" in hunt
+     assert "## Code-time" in hunt
+ 
+     doc = REPO / "docs" / "ARCHITECTURE_PRINCIPLES.md"
