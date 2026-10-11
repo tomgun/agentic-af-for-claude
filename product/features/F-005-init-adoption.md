@@ -20,11 +20,23 @@ requirements:
     must: "af init vendors the pinned checker into the adopting repo so hooks and CI run it with no network or package manager"
     test: "python3 -m pytest tests/test_init.py::test_vendored_checker -q"
   - id: R4
-    must: "af init self-verifies activation — probes that the git hooks actually fire and the CI workflow file exists — and fails loudly on a partial install (existence is not activation)"
+    must: "af init self-verifies activation — probes that the git hooks actually fire, the CI workflow file exists and every managed and seeded doc is present — and fails loudly naming each missing piece on a partial install (existence is not activation)"
     test: "python3 -m pytest tests/test_init.py::test_self_verified_activation -q"
   - id: R5
     must: "af init --upgrade regenerates ci.yml, .githooks, and the vendored checker to *.new files and prints a diff instruction; it never overwrites existing files"
     test: "python3 -m pytest tests/test_init.py::test_upgrade_to_new_files -q"
+  - id: R6
+    must: "af init vendors docs/CODE_QUALITY.md, docs/SECURITY_PRINCIPLES.md, docs/ARCHITECTURE_PRINCIPLES.md and docs/spec-format.md as managed files — the generic body copied, skipped when identical, staged as .new by --upgrade when it differs, and no framework-only governance (F-NNN evolution clauses, framework test or budget references) in any copy — and the adopter-mode gate exempts them from reverse ownership like the rest of the installed footprint"
+    test: "python3 -m pytest tests/test_init.py::test_managed_docs -q"
+  - id: R7
+    must: "af init seeds project-owned starters, skipped when present and never staged by --upgrade: docs/ANTIPATTERNS.md carrying only the framework's review-loop rules 8–10, and every lens starter the framework carries under docs/lenses/ with each ## Project specifics value reset to <fill at the first /af:plan>; no file it writes is byte-equal to the framework's docs/ANTIPATTERNS.md or carries the framework's filled specifics"
+    test: "python3 -m pytest tests/test_init.py::test_seeded_docs -q"
+  - id: R8
+    must: "the formal CLAUDE.md block routes by intent within its 5 lines — in-progress feature → continue its build, queued → /af:build F-NNN, new capability → /af:spec first, fix to a shipped feature's owns → evolve + build, never a bare edit — and when the marker block on disk differs --upgrade stages CLAUDE.md.new with only that block replaced, plus the diff instruction, never writing CLAUDE.md itself"
+    test: "python3 -m pytest tests/test_init.py::test_claude_block_routes_by_intent -q"
+  - id: R9
+    must: "an activation checkpoint in a fresh repo from a GitHub-source plugin install runs /af:init, /af:spec, /af:plan, /af:build and /af:done with no agent input read from the plugin install path or found missing"
+    manual: true
 ---
 ## Why
 
@@ -58,6 +70,27 @@ activation kills the old repo's wiring-theater failure mode.
   early not-a-git-repo guard before any writes; status flipped to in-progress in the
   implementation commit (the gate demanded it).
 - 2026-09-13 [Discovered] Adopter CI template gains permissions: contents: read (first security scan, F-019 R5 checkpoint 2026-09-13, Medium: the template declared no permissions block while the framework's own workflows do, so adopters' PR branches ran with the inherited default token). Same change as the framework's ci.yml in fix(F-002); af init --upgrade stages the new template as ci.yml.new for existing adopters by the designed path. R1's test node pins the block.
+- 2026-10-11 [Discovered] Adopters lack every doc the agents read by repo path: af init vendors none of docs/ANTIPATTERNS.md, docs/ARCHITECTURE_PRINCIPLES.md, docs/CODE_QUALITY.md, docs/SECURITY_PRINCIPLES.md, docs/lenses/ or docs/spec-format.md — the lens starters and the catalog are read via ${CLAUDE_PLUGIN_ROOT}, verified for directory-source installs only; docs/domain/ is NOT affected: platform docs are JIT-researched into the adopter repo and never read from the plugin (LOG 2026-10-10 milestone item 2; ADR-001 decisions 6–7).
+- 2026-10-11 [Discovered] Framework development and adopter usage are distinct (human, 2026-10-11): this repo's docs/ANTIPATTERNS.md is the framework's own failure record (rules 1–7 and 11–14 govern building enforcement) and never ships; an adopter gets its own docs/ANTIPATTERNS.md seeded with the review-loop rules 8–10, project-owned from then on.
+- 2026-10-11 [Discovered] Five of the 14 docs/lenses/*.md carry a ## Project specifics section and one (security.md) is filled with this repo's assets, trust boundaries and threat actors; vendored lens starters are reset to <fill at the first /af:plan> in code at copy time (a committed reset copy would be a hand-maintained mirror), and once filled they are project-owned, so --upgrade staging them would be noise for every filled lens.
+- 2026-10-11 [Discovered] gate.py FRAMEWORK_FOOTPRINT exempts only bin/af, af_lib/, .githooks/, .github/workflows/ci.yml and CLAUDE.md in adopter mode; managed docs need the same exemption or they read as unowned (F-003 owns gate.py; ownership is coverage, not exclusivity).
+- 2026-10-11 [Discovered] af init --upgrade never touches CLAUDE.md, so an existing adopter never receives a rewritten block.
+- 2026-10-11 [decision] Evolution for the adopter-ready milestone (LOG 2026-10-10 item 2; ADR-001
+  decisions 6–7), interviewed with the human: framework development and adopter usage stay
+  distinct, in three doc classes — MANAGED (generic body, framework-maintained, .new on
+  --upgrade: CODE_QUALITY, SECURITY_PRINCIPLES, ARCHITECTURE_PRINCIPLES, spec-format), SEEDED
+  once then project-owned (an adopter ANTIPATTERNS with rules 8–10, lens starters with
+  specifics reset), NOT SHIPPED (the framework's own ANTIPATTERNS as written, the governance
+  preambles, docs/domain/ — platform docs stay JIT in the adopter). R4 amended to probe the
+  docs; R6–R9 added. The discovery block already carries the light-loop line (F-020), so R8
+  rewrites the formal block only. Fable re-review the same day corrected two findings (lens
+  specifics count; docs/domain/ was never plugin-read) and chose CLAUDE.md.new over printing
+  the block, keeping one staging convention. Left to /af:plan: lens choice; owns.code gaining
+  af_lib/gate.py (footprint) and the route-text co-change in skills/planning (F-009/F-022) and
+  skills/spec-writing (F-008) that R9 needs; where the adopter starter sources live; the LOC
+  budget (3115/3300 before this work).
+- 2026-10-11 [Discovered] The three principle docs open with framework governance — CODE_QUALITY 'an eleventh concept is a deliberate F-017 spec evolution', SECURITY_PRINCIPLES 'F-019', ARCHITECTURE_PRINCIPLES 'F-016 … asserted by its test … the panel's always-on input budget is five (F-018, F-023)' — so a byte copy ships dead F-NNN references into an adopter whose F-016 is its own feature (ANTIPATTERNS 14); only the generic body is managed.
+- 2026-10-11 [Discovered] R9 cannot hold on init.py alone: skills/planning/SKILL.md (lens starter copy, catalog) and skills/spec-writing/SKILL.md (catalog) still point at ${CLAUDE_PLUGIN_ROOT}; those are F-009/F-022 and F-008 owns, so the build is a co-change across owners, not a vendoring change.
 
 ## Acceptance review
 
