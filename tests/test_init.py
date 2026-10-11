@@ -633,3 +633,48 @@ def test_claude_block_routes_by_intent(tmp_path, capsys):
     write(prose, "CLAUDE.md", "# p\n" + init.CLAUDE_DISCOVERY_BLOCK)
     assert init._upgrade_claude(prose) is False
     assert not (prose / "CLAUDE.md.new").exists()
+
+
+PROMPT_DIRS = ("skills", "agents", "commands", "hooks")
+PLUGIN_DOC_READ = re.compile(r'CLAUDE_PLUGIN_ROOT\}?"?/docs')
+# ruled in the plan (§Tests, r2C7): human pointers, comments and examples, never an agent's
+# loop-time input — a docs/ path beyond this set is an R9 gap, never a new entry
+DOC_PATH_EXEMPT = {("commands/init.md", "docs/adoption.md"),
+                   ("skills/implementing/SKILL.md", "docs/adoption.md"),
+                   ("commands/retro.md", "docs/retro.md"),
+                   ("commands/retro.md", "docs/tests/code"),
+                   ("agents/verifier.md", "docs/x.md"),
+                   ("hooks/session_start.sh", "docs/hooks.md"),
+                   ("hooks/pretool_guard.sh", "docs/hooks.md")}
+# rationale parentheticals whose rules the adopter seed does not carry (plan §Scope)
+RULE_EXEMPT = {("skills/implementing/SKILL.md", 4), ("commands/plan.md", 6)}
+
+
+def test_no_plugin_root_doc_reads():
+    """R9's structural half: every file under skills/, agents/, commands/ and hooks/ reads
+    docs from the repo, never the plugin install path — the plugin-root doc read survives
+    only in the two pre-adoption commands, every docs/ path names the installed footprint,
+    docs/domain/ or a ruled exemption, and every ANTIPATTERNS number is one the seed
+    carries. Seen red against the Commit-1 planning skill (its starter copy from
+    `"${CLAUDE_PLUGIN_ROOT}"/docs/lenses/<slug>.md`, its plugin-root catalog pointer and
+    its `ANTIPATTERNS 7`) and spec-writing's 5b catalog pointer. Cannot assert that a
+    GitHub-source session reads only repo paths — R9's checkpoint and the transcript grep."""
+    files = sorted(p for d in PROMPT_DIRS for p in (REPO / d).rglob("*") if p.is_file())
+    plugin_reads, doc_paths, rules = set(), set(), set()
+    for path in files:
+        rel = path.relative_to(REPO).as_posix()
+        text = path.read_text(encoding="utf-8")
+        if PLUGIN_DOC_READ.search(text):
+            plugin_reads.add(rel)
+        doc_paths |= {(rel, m.rstrip(".,;:)"))
+                      for m in re.findall(r"(?<!\w)docs/[\w./<>-]+", text)}
+        rules |= {(rel, int(n)) for n in re.findall(r"ANTIPATTERNS (\d+)", text)}
+    assert plugin_reads == {"commands/init.md", "commands/kickoff.md"}, plugin_reads
+    assert ("agents/critic.md", "docs/ANTIPATTERNS.md") in doc_paths  # the sweep sees reads
+    unresolved = {(rel, p) for rel, p in doc_paths
+                  if p not in init.DOC_FOOTPRINT
+                  and not p.startswith((init.LENS_DIR, "docs/domain/"))
+                  and (rel, p) not in DOC_PATH_EXEMPT}
+    assert unresolved == set(), sorted(unresolved)
+    assert ("agents/advocate.md", 9) in rules
+    assert {r for r in rules if r[1] not in {8, 9, 10}} - RULE_EXEMPT == set(), sorted(rules)

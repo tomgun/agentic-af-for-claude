@@ -25,11 +25,11 @@ JSON handoff and let the backend refuse anything schema-invalid.
 5b. **Lenses** — the project default set applies to any feature that will
    own code: `./bin/af spec lenses` (no ID) prints it; never derive it by
    hand. Ask only for ADDITIONS — list the `intent:` line of every other
-   `docs/lenses/*.md`, then the catalog table in
-   `"${CLAUDE_PLUGIN_ROOT}"/docs/spec-format.md` (an adopter carries no
-   copy; verified for directory-source installs only) for anything unseeded,
-   which `/af:plan` resolves at its step 1 (copy or JIT, human-confirmed
-   first) — and for DROPS, each with
+   `docs/lenses/*.md`, then the catalog table in `docs/spec-format.md` for
+   any slug with no repo doc, which `/af:plan` resolves at its step 1 (a
+   deleted seed is restored by the plugin's `af init`; a slug outside the
+   catalog is generated just-in-time, human-confirmed first) — and for
+   DROPS, each with
    its one-line reason as `<slug>: off — <reason>`; omit the field when the
    human adds and drops nothing. Criterion: each addition names a concern
    this feature's `must:` lines can violate; each drop names why this

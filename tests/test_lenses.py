@@ -688,9 +688,10 @@ def test_altitudes_consume_effective_set():
     tripwire: the spec-writing lens step reads the default set through
     `./bin/af spec lenses` with no ID, asks for drops as `<slug>: off —
     <reason>` and no longer caps at `≤3` or recommends `testing`; the
-    planning skill resolves the set with `./bin/af spec lenses <ID>`, copies
-    a missing starter from the plugin and resets its specifics to the
-    placeholder, labels the origin `(project default)` and no longer carries
+    planning skill resolves the set with `./bin/af spec lenses <ID>`, names
+    the seeded starters' placeholder and routes a missing starter to a
+    reseed by the plugin's `af init` (F-005 — the copy from the plugin
+    install path is gone), labels the origin `(project default)` and no longer carries
     the more-than-three tradeoff sentence; the implementing template's
     Feature lenses line and the completing skill's 2b read the effective set
     and their spawn prompts carry the origin label; the specialist, critic,
@@ -715,7 +716,7 @@ def test_altitudes_consume_effective_set():
     p = ws(surface("skills", "planning", "SKILL.md"))
     assert checks.LENS_PLACEHOLDER == PLACEHOLDER  # one literal: the gate's and the skill's
     for pin in ("`./bin/af spec lenses <ID>`",
-                '`"${CLAUDE_PLUGIN_ROOT}"/docs/lenses/<slug>.md`', f"`{PLACEHOLDER}`", *LABELS):
+                "rerun the plugin's `af init`", f"`{PLACEHOLDER}`", *LABELS):
         assert pin in p, pin
     assert ("More than three matched lenses is a named tradeoff line in the "
             "plan, never a silent load") not in p

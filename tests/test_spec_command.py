@@ -299,3 +299,16 @@ def test_harvest_route_text():
     # the skill's example of a refused line IS refused by the real argv rule
     argv, why = checks._argv("python3 -m pytest -q || [ $? -eq 5 ]")
     assert argv is None and "||" in why
+
+
+def test_spec_writing_reads_catalog_from_repo():
+    # F-005 R9's per-skill half (D7): step 5b names the catalog at its repo path
+    # and reads nothing from the plugin install path. Seen red against the
+    # Commit-1 5b pointer `"${CLAUDE_PLUGIN_ROOT}"/docs/spec-format.md`. The
+    # directory-wide sweep is tests/test_init.py::test_no_plugin_root_doc_reads.
+    raw = (REPO / "skills" / "spec-writing" / "SKILL.md").read_text(encoding="utf-8")
+    step = re.sub(r"\s+", " ",
+                  raw[raw.index("5b. **Lenses**"):raw.index("6. **Open questions**")])
+    assert "the catalog table in `docs/spec-format.md`" in step
+    assert not re.search(r'CLAUDE_PLUGIN_ROOT\}?"?/docs', raw)
+    assert "directory-source" not in step

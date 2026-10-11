@@ -826,3 +826,17 @@
   principle docs' purpose: fields are written adopter-true; spec-format's two stale
   phrases (the "lands with F-003" clause; "this repo seeds its starters …
   tests/test_lenses.py names which exist") are truth fixes, not spans.
+- 2026-10-11 [decision] F-023's interim plugin-path route sunset executed (F-005 build, the
+  milestone's item (2)): the planning skill's starter-copy clause — COPIED from
+  `"${CLAUDE_PLUGIN_ROOT}"/docs/lenses/<slug>.md`, labelled 'verified for directory-source
+  installs only' — its 'until F-005 vendors the starters' cost sentence and both skills'
+  plugin-root catalog pointers are deleted, not kept alongside: `af init` seeds every starter
+  and installs docs/spec-format.md, so the planning and spec-writing skills read the catalog
+  and the starters at their repo paths and a missing starter is a deleted seed, restored by
+  rerunning the plugin's `af init`, never a hand copy. The R9 structural pin
+  (tests/test_init.py::test_no_plugin_root_doc_reads) holds the plugin-root doc read to
+  commands/init.md and commands/kickoff.md, every docs/ path under skills/, agents/, commands/
+  and hooks/ to the installed footprint, docs/domain/ or the plan's ruled exemption list, and
+  every ANTIPATTERNS number to 8–10 plus the two rationale pointers (implementing's 4, plan.md's
+  6) the groom PR tracks; the planning skill's 7 became prose. Per-skill halves ride F-009/F-022's
+  and F-008's tests (co-change genuine, not waived); docs/workflow.md is the docs half.

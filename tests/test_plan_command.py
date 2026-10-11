@@ -228,3 +228,17 @@ def test_specialists_join_default_panel():
                 or "LOC" in f.message], fnds
     assert (REPO / "commands" / "plan.md").is_file()
     assert (REPO / "skills" / "planning" / "SKILL.md").is_file()
+
+
+def test_planning_reads_catalog_and_starters_from_repo():
+    # F-005 R9's per-skill half (D7): the planning skill names the catalog at its
+    # repo path and routes a missing starter to a reseed by the plugin's `af init`,
+    # never to a copy from the plugin install path. Seen red against the Commit-1
+    # text (the `"${CLAUDE_PLUGIN_ROOT}"/docs/lenses/<slug>.md` copy clause and its
+    # "until F-005 vendors the starters" cost sentence). The directory-wide sweep
+    # is tests/test_init.py::test_no_plugin_root_doc_reads.
+    s = ws(SKILL)
+    assert "the table in `docs/spec-format.md`" in s
+    assert "rerun the plugin's `af init`" in s
+    assert not re.search(r'CLAUDE_PLUGIN_ROOT\}?"?/docs', SKILL)
+    assert "COPIED from the plugin" not in s and "until F-005 vendors" not in s
