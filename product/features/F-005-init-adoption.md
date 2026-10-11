@@ -3,7 +3,7 @@ id: F-005
 title: Init & adoption
 status: in-progress
 parent: null
-blocked: null
+blocked: "activation checkpoint R9 (plan Commit 5, D9) is human-run and needs merged main: push this branch, open the build PR, merge; then a scratch repo from a GitHub-source install (/plugin marketplace add tomgun/agentic-af-for-claude + /plugin install af@agentic-af) with a hand-written VISION committed first, legs (a)–(f) in order, every scratch subagent on Sonnet, leg (c) passing only with the transcript grep (zero CLAUDE_PLUGIN_ROOT|.claude/plugins/ hits, zero missing-path results, one positive control); record each leg as a dated SHA-bearing Notes line via af spec evolve, fixes as fix(F-005) on the checkpoint PR, clear this, then /af:done F-005; see product/plans/F-005-plan.md D9"
 personas: [adopter, maintainer]
 owns:
   code: [af_lib/init.py, .githooks/]
