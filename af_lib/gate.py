@@ -13,7 +13,7 @@ from pathlib import Path
 
 from af_lib import spec
 from af_lib.checks import ACTIVE, LOG_PATH, Finding, glob_hits, untraced
-from af_lib.init import MODES, PHASES, phase_valid, read_phase
+from af_lib.init import DOC_FOOTPRINT, MODES, PHASES, phase_valid, read_phase
 
 DEFAULT_WIP = 2
 FEATURES_DIR = "product/features/"
@@ -22,10 +22,11 @@ BASELINE = "product/baseline.json"
 EXEMPT_DIRS = ("product/", ".claude/")
 EXEMPT_FILES = (".gitignore",)
 # adopter mode (valid baseline in effect): the af-init-installed framework
-# footprint is infrastructure, like product/** — the framework repo itself
-# has no baseline and keeps full strictness (F-005 amendment 3a)
+# footprint — the checker, the wiring and the docs the agents read — is
+# infrastructure, like product/**; the framework repo itself has no baseline
+# and keeps full strictness (F-005 amendment 3a)
 FRAMEWORK_FOOTPRINT = ("bin/af", "af_lib/", ".githooks/",
-                       ".github/workflows/ci.yml", "CLAUDE.md")
+                       ".github/workflows/ci.yml", "CLAUDE.md") + DOC_FOOTPRINT
 DOCISH_DIRS = ("tests/", "docs/")
 OWNS_KEYS = ("code", "tests", "docs")
 _WAIVER_RE = re.compile(

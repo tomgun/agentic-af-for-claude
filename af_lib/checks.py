@@ -18,7 +18,7 @@ ACTIVE = ("in-progress", "shipped")
 # `lenses` overrides it project-wide, a feature's `<slug>: off — <reason>` drops one
 DEFAULT_LENSES = ("simplicity", "code-quality", "resilience", "security",
                   "performance", "type-safety", "testing")
-LENS_PLACEHOLDER = "<fill at the first /af:plan>"
+LENS_PLACEHOLDER = init.LENS_PLACEHOLDER  # one literal: the seed writer owns it
 LOC_DIRS = ("bin", "af_lib", ".githooks", "hooks")
 LOC_EXTS = (".py", ".sh")
 MAX_CLAUDE_LINES = 60

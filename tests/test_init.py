@@ -1,19 +1,31 @@
-"""F-005 R1-R5: af_lib.init. Fixtures are tmp_path git repos (init/commit/config
+"""F-005 R1-R8: af_lib.init. Fixtures are tmp_path git repos (init/commit/config
 inside tmp_path only); the real repo is never state-changed. run_init/self_verify
 are called in-process (capsys); the vendored bin/af runs via subprocess."""
 import json
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
+
+import pytest
 
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO))
 
 from af_lib import checks, gate, init, spec  # noqa: E402
 from tests.test_checks import write  # noqa: E402
+from tests.test_lenses import lens_catalog, lens_shape, parse_lens  # noqa: E402
 
 BASELINE_SKIP = "skip: no HEAD yet (commit first, rerun af init)"
+DOC_HINT = init.PLUGIN_HINT
+# D2's framework-only oracle, run over each WHOLE managed copy (frontmatter included)
+FRAMEWORK_REF = re.compile(r"\bF-\d{3}\b|tests/|skills/|agents/|capped at \d+ bytes")
+GENERIC_HEADING = {"docs/CODE_QUALITY.md": "## Explicit dependencies",
+                   "docs/SECURITY_PRINCIPLES.md": "## Trust-boundary validation",
+                   "docs/ARCHITECTURE_PRINCIPLES.md": "## Coupling and cohesion",
+                   "docs/spec-format.md": "## Frontmatter schema"}
+SPAN = "<!-- af:framework -->\nframework only\n<!-- /af:framework -->\n"
 
 
 def git(cwd, *args):
@@ -151,7 +163,7 @@ def test_vendored_checker(tmp_path, capsys):
     assert "af check: ok" in proc.stdout
 
 
-def test_self_verified_activation(tmp_path, capsys):
+def test_self_verified_activation(tmp_path, capsys, monkeypatch):
     root, _x = brownfield(tmp_path / "adopt")
     assert init.run_init(root) == 0
     capsys.readouterr()
@@ -188,6 +200,26 @@ def test_self_verified_activation(tmp_path, capsys):
     assert init.self_verify(root) == 1
     assert "bin/af not executable" in capsys.readouterr().out
     (root / "bin" / "af").chmod(0o755)
+
+    # R4 (2026-10-11): every managed doc, the seeded ANTIPATTERNS and a lens starter are
+    # probed by name, each with the recovery hint; two missing are both named
+    lens = init.LENS_DIR + init._lens_starters()[0].name
+    for rel in (*init.MANAGED_DOCS, init.ANTIPATTERNS_DOC, lens):
+        blob = (root / rel).read_bytes()
+        (root / rel).unlink()
+        assert init.self_verify(root) == 1
+        assert f"self-verify: FAIL — {rel} missing — {DOC_HINT}" in capsys.readouterr().out
+        (root / rel).write_bytes(blob)
+    blobs = {rel: (root / rel).read_bytes() for rel in (init.MANAGED_DOCS[0], lens)}
+    for rel in blobs:
+        (root / rel).unlink()
+    assert init.self_verify(root) == 1
+    got = capsys.readouterr().out
+    assert all(f"{rel} missing" in got for rel in blobs)
+    for rel, blob in blobs.items():
+        (root / rel).write_bytes(blob)
+    assert init.self_verify(root) == 0
+    capsys.readouterr()
 
     # CRASHED CHECKER (C4): a broken vendored module is a WIRING failure, not a
     # pass — even though the hook exits 1 like a findings run would
@@ -228,6 +260,33 @@ def test_self_verified_activation(tmp_path, capsys):
     assert init.run_init(nb) == 0
     assert json.loads((nb / "product" / "baseline.json").read_text()) \
         == {"commit": head}
+
+    # vendored-rerun case (r2C8): an adopter from before the docs shipped reruns ITS OWN
+    # bin/af — the source docs/ is its own docs/ (self-hosting skip), so every probe line
+    # names the doc and the plugin binary that restores it; exit 1, nothing fabricated
+    old = tmp_path / "old-adopter"
+    write(old, "docs/README.md", "ours\n")
+    git(old, "init", "-q")
+    monkeypatch.setattr(init, "SRC_DOCS", old / "docs")
+    assert init.run_init(old) == 1
+    got = capsys.readouterr().out
+    assert "skip: docs (target is the checker's own source tree)" in got
+    probes = [ln for ln in got.splitlines() if ln.startswith("self-verify: FAIL — docs/")]
+    assert len(probes) == len(init.MANAGED_DOCS) + 1 and all(DOC_HINT in ln for ln in probes)
+    assert not (old / "docs" / "ANTIPATTERNS.md").exists()
+    monkeypatch.undo()
+
+    # discovery (r1 C5, unconditional): the same install step and probe set on the
+    # prototype path — red against _docs dropped from _run_discovery or the probe not appended
+    disc, _x = brownfield(tmp_path / "disc")
+    assert init.run_init(disc, discovery=True) == 0
+    capsys.readouterr()
+    for rel in (*init.MANAGED_DOCS, init.ANTIPATTERNS_DOC, lens):
+        assert (disc / rel).is_file(), rel
+    (disc / "docs" / "CODE_QUALITY.md").unlink()
+    assert init.self_verify_discovery(disc, ran_test=False) == 1
+    assert f"self-verify: FAIL — docs/CODE_QUALITY.md missing — {DOC_HINT}" \
+        in capsys.readouterr().out
 
 
 def test_gitignore_scaffolded(tmp_path, capsys):
@@ -327,3 +386,250 @@ def test_formal_init_phase_unaware(tmp_path, capsys):
     assert capsys.readouterr().out.strip() == (
         "did: staged .github/workflows/ci.yml.new — review with: "
         "diff .github/workflows/ci.yml .github/workflows/ci.yml.new")
+
+
+def managed_src(rel):
+    return (REPO / rel).read_text(encoding="utf-8")
+
+
+def test_managed_docs(tmp_path, capsys, monkeypatch):
+    """R6. Seen red against: FRAMEWORK_SPAN dropped (F-017 lands in the copy); the differ
+    branch inverted (an edited doc overwritten); --upgrade staging the seeds; DOC_FOOTPRINT
+    left off the gate tuple; the self-hosting predicate read by _docs only (--upgrade staged
+    doc .new files into the source tree); a nested marker stripped silently."""
+    root, _x = brownfield(tmp_path / "adopt")
+    assert init.run_init(root) == 0
+    assert "did: managed docs (4 copied, 0 identical)" in capsys.readouterr().out
+    for rel in init.MANAGED_DOCS:
+        src, body = managed_src(rel), (root / rel).read_bytes()
+        assert body == init.managed_body(src) and body != src.encode(), rel
+        assert "af:framework" in src and "af:framework" not in body.decode()
+        copy = body.decode()
+        assert FRAMEWORK_REF.search(copy) is None, (rel, FRAMEWORK_REF.search(copy))
+        assert "\n\n\n" not in copy and "This list is CLOSED at" not in copy
+        assert GENERIC_HEADING[rel] in copy, rel
+    sec = (root / "docs" / "SECURITY_PRINCIPLES.md").read_text(encoding="utf-8")
+    assert "## Trust-boundary validation" in sec and "## Secrets handling" in sec
+
+    # unit: the span and its trailing blank line go, nothing else moves; fail closed
+    assert init.managed_body("a\n\n" + SPAN + "\nb\n") == b"a\n\nb\n"
+    assert init.managed_body("a\n" + SPAN + "\nb\n" + SPAN + "\nc\n") == b"a\nb\nc\n"
+    assert init.managed_body("a\nb\n") == b"a\nb\n"
+    assert init.managed_body("a\n\n" + SPAN) == b"a\n\n"
+    # the nested case with ONE closer is the load-bearing one: the lazy span regex swallows
+    # the inner opener, so only the marker-order check sees it (red against: order unchecked);
+    # the opener with prose before it is the other: an unanchored span regex strips it and
+    # glues "keep " onto the next heading (red against: markers matched mid-line)
+    for bad in ("a\n<!-- af:framework -->\nx\n", "a\n<!-- /af:framework -->\nx\n",
+                "<!-- af:framework -->\n<!-- af:framework -->\nx\n<!-- /af:framework -->\n",
+                "a <!-- af:framework --> b <!-- /af:framework -->\n",
+                "## Rule\nkeep <!-- af:framework -->\nsecret\n<!-- /af:framework -->\n\n## Next\n",
+                "<!-- af:framework -->\nsecret\nx <!-- /af:framework -->\n\n## Next\n"):
+        with pytest.raises(RuntimeError, match="unbalanced, nested or not on their own"):
+            init.managed_body(bad)
+
+    # rerun: byte-identical, the four counted as identical
+    before = snapshot(root)
+    assert init.run_init(root) == 0
+    assert snapshot(root) == before
+    assert "skip: managed docs (0 copied, 4 identical)" in capsys.readouterr().out
+    # an edited managed doc: a plain rerun leaves it and says so; --upgrade stages .new
+    cq = root / "docs" / "CODE_QUALITY.md"
+    edited = cq.read_bytes() + b"\n## Ours\nlocal rule\n"
+    cq.write_bytes(edited)
+    assert init.run_init(root) == 0
+    assert ("skip: docs/CODE_QUALITY.md (differs from source — af init --upgrade stages "
+            "docs/CODE_QUALITY.md.new)") in capsys.readouterr().out
+    assert cq.read_bytes() == edited
+    assert init.run_init(root, upgrade=True) == 0
+    got = capsys.readouterr().out
+    assert (root / "docs" / "CODE_QUALITY.md.new").read_bytes() \
+        == init.managed_body(managed_src("docs/CODE_QUALITY.md"))
+    assert cq.read_bytes() == edited
+    assert "diff docs/CODE_QUALITY.md docs/CODE_QUALITY.md.new" in got
+    for rel in init.MANAGED_DOCS[1:]:
+        assert not (root / (rel + ".new")).exists(), rel
+    assert not list((root / "docs" / "lenses").glob("*.new"))
+
+    # gate half (r1 C4): the adoption range and a post-adoption edit of a managed doc
+    # both pass strict — the footprint exemption reads init.DOC_FOOTPRINT
+    (root / "docs" / "CODE_QUALITY.md.new").unlink()
+    a = commit_all(root, "A: adopt af")
+    assert gate.run_gate(root, f"{_x}...{a}", strict=True) == []
+    cq.write_bytes(edited + b"more\n")
+    b = commit_all(root, "B: edit a managed doc")
+    assert gate.run_gate(root, f"{a}...{b}", strict=True) == []
+    row = [ln for ln in (REPO / "docs" / "gates.md").read_text(encoding="utf-8").splitlines()
+           if ln.startswith("| `reverse_ownership` |")][0]
+    assert all(f"`{p}`" in row for p in init.DOC_FOOTPRINT), row
+
+    # the source seam: a missing source docs/ is loud; the self-hosting target skips and
+    # --upgrade stages no doc .new under the same predicate
+    monkeypatch.setattr(init, "SRC_DOCS", tmp_path / "nowhere")
+    other, _y = brownfield(tmp_path / "other")
+    with pytest.raises(RuntimeError, match=r"nowhere.*from the plugin's bin/af"):
+        init.run_init(other)
+    monkeypatch.setattr(init, "SRC_DOCS", other / "docs")
+    write(other, "docs/README.md", "theirs\n")
+    assert init.run_init(other) == 1  # the probes name the missing docs (R4)
+    assert "skip: docs (target is the checker's own source tree)" in capsys.readouterr().out
+    assert sorted(p.name for p in (other / "docs").iterdir()) == ["README.md"]
+    assert init.run_init(other, upgrade=True) == 1
+    assert not list((other / "docs").rglob("*.new"))
+
+
+def test_seeded_docs(tmp_path, capsys):
+    """R7. Seen red against: the reset regex inverted (filled values ship); the split keeping
+    `## 11.`; seeds routed through _install (an edited seed reported as differing, staged by
+    --upgrade); _docs skipped on --upgrade (absent seeds not written)."""
+    root, _x = brownfield(tmp_path / "adopt")
+    assert init.run_init(root) == 0
+    starters = init._lens_starters()
+    assert starters and starters[0].parent == REPO / "docs" / "lenses"
+    assert f"did: seeded docs ({len(starters) + 1} written, 0 present)" \
+        in capsys.readouterr().out
+    anti = root / "docs" / "ANTIPATTERNS.md"
+    text = anti.read_text(encoding="utf-8")
+    assert anti.read_bytes() != (REPO / "docs" / "ANTIPATTERNS.md").read_bytes()
+    heads = re.findall(r"^## .*$", text, re.M)
+    assert len(heads) == 3 and [h.split(" ")[1:3] for h in heads] == \
+        [["8.", "Findings"], ["9.", "Review-fix"], ["10.", "Retroactive"]], heads
+    assert "title: Antipatterns — review-loop rules" in text and "P1, P2" in text
+    assert text.endswith("theater.\n") and "\n\n\n" not in text
+    # unit: rules 7–11 in, exactly 8–10 out, behind the head
+    lit = "".join(f"## {n}. Rule {n}\n\nbody {n}\n\n" for n in range(7, 12))
+    got = init.adopter_antipatterns("---\nx\n---\n# Old\n\n" + lit).decode()
+    assert got == init.ANTIPATTERNS_HEAD + "".join(
+        f"## {n}. Rule {n}\n\nbody {n}\n\n" for n in (8, 9, 10)).rstrip("\n") + "\n"
+
+    seeds = sorted((root / "docs" / "lenses").glob("*.md"))
+    assert [p.name for p in seeds] == [p.name for p in starters]
+    catalog = lens_catalog()
+    filled = []
+    for src in starters:
+        _fm, heads, sections = parse_lens(src)
+        filled += [ln for ln in sections.get("Project specifics", [])
+                   if not ln.endswith(init.LENS_PLACEHOLDER)]
+    assert filled  # the framework's own security.md carries real assets
+    with_specifics = []
+    for seed in seeds:
+        assert lens_shape(seed, catalog) == [], seed.name
+        body = seed.read_text(encoding="utf-8")
+        assert not any(ln in body for ln in filled), seed.name
+        _fm, heads, sections = parse_lens(seed)
+        if "Project specifics" in heads:
+            with_specifics.append(seed)
+            assert sections["Project specifics"] and all(
+                ln.endswith(init.LENS_PLACEHOLDER) for ln in sections["Project specifics"])
+    assert len(with_specifics) == sum("Project specifics" in parse_lens(s)[1] for s in starters)
+
+    # unit: reset on literals — a value with a colon and a URL, a continuation line, the
+    # section not last, a `- ` line without `: `, no section (byte-identical)
+    ph = init.LENS_PLACEHOLDER
+    assert init.reset_specifics("x\n\n## Project specifics\n- a: http://h:8/p: q\n") \
+        == f"x\n\n## Project specifics\n- a: {ph}\n"
+    assert init.reset_specifics("## Project specifics\n- a: v\n  more v\n- b: w\n") \
+        == f"## Project specifics\n- a: {ph}\n- b: {ph}\n"
+    assert init.reset_specifics("## Project specifics\n- a: v\n\n## Later\n- keep: me\n") \
+        == f"## Project specifics\n- a: {ph}\n\n## Later\n- keep: me\n"
+    assert init.reset_specifics("## Project specifics\n- no colon here\n- a: v\n") \
+        == f"## Project specifics\n- a: {ph}\n"
+    assert init.reset_specifics("## Plan-time\n- a: v\n") == "## Plan-time\n- a: v\n"
+
+    # project-owned from then on: a deleted seed is restored, an edit is never compared,
+    # --upgrade stages no seed, and a pre-docs adopter gets its seeds on --upgrade; the
+    # seeds under test derive from the source set, so a renamed starter cannot red this
+    seeds[0].unlink()
+    anti.write_text(text + "\n## P1. Ours\n\nour rule\n", encoding="utf-8")
+    capsys.readouterr()
+    assert init.run_init(root) == 0
+    got = capsys.readouterr().out
+    assert f"did: seeded docs (1 written, {len(starters)} present)" in got
+    assert "differs from source" not in got
+    assert seeds[0].is_file()
+    assert anti.read_text(encoding="utf-8").endswith("our rule\n")
+    ours = with_specifics[0]
+    ours.write_text(ours.read_text(encoding="utf-8").replace(ph, "our assets"), encoding="utf-8")
+    assert init.run_init(root, upgrade=True) == 0
+    assert not ours.with_name(ours.name + ".new").exists()
+    assert not (root / "docs" / "ANTIPATTERNS.md.new").exists()
+    assert "our assets" in ours.read_text(encoding="utf-8")
+    old, _y = brownfield(tmp_path / "old")
+    assert init.run_init(old) == 0
+    for rel in (init.ANTIPATTERNS_DOC, init.LENS_DIR + starters[0].name):
+        (old / rel).unlink()
+    assert init.run_init(old, upgrade=True) == 0
+    assert (old / init.ANTIPATTERNS_DOC).is_file() \
+        and (old / init.LENS_DIR / starters[0].name).is_file()
+
+
+def test_claude_block_routes_by_intent(tmp_path, capsys):
+    """R8. Seen red against: the window end dropped (the team notes eaten); the identical
+    compare inverted; CLAUDE.md written instead of .new; the first-heading-marker rule
+    dropped (the quoted marker's paragraph replaced); the state check dropped (the
+    discovery block replaced)."""
+    block = init.CLAUDE_BLOCK
+    lines = block.splitlines()
+    assert block.count("\n") == 5 and len(lines) == 5 and init.MARKER in lines[0]
+    for pin in ("in-progress", "/af:build F-NNN", "/af:spec first", "(evolve)",
+                "never a bare edit"):
+        assert pin in block, pin
+    names = set(re.findall(r"/af:([a-z-]+)", block))
+    assert names and all((REPO / "commands" / f"{n}.md").is_file() for n in names), names
+    assert not names & {"init", "kickoff"}
+    assert all(p in init.DOC_FOOTPRINT or p.startswith(init.LENS_DIR)
+               for p in re.findall(r"docs/[\w./-]+", block))
+    adoption = (REPO / "docs" / "adoption.md").read_text(encoding="utf-8")
+    assert "\n```\n" + block + "```\n" in adoption
+
+    # unit: the pure decision on literals
+    rb = init._replace_block
+    old = block.replace(lines[2], "The loop: old line 3")
+    assert rb("# h\nrules\n" + old + "## Team notes\nkeep\n") \
+        == "# h\nrules\n" + block + "## Team notes\nkeep\n"
+    assert rb("# h\n" + old) == "# h\n" + block
+    assert rb("# h\n" + block + "\n## Team notes\nkeep\n") is None
+    assert rb("# h\n" + old + "\n\n## Team notes\nkeep\n") \
+        == "# h\n" + block + "\n\n## Team notes\nkeep\n"
+    assert rb("# h\nno block here\n") is None
+    assert rb("# h\nsee the <!-- af --> marker below\n" + old) \
+        == "# h\nsee the <!-- af --> marker below\n" + block
+    assert rb("# h\nthe <!-- af --> marker in prose only\n") is None
+    cut = lines[0] + "\n" + lines[1] + "\n# a stray heading\n" + lines[3] + "\n"
+    assert rb("# h\n" + cut) == "# h\n" + block + "# a stray heading\n" + lines[3] + "\n"
+
+    # end to end: --upgrade stages CLAUDE.md.new with only the block replaced
+    root, _x = brownfield(tmp_path / "adopt")
+    assert init.run_init(root) == 0
+    claude = root / "CLAUDE.md"
+    house = "# my project\nhouse rules\n"
+    assert claude.read_text(encoding="utf-8") == house + block
+    claude.write_text(house + old + "## Team notes\nkeep\n", encoding="utf-8")
+    on_disk = claude.read_bytes()
+    capsys.readouterr()
+    assert init.run_init(root, upgrade=True) == 0
+    got = capsys.readouterr().out
+    assert "did: staged CLAUDE.md.new — review with: diff CLAUDE.md CLAUDE.md.new" in got
+    assert (root / "CLAUDE.md.new").read_text(encoding="utf-8") \
+        == house + block + "## Team notes\nkeep\n"
+    assert claude.read_bytes() == on_disk
+    (root / "CLAUDE.md.new").unlink()
+    claude.write_text(house + block + "## Team notes\nkeep\n", encoding="utf-8")
+    assert init.run_init(root, upgrade=True) == 0
+    assert "CLAUDE.md.new" not in capsys.readouterr().out
+    assert not (root / "CLAUDE.md.new").exists()
+    # no marker: init appends (R1) and stages nothing; marker in prose only: the pinned skip
+    fresh, _y = brownfield(tmp_path / "fresh")
+    assert init.run_init(fresh, upgrade=True) == 0
+    assert (fresh / "CLAUDE.md").read_text(encoding="utf-8") == house + block
+    assert not (fresh / "CLAUDE.md.new").exists()
+    prose, _z = brownfield(tmp_path / "prose")
+    write(prose, "CLAUDE.md", "# p\nthe <!-- af --> marker in prose\n")
+    assert init.run_init(prose, upgrade=True) == 0
+    assert "skip: CLAUDE.md (af marker is not on the block's heading line — nothing staged)" \
+        in capsys.readouterr().out
+    assert not (prose / "CLAUDE.md.new").exists()
+    # the discovery block is the phase's: called directly, nothing is staged
+    write(prose, "CLAUDE.md", "# p\n" + init.CLAUDE_DISCOVERY_BLOCK)
+    assert init._upgrade_claude(prose) is False
+    assert not (prose / "CLAUDE.md.new").exists()
