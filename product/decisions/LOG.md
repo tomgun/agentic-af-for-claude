@@ -781,3 +781,16 @@
   notes (effective_lenses reads af.json per call; the af.json key set restated in gate.py;
   test_default_lenses_resolve bundles ~40 behaviours; the stale Run 2 placeholder in the F-023
   plan's Review; the frozen v1 plan copy near the no-mirror rule).
+- 2026-10-11 [decision] Groom after F-023 (PR #78): the adopter-ready milestone (LOG 2026-10-10)
+  is ordered at the top of ## Ideas — (2) ADR-001 · F-005 vendoring, (3) the worktree-per-session
+  rule with the 'feature not on this branch' route text beside it, (4) the F-006 mini-dashboard,
+  next: line clauses, DX extras and truncation marker, (5) the F-002 dead-reference check — as
+  Ideas order, not Queue lines: `af backlog queue` holds backlog leaf features only and all four
+  are evolutions of shipped features (same reason as the 2026-09-26 groom); each enters the loop
+  via `/af:spec F-NNN`. Follow-ups placed right after: the af.json per-role model map, F-023's
+  approve-level notes, prompt-audit finding 2 (finding 3 is the existing F-012/F-013 precondition-4
+  line, not duplicated), and a groom-commits-in-feature-PRs idea that would reverse a hard rule
+  and needs its own decision. Struck as delivered by F-023: the code-quality split, default-on
+  lenses and the fourteen lens starters (their adopter vendoring stays in the F-005 line); struck
+  as absorbed by milestone (2): the interim plugin-path route text; the prompt-audit re-run line
+  re-entered with its stale "high finding belongs to F-023's open branch" clause corrected.
