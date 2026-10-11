@@ -24,21 +24,16 @@ conversation state.
    apply; lens docs are exempt from the 90-day staleness clause — a project's
    simplicity or testing questions do not move on a vendor's schedule, and a
    hand-tuned lens doc is never re-minted by a plan run (regeneration is a
-   human's explicit request). An effective catalog slug with no repo doc is
-   COPIED from the plugin's starter
-   (`"${CLAUDE_PLUGIN_ROOT}"/docs/lenses/<slug>.md` — verified for
-   directory-source installs only) with every `## Project specifics` value
-   reset to `<fill at the first /af:plan>` (the reset is yours, reviewed by
-   the human in this plan's commit); then every effective lens doc — copied
-   or already present — that still carries that literal has its values
-   filled WITH THE HUMAN in this plan's commit (`af check` fails an
-   in-progress feature on an unfilled doc). Only a slug outside the catalog (the table in
-   `"${CLAUDE_PLUGIN_ROOT}"/docs/spec-format.md` — an adopter repo carries
-   no copy) follows the JIT fallback rule, its doc shaped by that file's
-   lens template and committed alongside the plan, human-reviewed in the
-   same PR. Honest cost: an adopter's first code-owning plan copies up to
-   seven starters and fills security's specifics in one commit — that plan
-   commit may exceed the 5–10 files rule until F-005 vendors the starters.
+   human's explicit request). `af init` seeds every catalog starter under
+   `docs/lenses/` with each `## Project specifics` value reset to
+   `<fill at the first /af:plan>` (F-005); an effective catalog slug with no
+   repo doc is a deleted seed — rerun the plugin's `af init` (idempotent) to
+   restore it, never a hand copy; then every effective lens doc that still
+   carries that literal has its values filled WITH THE HUMAN in this plan's
+   commit (`af check` fails an in-progress feature on an unfilled doc). Only
+   a slug outside the catalog (the table in `docs/spec-format.md`) follows
+   the JIT fallback rule, its doc shaped by that file's lens template and
+   committed alongside the plan, human-reviewed in the same PR.
 2. **Draft** the plan into `product/plans/F-NNN-plan.md`
    (`NFR-NNN-plan.md` for NFRs) using the template below. SAVE BEFORE REVIEW —
    the panel reads the file, not your conversation.
@@ -209,7 +204,8 @@ conversation state.
       (c) no blocker is open. Open means: raised (new or `upholds`) in this
       round; `carried` to a round that has not run; `upheld` but not
       applied; or raised or upheld in round r−1 and not named by a round-r
-      `withdraws` finding — silence never closes a blocker (ANTIPATTERNS 7).
+      `withdraws` finding — silence never closes a blocker (silence is
+      permission).
       A blocker's only planner dispositions are `accepted (applied in §…)`
       or `carried to round r+1`; the audit round's fresh reviewer rules
       `upheld` (then it is accepted and applied, or the plan has not

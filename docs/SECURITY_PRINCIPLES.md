@@ -4,8 +4,8 @@ purpose: >
   Five security lenses applied while code is written, reviewed, and
   re-scanned on demand — by every implementer and fix subagent (five
   standing lens lines in the implementing skill's spawn template), by the
-  verifier at /af:done as a per-requirement review input, and by the
-  dispatchable security scan (fired by hand, on GitHub or locally).
+  verifier at /af:done as a per-requirement review input, and by any
+  security scan fired by hand.
 status: normative
 audience: [implementer subagents, fix subagents, verifiers, security scans, humans]
 ---
@@ -15,6 +15,7 @@ audience: [implementer subagents, fix subagents, verifiers, security scans, huma
 Written fresh for this framework: the old repo's universal security knowledge
 file played this role — the role is backported, the content is not.
 
+<!-- af:framework -->
 This list is CLOSED at five: a sixth concept is a deliberate F-019 spec
 evolution (a dated `[Discovered]` entry plus a decision), never a side effect
 of a review or fix. The file is capped at 6144 bytes, asserted by its test.
@@ -24,10 +25,13 @@ rule's short form and name this file for the full rules — unlike
 docs/ARCHITECTURE_PRINCIPLES.md, whose always-on panel-input cost is paid
 once per plan review, these references ride every implementer spawn, verifier
 run, and scan, which is why this doc stays read-on-demand and must never
-become a sixth context input. Platform-specific security concerns (keychain
-rules for mobile, injection surface for web, and the like) live in F-018's
-domain docs, which state the platform-specific rules on top of this universal
-baseline; where a domain doc repeats a universal rule, the wording here governs.
+become a sixth context input.
+<!-- /af:framework -->
+
+Platform-specific security concerns (keychain rules for mobile, injection
+surface for web, and the like) live in the platform docs under `docs/domain/`,
+which state the platform-specific rules on top of this universal baseline;
+where a domain doc repeats a universal rule, the wording here governs.
 
 ## Trust-boundary validation
 

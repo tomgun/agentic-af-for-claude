@@ -1,5 +1,5 @@
 ---
-summary: "af init — one-command adoption: the 10 idempotent steps, adopter mode, baseline semantics, plugin reference, vendoring/upgrade contract, self-verified activation; the discovery phase (--discovery, --test, --setup), the graduating phase it opens and the finish that closes it (--graduate, twice) — the prototype-first lifecycle"
+summary: "af init — one-command adoption: the 11 idempotent steps, adopter mode, baseline semantics, plugin reference, vendoring/upgrade contract, the docs the agents read (managed, seeded, not shipped), self-verified activation; the discovery phase (--discovery, --test, --setup), the graduating phase it opens and the finish that closes it (--graduate, twice) — the prototype-first lifecycle"
 ---
 
 # Adopting af (`af init`)
@@ -23,7 +23,7 @@ retired and watched, finishes it into the formal adoption below.
 
 ```
 git init my-product && cd my-product
-<path-to-framework>/bin/af init     # scaffolds everything; baseline skipped:
+<plugin>/bin/af init                # scaffolds everything; baseline skipped:
                                     #   skip: no HEAD yet (commit first, rerun af init)
 git add -A && git commit -m "adopt af"
 ./bin/af init                       # rerun: writes product/baseline.json (= HEAD)
@@ -33,12 +33,16 @@ git add product/baseline.json && git commit -m "baseline"
 With no HEAD there is no commit to record, so the baseline step prints the skip
 above and the rerun — a state-based condition, not a workflow position — writes it.
 In this flow the baseline is the adoption commit itself (nothing predates it).
+`<plugin>` is the installed plugin's directory (`/af:init` runs its `bin/af`): the
+first run and every `--upgrade` need the plugin's binary, because the docs it installs
+are read from the `docs/` beside it ([Docs the agents read](#docs-the-agents-read));
+the vendored `./bin/af init` reruns everything else.
 
 ## Brownfield walkthrough (existing code)
 
 ```
 cd existing-repo                    # HEAD = X, no product/ yet
-<path-to-framework>/bin/af init     # all 10 steps; baseline.json -> {"commit": X}
+<plugin>/bin/af init                # all 11 steps; baseline.json -> {"commit": X}
 git add -A && git commit -m "adopt af"   # the adoption commit A
 ```
 
@@ -48,7 +52,7 @@ the baseline need an owner. The gate additionally requires the baseline commit t
 an ancestor of any gated range's base, so a baseline can never be minted inside the
 range it excuses (see [gates](gates.md)).
 
-## The 10 steps
+## The 11 steps
 
 | # | Step | Writes | Idempotence / skip rule |
 |---|---|---|---|
@@ -59,13 +63,14 @@ range it excuses (see [gates](gates.md)).
 | 5 | plugin reference (F-007) | entry-level merge into `.claude/settings.json`: `extraKnownMarketplaces["agentic-af"]` (github source) + `enabledPlugins["af@agentic-af"] = true` — sibling entries preserved | per-entry skip-on-exists; an explicit `false` is user intent, never re-enabled; an unparseable/non-object file is reported and **never overwritten**. Teammate onboarding truth: on clone + trust the marketplace registers and Claude Code surfaces a **one-step install** — never a silent auto-install (see [plugin](plugin.md)) |
 | 6 | `--mode` only (F-007) | merges `{"mode": <tech-lead\|visionary\|autonomous>}` into `product/af.json` (ADR-002 preset; consumed by F-013) | no flag → no write (absent mode IS tech-lead); same mode → skip; the af.json **commit** needs a decisions line (gate rule) |
 | 7 | baseline | `product/baseline.json` = `{"commit": "<HEAD sha>"}` | written iff baseline absent AND no feature files beyond the scaffolded starter AND HEAD exists; no HEAD → `skip: no HEAD yet (commit first, rerun af init)` |
-| 8 | vendoring | `bin/af` (+x) + `af_lib/*.py`, byte-copied from the running checker's own source | target == source (self-hosting) → skip; existing identical → skip; existing **differing** → skip with an `--upgrade` hint |
-| 9 | `--upgrade` only | `<path>.new` for each differing managed file + one `diff <path> <path>.new` line each | identical/absent targets skipped; originals never touched; a later `--upgrade` may overwrite a stale `.new` |
-| 10 | self-verify | nothing — probes (incl. the specific `enabledPlugins["af@agentic-af"]` entry — mere key presence would pass a silent non-install; and a CLAUDE.md still opening the af block with the discovery phase's first line while the repo is formal → `self-verify: FAIL — CLAUDE.md still carries the discovery block; replace it with the formal 5 lines, then rerun ./bin/af init` — prose merely mentioning the phase never trips it), then **executes** the pre-commit hook | always runs; the exit code |
+| 8 | vendoring | `bin/af` (+x) + `af_lib/*.py`, byte-copied from the running checker's own source | target == source (self-hosting) → skip; one copy/skip/differ protocol per file (shared with the managed docs): absent → written; identical → counted (`skip: vendored checker (0 copied, N identical)`); **differing** → `skip: <path> (differs from source — af init --upgrade stages <path>.new)` |
+| 9 | docs | the docs the agents read, from the plugin's `docs/` beside `bin/af` ([below](#docs-the-agents-read)): **managed** `docs/CODE_QUALITY.md`, `docs/SECURITY_PRINCIPLES.md`, `docs/ARCHITECTURE_PRINCIPLES.md`, `docs/spec-format.md` (the generic body); **seeded** `docs/ANTIPATTERNS.md` (the review-loop rules 8–10) and every lens starter under `docs/lenses/` (`## Project specifics` reset to `<fill at the first /af:plan>`) | source `docs/` missing (a vendored copy run in a repo that has no `docs/`) → `error: … missing — run af init from the plugin's bin/af (its docs/ is the source)`; target `docs/` == source (self-hosting: the framework repo, or a vendored copy's rerun) → `skip: docs (target is the checker's own source tree)`; managed docs follow step 8's protocol (`did\|skip: managed docs (N copied, M identical)`); seeds are skip-on-exists and **never byte-compared** (`did\|skip: seeded docs (N written, M present)`) |
+| 10 | `--upgrade` only | `<path>.new` for each differing managed file (`ci.yml`, the hooks, the vendored checker, the four managed docs) + one `diff <path> <path>.new` line each; `CLAUDE.md.new` when the af block on disk differs from the current block, with **only that block replaced** | identical/absent targets skipped; seeds never staged; originals never touched — `CLAUDE.md` itself is never written by `--upgrade`; a later `--upgrade` may overwrite a stale `.new`; a marker that is not on a `## ` heading line → `skip: CLAUDE.md (af marker is not on the block's heading line — nothing staged)` |
+| 11 | self-verify | nothing — probes (incl. the specific `enabledPlugins["af@agentic-af"]` entry — mere key presence would pass a silent non-install; every managed and seeded doc by name — `self-verify: FAIL — docs/<name> missing — run af init from the plugin's bin/af`; and a CLAUDE.md still opening the af block with the discovery phase's first line while the repo is formal → `self-verify: FAIL — CLAUDE.md still carries the discovery block; replace it with the formal 5 lines, then rerun ./bin/af init` — prose merely mentioning the phase never trips it), then **executes** the pre-commit hook | always runs; the exit code |
 
-An already-adopted repo that predates the `.gitignore` step picks it up on its
-next plain `af init` (or `--upgrade`) re-run — no flag needed, since `_scaffold()`
-runs unconditionally on every invocation. This only stops NEW bytecode from being
+An already-adopted repo that predates the `.gitignore` step — or the docs step —
+picks it up on its next plain `af init` (or `--upgrade`) re-run from the plugin's
+binary — no flag needed, since every step runs unconditionally on every invocation. This only stops NEW bytecode from being
 tracked going forward; a repo whose tree keeps re-dirtying from ALREADY-TRACKED
 `__pycache__`/`*.pyc` needs a one-time, human-run `git rm --cached -r <path>` for
 those specific files — this feature doesn't retroactively untrack git history.
@@ -76,9 +81,13 @@ A schema-valid `product/baseline.json` = adopter mode, pinned across the checker
 and gate:
 
 - the gate's `reverse_ownership` exempts the installed framework footprint
-  (`bin/af`, `af_lib/`, `.githooks/`, `.github/workflows/ci.yml`, `CLAUDE.md`) —
-  it is installed infrastructure, like `product/**`. This is what makes the adoption
-  commit pass the very gate it installs.
+  (`bin/af`, `af_lib/`, `.githooks/`, `.github/workflows/ci.yml`, `CLAUDE.md`, and
+  the docs the agents read: `docs/ANTIPATTERNS.md`, `docs/lenses/`,
+  `docs/CODE_QUALITY.md`, `docs/SECURITY_PRINCIPLES.md`,
+  `docs/ARCHITECTURE_PRINCIPLES.md`, `docs/spec-format.md` — the list is
+  `af_lib.init.DOC_FOOTPRINT`, read by the gate) — it is installed infrastructure,
+  like `product/**`. This is what makes the adoption commit pass the very gate it
+  installs; the trade-off for the docs is stated [below](#docs-the-agents-read).
 - `budgets` is skipped — the budgets are the framework's own anti-accretion immune
   system, not limits on adopters ([checks](checks.md)). A garbage baseline never
   disables budgets (fail-closed).
@@ -105,25 +114,99 @@ adoption blocks immediately — that is the point.
 
 `af init` byte-copies `bin/af` and `af_lib/*.py` from its own source tree so hooks
 and CI run with **no network and no package manager** — the checker is pinned at the
-bytes you adopted. Upgrades: run `af init --upgrade` from a newer framework checkout
-(or the newer vendored copy). Managed files (`ci.yml`, `.githooks/*`, `bin/af`,
-`af_lib/*.py`) that differ from the current templates/source — for `ci.yml`, the
-adopter template plus the carried project-test job whenever the `# af-test-command`
-anchor exists, so a graduated repo is never perpetually staged — are staged as
-`<path>.new` with a printed `diff` instruction; you merge deliberately and delete
-the `.new`. Originals are **never** touched by `--upgrade`; `.new` files are staging
-artifacts and a later `--upgrade` may overwrite a stale one.
+bytes you adopted. Upgrades: run `af init --upgrade` from the newer **plugin's**
+`bin/af` (the vendored copy has no source docs beside it — run from it, the docs step
+takes the self-hosting skip and stages no doc). Managed files (`ci.yml`,
+`.githooks/*`, `bin/af`, `af_lib/*.py`, and the four managed docs) that differ from
+the current templates/source — for `ci.yml`, the adopter template plus the carried
+project-test job whenever the `# af-test-command` anchor exists, so a graduated repo
+is never perpetually staged — are staged as `<path>.new` with a printed `diff`
+instruction; you merge deliberately and delete the `.new`. The af block in `CLAUDE.md`
+is upgraded the same way: when the block on disk differs from the current one,
+`CLAUDE.md.new` is staged with only that block replaced (step 10's window rule) and
+`CLAUDE.md` itself is never written. Seeds (`docs/ANTIPATTERNS.md`, `docs/lenses/`)
+are yours from the first write: `--upgrade` never stages them; a seed you delete is
+restored by any later run, a seed you edit is never compared. Originals are **never**
+touched by `--upgrade`; `.new` files are staging artifacts and a later `--upgrade` may
+overwrite a stale one.
+
+An adopter from before the docs step reruns its own `./bin/af init` and sees one of
+two outcomes, both saying the same thing: with no `docs/` directory, `error:
+<repo>/docs missing — run af init from the plugin's bin/af (its docs/ is the source)`;
+with one, `skip: docs (target is the checker's own source tree)` and a red self-verify
+naming each missing doc with the same hint. Run the plugin's `bin/af init` once; the
+docs arrive with no flag.
 
 ## Self-verified activation (existence ≠ activation)
 
 After the steps, self-verify fails loudly (exit 1, each missing piece named) if any
 of: `core.hooksPath` ≠ `.githooks`; a hook file is missing or not executable;
-`ci.yml` is absent; `bin/af` is absent or not executable. It then **executes**
+`ci.yml` is absent; `bin/af` is absent or not executable; a managed doc, the seeded
+`docs/ANTIPATTERNS.md` or a lens starter is missing (one line per doc, each ending
+`— run af init from the plugin's bin/af`). It then **executes**
 `.githooks/pre-commit`. Pass = hook exit 0, or exit 1 whose output ends with the
 recognized `af check: N finding(s)` summary — repo-state findings are your next
 steps, printed as such. Any other outcome (`af: internal error`, a traceback, a
 crashed vendored module, wrong output shape) is a **wiring failure** and exits 1:
 a crashed checker is a partial install, never a pass.
+
+## Docs the agents read
+
+The plugin's agents, skills and commands name their inputs by repo-relative path —
+`docs/CODE_QUALITY.md` for the implementer's lenses, `docs/ANTIPATTERNS.md` for the
+plan-review panel, `docs/lenses/<slug>.md` for each specialist, `docs/spec-format.md`
+for the lens catalog — so an adopter needs those files in its own tree, never in the
+plugin install path (a GitHub-source install's path is not a repo path). Framework
+development and adopter usage are distinct, so the docs travel in three classes:
+
+| Class | Files | Copy rule | `--upgrade` | Self-verify probe |
+|---|---|---|---|---|
+| MANAGED (framework-maintained, generic body) | `docs/CODE_QUALITY.md`, `docs/SECURITY_PRINCIPLES.md`, `docs/ARCHITECTURE_PRINCIPLES.md`, `docs/spec-format.md` — the source doc minus its `<!-- af:framework -->` … `<!-- /af:framework -->` spans (the framework's own closed-list, budget and test governance), each span and its trailing blank line | absent → written; identical → counted; differing → `skip: <path> (differs from source — af init --upgrade stages <path>.new)` | staged as `<path>.new` when differing | each by name |
+| SEEDED (written once, then yours) | `docs/ANTIPATTERNS.md` — the framework's review-loop rules 8–10 under their framework numbers behind an adopter head (add your own as `P1`, `P2`, …); `docs/lenses/<slug>.md` for every starter the plugin ships, each `## Project specifics` value reset to `<fill at the first /af:plan>` (your first `/af:plan` naming the lens fills them) | absent → written; present → counted, never compared | never staged | each by name; the lens list is the plugin's starter directory |
+| NOT SHIPPED | the framework's own `docs/ANTIPATTERNS.md` as written (rules 1–7 and 11–14 govern building the framework), the marker spans, `docs/domain/` (platform docs are researched into your repo at plan time), this page and every other framework doc | nothing | nothing | nothing |
+
+Copying refuses rather than guesses: an unbalanced, nested or inline marker in a source
+doc stops the managed copy with `error: af:framework markers unbalanced, nested or not
+on their own lines — managed docs not copied; fix the source doc`, so a span can never
+silently remove or keep rules in every adopter's copy. The adopter's own `af check`
+asserts nothing about these docs' shape or size — that is the framework's own test
+suite; in your repo a lens doc's shape is PR-review territory.
+
+**Run from the plugin's binary.** The sources are read at copy time from the `docs/`
+beside the running `bin/af` — no second copy is committed anywhere — so `af init` and
+`af init --upgrade` are run from the plugin (`/af:init` does); the vendored
+`./bin/af init` finds its own `docs/` as the source and skips the step. A seed you
+deleted comes back by rerunning the plugin's `af init` (idempotent), never by a hand
+copy. Whoever runs the plugin's `bin/af` in your working tree writes these files;
+every write lands in the working tree or a `.new` file and reaches git only through
+your commit and PR.
+
+**The gate's trade-off.** In adopter mode the six doc paths are footprint, like the
+vendored checker: adding or editing any file under `docs/lenses/`, or editing the
+five named docs — reviewer instructions included — raises no `reverse_ownership`
+finding, so a PR that changes what your reviewers read is caught by the people who
+review the PR, not by the gate. That is the same trust every in-repo lens doc already
+rides; the alternative (flagging the managed four) would push you to own framework
+docs with a feature file for no new control, since merging a `.new` is the ordinary
+way a managed doc changes.
+
+**The probe's limit.** Self-verify probes the four managed docs and `docs/ANTIPATTERNS.md`
+by fixed name from either binary, but the lens list comes from the running binary's
+own `docs/lenses/` — run from the vendored copy that is your directory, so that half
+of the probe only proves that what exists exists. Accepted debt with no scheduled
+exit; the exit, if ever needed, is a vendored lens manifest.
+
+**The af block.** Step 4 appends these five lines (`--upgrade` stages `CLAUDE.md.new`
+when yours differ); every session reads them, so they route by intent and name only
+commands the plugin ships:
+
+```
+## Agentic AF <!-- af --> — spec-driven development, checked by the vendored `af`
+Run `./bin/af status` first each session; state is derived from specs + git, never logged.
+Route by intent: an in-progress feature → continue its build with /af:build F-NNN; a queued feature → /af:build F-NNN; a new capability → /af:spec first; a fix inside a shipped feature's owns → /af:spec F-NNN (evolve) then /af:build — never a bare edit.
+Shipped = code + tests + docs match the spec, verified by /af:done; plan review, lenses and the gate run by default.
+Escalate via `blocked:` in the feature file; waive sync gaps with `Sync-Waived:` trailers.
+```
 
 ## Framework repo vs adopter ci.yml
 
@@ -204,8 +287,9 @@ typically wants the `|| [ $? -eq 5 ]` form above. `--mode` combines with
 | plugin reference | as formal step 5 | as formal step 5 |
 | phase | merges `{"phase": "discovery"}` (+ `"mode"` with `--mode`) into `product/af.json` | `skip: product/af.json (phase already discovery)` |
 | vendoring | as formal step 8 | as formal step 8 |
+| docs | as formal step 9 — the light loop applies the code-quality and security lenses by pointer to `docs/CODE_QUALITY.md` and `docs/SECURITY_PRINCIPLES.md`, so a discovery repo carries the managed docs; the seeds ride too (one install step, one probe set, nothing to add at graduation) | as formal step 9 |
 | hook | `.githooks/pre-commit` (+x), exactly the discovery template — `exec ./bin/af check --fast --gate staged`, the trace check over the index — then `git config core.hooksPath .githooks`. No `pre-push`: the commit already proved the trace, and the CI step is the push-time wall | file skip-on-exists (exec bit re-ensured); config skipped when the repo-local value is already `.githooks` — only `git config --local` is read, so a global `core.hooksPath` (husky or lefthook setups) is not this repo's and never refuses |
-| self-verify | nothing — probes af.json's phase, ci.yml, the plugin entry, `bin/af` +x, the af block, `.githooks/pre-commit` +x (`self-verify: FAIL — .githooks/pre-commit missing or not executable`); then **executes** `./bin/af check --fast` and requires exit 0 (a `no features found` red here means the vendored checker did not read the phase — existence ≠ activation); then **executes** `.githooks/pre-commit` (stdin closed, timeout 300 s): exit 0 → `did: self-verify (vendored checker reads the discovery phase; pre-commit trace hook fires)`; exit 1 whose output carries a `trace:` finding → the finding, then `did: self-verify (…; pre-commit trace hook fires — it refused the staged untraced change, as designed)` — the wall refusing a pre-staged source file IS the firing proof, and init exits 0; any other exit → `self-verify: FAIL — .githooks/pre-commit exited N: <last line>` and init exits 1 (a broken `./bin/af` shows here as its own error). A ci.yml without the `# af-trace-check` line adds `note: ci.yml lacks the af-trace-check step — see docs/adoption.md (repos initialised before the trace wall)` (below). Then either `note: CI test command is the placeholder — CI is red until set`, or — only on an invocation that passed `--test` — the command runs ONCE: `note: running test command once (timeout 300 s)`, `bash -e -o pipefail -c CMD` with stdin closed, the last 10 lines of output indented, then `note: test command exited N` (or `note: test command timed out after 300 s`) | always; **init's exit code is the scaffold's verdict, never the suite's** — the note is informational |
+| self-verify | nothing — probes af.json's phase, ci.yml, the plugin entry, `bin/af` +x, every managed and seeded doc by name (as formal step 11), the af block, `.githooks/pre-commit` +x (`self-verify: FAIL — .githooks/pre-commit missing or not executable`); then **executes** `./bin/af check --fast` and requires exit 0 (a `no features found` red here means the vendored checker did not read the phase — existence ≠ activation); then **executes** `.githooks/pre-commit` (stdin closed, timeout 300 s): exit 0 → `did: self-verify (vendored checker reads the discovery phase; pre-commit trace hook fires)`; exit 1 whose output carries a `trace:` finding → the finding, then `did: self-verify (…; pre-commit trace hook fires — it refused the staged untraced change, as designed)` — the wall refusing a pre-staged source file IS the firing proof, and init exits 0; any other exit → `self-verify: FAIL — .githooks/pre-commit exited N: <last line>` and init exits 1 (a broken `./bin/af` shows here as its own error). A ci.yml without the `# af-trace-check` line adds `note: ci.yml lacks the af-trace-check step — see docs/adoption.md (repos initialised before the trace wall)` (below). Then either `note: CI test command is the placeholder — CI is red until set`, or — only on an invocation that passed `--test` — the command runs ONCE: `note: running test command once (timeout 300 s)`, `bash -e -o pipefail -c CMD` with stdin closed, the last 10 lines of output indented, then `note: test command exited N` (or `note: test command timed out after 300 s`) | always; **init's exit code is the scaffold's verdict, never the suite's** — the note is informational |
 
 Not written, by design: `product/features/`, `product/baseline.json`,
 `.githooks/pre-push` — nothing that assumes a spec exists. A rerun writes nothing and
@@ -365,7 +449,7 @@ prototype, then rerun ./bin/af init --graduate`).
 | 4 | CLAUDE.md | the discovery block is replaced by the formal 5 lines (`did: CLAUDE.md (discovery block → formal block)`); an absent block gets the formal one in step 7 |
 | 5 | ci.yml | BOTH paths below |
 | 6 | pre-commit hook | the same two paths: an init-owned discovery hook (every byte the discovery template) is overwritten with the formal pre-commit (`did: .githooks/pre-commit (discovery trace hook → formal wall)`); any other content is left untouched, the formal hook is staged as `.githooks/pre-commit.new` and init prints `todo: apply .githooks/pre-commit.new — the formal pre-commit runs af check --fast --changed`. The formal self-verify then executes the hook left in place — one that still runs `--gate staged` fails there (`--gate range must be BASE...HEAD`) and init exits 1 until the `.new` is applied. No hook (a repo from before the trace wall) → step 7 writes it |
-| 7 | the formal steps | steps 1–10 of the formal table: `product/features/` with the starter (the honest zero-features fix — the graduation commit itself passes the wall), `pre-push` (the pre-commit skips — step 6 handled it) + `core.hooksPath`, ci.yml skipped, CLAUDE.md skipped (marker), plugin reference skipped, `product/baseline.json` = HEAD at graduation (the prototype's last commit — everything in it grandfathered), vendoring, the formal self-verify. Exit = its verdict |
+| 7 | the formal steps | steps 1–11 of the formal table: `product/features/` with the starter (the honest zero-features fix — the graduation commit itself passes the wall), `pre-push` (the pre-commit skips — step 6 handled it) + `core.hooksPath`, ci.yml skipped, CLAUDE.md skipped (marker), plugin reference skipped, `product/baseline.json` = HEAD at graduation (the prototype's last commit — everything in it grandfathered), vendoring, the docs (present since discovery — all skip), the formal self-verify. Exit = its verdict |
 
 The graduated `ci.yml` is the adopter `wall` job followed by the discovery `tests`
 job carried over (its `--setup`/`--test` commands and anchors intact — the

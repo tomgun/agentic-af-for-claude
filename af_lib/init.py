@@ -1,12 +1,13 @@
 """`af init` (F-005): one-command adoption — scaffold, git-hook wiring, CI drop,
-CLAUDE.md append, baseline, vendored checker — then self-verified activation
-(existence != activation). Every step is idempotent (exists -> skip:); only
---upgrade writes updates, and only to <path>.new (originals are never touched;
-a later --upgrade may overwrite a stale .new). One exception, provable: graduation
-may replace a file every byte of which init itself wrote. F-020 adds the phase
-transitions (--discovery, --graduate) and owns the phase truth; F-024 splits graduation
-into an opening (discovery -> graduating) and a finish (graduating -> formal) that
-refuses while any feature is unshipped or unwatched. Contract: docs/adoption.md."""
+CLAUDE.md append, baseline, vendored checker, the docs the agents read (managed bodies,
+project-owned seeds) — then self-verified activation (existence != activation). Every
+step is idempotent (exists -> skip:); only --upgrade writes updates, and only to
+<path>.new (originals are never touched; a later --upgrade may overwrite a stale .new).
+One exception, provable: graduation may replace a file every byte of which init itself
+wrote. F-020 adds the phase transitions (--discovery, --graduate) and owns the phase
+truth; F-024 splits graduation into an opening (discovery -> graduating) and a finish
+(graduating -> formal) that refuses while any feature is unshipped or unwatched.
+Contract: docs/adoption.md."""
 from __future__ import annotations
 
 import json
@@ -19,6 +20,19 @@ from pathlib import Path
 
 SRC_LIB = Path(__file__).resolve().parent          # the running checker's own source
 SRC_BIN = SRC_LIB.parent / "bin" / "af"
+# the plugin's docs/ beside bin/af — the one source seam: every doc path resolves against
+# its parent, so a test moves the whole source by patching this name alone
+SRC_DOCS = SRC_LIB.parent / "docs"
+MANAGED_DOCS = ("docs/CODE_QUALITY.md", "docs/SECURITY_PRINCIPLES.md",
+                "docs/ARCHITECTURE_PRINCIPLES.md", "docs/spec-format.md")
+ANTIPATTERNS_DOC = "docs/ANTIPATTERNS.md"
+LENS_DIR = "docs/lenses/"
+DOC_FOOTPRINT = (ANTIPATTERNS_DOC, LENS_DIR) + MANAGED_DOCS   # gate.FRAMEWORK_FOOTPRINT reads it
+LENS_PLACEHOLDER = "<fill at the first /af:plan>"  # the gate (checks) reads the writer's literal
+PLUGIN_HINT = "run af init from the plugin's bin/af"
+# markers own their line: a mid-line marker is never a span, so it survives into the body
+# check instead of taking the prose beside it into the next heading
+FRAMEWORK_SPAN = re.compile(r"^<!-- af:framework -->\n.*?^<!-- /af:framework -->\n\n?", re.S | re.M)
 STARTER = "F-001-adopt-af.md"
 MARKER = "<!-- af -->"
 CI_PATH = ".github/workflows/ci.yml"
@@ -46,14 +60,33 @@ BACKLOG_SKEL = "# Backlog\n\n## Queue\n\n## Ideas\n"
 # of untracked file observed to actually break the clean-tree preconditions
 GITIGNORE = "__pycache__/\n*.pyc\n"
 
-# exactly 5 lines, marker INLINE in line 1 (R1: at most 5; C6: append == 5);
-# mechanism-agnostic — no /af: command names before the plugin exists (A5)
+# exactly 5 lines, marker INLINE in line 1 (R1: at most 5; C6: append == 5); line 3 routes
+# by intent (R8) and names only commands the plugin ships; no doc path outside the footprint
 CLAUDE_BLOCK = """\
 ## Agentic AF <!-- af --> — spec-driven development, checked by the vendored `af`
 Run `./bin/af status` first each session; state is derived from specs + git, never logged.
-The loop: spec the feature file, get the plan reviewed, build, then verify — shipped
-means code + tests + docs all match the spec (see the framework's docs/adoption.md).
+Route by intent: an in-progress feature → continue its build with /af:build F-NNN; a queued feature → /af:build F-NNN; a new capability → /af:spec first; a fix inside a shipped feature's owns → /af:spec F-NNN (evolve) then /af:build — never a bare edit.
+Shipped = code + tests + docs match the spec, verified by /af:done; plan review, lenses and the gate run by default.
 Escalate via `blocked:` in the feature file; waive sync gaps with `Sync-Waived:` trailers.
+"""
+
+# the seeded ANTIPATTERNS head: adopter rules take a P-number space, framework numbers stay
+# citable by the plugin's reviewers
+ANTIPATTERNS_HEAD = """\
+---
+title: Antipatterns — review-loop rules
+purpose: >
+  Hard rules for plan review, seeded by af init from the framework's failure record and owned
+  by this project from then on. Rules 8–10 keep the framework's numbers so the plugin's
+  reviewers can cite them; the framework's other rules govern building the framework itself
+  and do not ship. Add this project's own rules below as P1, P2, … — a separate number space
+  that never collides with a framework rule.
+status: normative
+audience: [plan-review critics, plan-review advocates, humans]
+---
+
+# Antipatterns: review-loop rules
+
 """
 
 VISION_SKEL = """\
@@ -485,21 +518,65 @@ def _mode(root: Path, mode) -> None:
 
 
 def _vendor_pairs(root: Path) -> list:
-    pairs = [(SRC_BIN, root / "bin" / "af")]
-    pairs += [(p, root / "af_lib" / p.name) for p in sorted(SRC_LIB.glob("*.py"))]
-    return pairs
+    return [(root / "bin" / "af", SRC_BIN.read_bytes())] + [
+        (root / "af_lib" / p.name, p.read_bytes()) for p in sorted(SRC_LIB.glob("*.py"))]
 
 
-def _vendor(root: Path) -> None:
-    if (root / "af_lib").resolve() == SRC_LIB:
-        _say("skip: vendoring (target is the checker's own source tree)")
-        return
+def managed_body(text: str) -> bytes:
+    """The generic body: every af:framework span (and its trailing blank line) dropped."""
+    # fail closed on unbalanced, nested or mid-line markers: a copy that silently lost or
+    # kept a span would ship into every adopter
+    kinds = re.findall(r"(?m)^<!-- (/?)af:framework -->$", text)
+    body = FRAMEWORK_SPAN.sub("", text)
+    if kinds != ["", "/"] * (len(kinds) // 2) or "af:framework" in body:
+        raise RuntimeError("af:framework markers unbalanced, nested or not on their own "
+                           "lines — managed docs not copied; fix the source doc")
+    return body.encode()
+
+
+def adopter_antipatterns(text: str) -> bytes:
+    """The review-loop rules under their framework numbers, behind the adopter head."""
+    kept = [s for s in re.split(r"(?m)^(?=## \d+\. )", text)
+            if s.startswith(("## 8. ", "## 9. ", "## 10. "))]
+    return (ANTIPATTERNS_HEAD + "".join(kept).rstrip("\n") + "\n").encode()
+
+
+def reset_specifics(text: str) -> str:
+    """Every `- <fact>: <value>` under `## Project specifics` takes the placeholder."""
+    # the section is found by name and runs to the next `## ` or EOF; continuation lines,
+    # nested bullets and colon-less bullets are value text and go; no section → unchanged
+    parts = re.split(r"(?m)^(## Project specifics\n)", text, maxsplit=1)
+    if len(parts) == 1:
+        return text
+    head, sep, rest = parts
+    body, nxt, tail = rest.partition("\n## ")
+    facts = re.findall(r"(?m)^- (.+?): ", body)
+    return head + sep + "".join(f"- {f}: {LENS_PLACEHOLDER}\n" for f in facts) + nxt + tail
+
+
+def _managed_pairs(root: Path) -> list:
+    return [(root / rel, managed_body((SRC_DOCS.parent / rel).read_text(encoding="utf-8")))
+            for rel in MANAGED_DOCS]
+
+
+def _lens_starters() -> list:
+    return sorted((SRC_DOCS.parent / LENS_DIR).glob("*.md"))
+
+
+def _seeded_pairs(root: Path) -> list:
+    anti = (SRC_DOCS.parent / ANTIPATTERNS_DOC).read_text(encoding="utf-8")
+    return [(root / ANTIPATTERNS_DOC, adopter_antipatterns(anti))] + [
+        (root / LENS_DIR / p.name, reset_specifics(p.read_text(encoding="utf-8")).encode())
+        for p in _lens_starters()]
+
+
+def _install(root: Path, pairs: list, label: str) -> None:
+    """One copy/skip/differ protocol: absent → written, identical → counted, differing → hint."""
     copied, same = 0, 0
-    for src, dst in _vendor_pairs(root):
-        blob = src.read_bytes()
+    for dst, blob in pairs:
         if dst.exists():
             if dst.read_bytes() == blob:
-                same += 1  # byte-identical: silent per-file skip
+                same += 1
             else:
                 rel = dst.relative_to(root).as_posix()
                 _say(f"skip: {rel} (differs from source — af init --upgrade stages {rel}.new)")
@@ -507,11 +584,37 @@ def _vendor(root: Path) -> None:
         dst.parent.mkdir(parents=True, exist_ok=True)
         dst.write_bytes(blob)
         copied += 1
-    af = root / "bin" / "af"
-    if af.is_file():
-        _exec_bit(af)
-    verb = "did" if copied else "skip"
-    _say(f"{verb}: vendored checker ({copied} copied, {same} identical)")
+    _say(f"{'did' if copied else 'skip'}: {label} ({copied} copied, {same} identical)")
+
+
+def _vendor(root: Path) -> None:
+    if (root / "af_lib").resolve() == SRC_LIB:
+        _say("skip: vendoring (target is the checker's own source tree)")
+        return
+    _install(root, _vendor_pairs(root), "vendored checker")
+    _exec_bit(root / "bin" / "af")  # on skip too: the mode, not the content
+
+
+def _own_docs(root: Path) -> bool:
+    """Self-hosting — the framework's dogfood and a vendored copy's rerun both land here."""
+    return (root / "docs").resolve() == SRC_DOCS.resolve()
+
+
+def _docs(root: Path) -> None:
+    """Managed bodies through _install; seeds written once, never byte-compared."""
+    if not SRC_DOCS.is_dir():
+        raise RuntimeError(f"{SRC_DOCS} missing — {PLUGIN_HINT} (its docs/ is the source)")
+    if _own_docs(root):
+        _say("skip: docs (target is the checker's own source tree)")
+        return
+    _install(root, _managed_pairs(root), "managed docs")
+    pairs = _seeded_pairs(root)
+    absent = [(dst, blob) for dst, blob in pairs if not dst.exists()]
+    for dst, blob in absent:
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        dst.write_bytes(blob)
+    _say(f"{'did' if absent else 'skip'}: seeded docs ({len(absent)} written, "
+         f"{len(pairs) - len(absent)} present)")
 
 
 def _stage(root: Path, path: Path, blob: bytes) -> None:
@@ -521,6 +624,37 @@ def _stage(root: Path, path: Path, blob: bytes) -> None:
     _say(f"did: staged {rel}.new — review with: diff {rel} {rel}.new")
 
 
+def _replace_block(text: str):
+    """CLAUDE.md with its af block replaced; None when no block heading or already current."""
+    # the block: the first `## ` line carrying MARKER (a marker quoted in prose is prose); the
+    # window: that line to the next `#`-led line or EOF, trailing blank lines excluded
+    lines = text.splitlines(keepends=True)
+    i = next((k for k, ln in enumerate(lines) if ln.startswith("## ") and MARKER in ln), None)
+    if i is None:
+        return None
+    j = next((k for k in range(i + 1, len(lines)) if lines[k].startswith("#")), len(lines))
+    while j > i + 1 and not lines[j - 1].strip():
+        j -= 1
+    if "".join(lines[i:j]) == CLAUDE_BLOCK:
+        return None
+    return "".join(lines[:i]) + CLAUDE_BLOCK + "".join(lines[j:])
+
+
+def _upgrade_claude(root: Path) -> bool:
+    """R8: --upgrade never writes CLAUDE.md — a differing block is staged as CLAUDE.md.new."""
+    # absent block: this same run appends it; discovery block: the phase's, never replaced
+    if _claude_block_state(root) != "other":
+        return False
+    p = root / "CLAUDE.md"
+    text = p.read_text(encoding="utf-8")
+    new = _replace_block(text)
+    if new is not None:
+        _stage(root, p, new.encode())
+    elif CLAUDE_BLOCK not in text:  # None with no current block: the marker is in prose only
+        _say("skip: CLAUDE.md (af marker is not on the block's heading line — nothing staged)")
+    return new is not None
+
+
 def _upgrade(root: Path) -> None:
     """R5: differing targets are staged as <path>.new + a diff instruction.
     Originals are NEVER touched; .new files are staging artifacts a later
@@ -528,13 +662,14 @@ def _upgrade(root: Path) -> None:
     managed = [(root / CI_PATH, expected_ci(root).encode()),
                (root / ".githooks" / "pre-commit", HOOK_T.format(name="pre-commit").encode()),
                (root / ".githooks" / "pre-push", HOOK_T.format(name="pre-push").encode())]
-    managed += [(dst, src.read_bytes()) for src, dst in _vendor_pairs(root)]
+    managed += _vendor_pairs(root) + ([] if _own_docs(root) else _managed_pairs(root))
     staged = 0
     for path, blob in managed:
         if not path.exists() or path.read_bytes() == blob:
             continue
         _stage(root, path, blob)
         staged += 1
+    staged += _upgrade_claude(root)
     if not staged:
         _say("skip: upgrade (all managed files match the current templates/source)")
 
@@ -554,13 +689,18 @@ def _probe_plugin(root: Path, fails: list) -> None:
         fails.append(f"{SETTINGS} missing or unparseable")
 
 
-def _probe_bin_af(root: Path) -> list:
+def _probe_bin_af(root: Path, fails: list) -> None:
     af = root / "bin" / "af"
     if not af.is_file():
-        return ["bin/af missing"]
-    if not os.access(af, os.X_OK):
-        return ["bin/af not executable"]
-    return []
+        fails.append("bin/af missing")
+    elif not os.access(af, os.X_OK):
+        fails.append("bin/af not executable")
+
+
+def _probe_docs(root: Path) -> list:
+    # the hint rides every line: a vendored copy's rerun cannot restore a missing doc
+    names = [ANTIPATTERNS_DOC, *MANAGED_DOCS] + [LENS_DIR + p.name for p in _lens_starters()]
+    return [f"{rel} missing — {PLUGIN_HINT}" for rel in names if not (root / rel).is_file()]
 
 
 def _report_fails(fails: list) -> bool:
@@ -592,7 +732,8 @@ def self_verify(root) -> int:
     if not (root / CI_PATH).is_file():
         fails.append(f"{CI_PATH} missing")
     _probe_plugin(root, fails)
-    fails += _probe_bin_af(root)
+    _probe_bin_af(root, fails)
+    fails += _probe_docs(root)
     claude = root / "CLAUDE.md"
     if claude.is_file() and DISCOVERY_BLOCK_PREFIX in claude.read_text(encoding="utf-8"):
         fails.append("CLAUDE.md still carries the discovery block; replace it with "
@@ -682,7 +823,8 @@ def self_verify_discovery(root: Path, ran_test: bool) -> int:
     if not os.access(hook, os.X_OK):
         fails.append(".githooks/pre-commit missing or not executable")
     _probe_plugin(root, fails)
-    fails += _probe_bin_af(root)
+    _probe_bin_af(root, fails)
+    fails += _probe_docs(root)
     if _claude_block_state(root) == "absent":
         fails.append("CLAUDE.md lacks the af block")
     if _report_fails(fails):
@@ -748,6 +890,7 @@ def _run_discovery(root: Path, mode, test_cmd, setup_cmd) -> int:
     _plugin_ref(root)
     _phase_key(root, "discovery", mode)
     _vendor(root)
+    _docs(root)
     _write(hook, DISCOVERY_HOOK_T, ".githooks/pre-commit")
     _exec_bit(hook)
     _hooks_path(root)
@@ -857,6 +1000,7 @@ def _run_formal(root: Path, upgrade: bool, mode, baseline_what=None) -> int:
     _mode(root, mode)
     _baseline(root, *([baseline_what] if baseline_what else []))
     _vendor(root)
+    _docs(root)
     if upgrade:
         _upgrade(root)
     return self_verify(root)

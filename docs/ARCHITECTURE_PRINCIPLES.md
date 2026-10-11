@@ -2,9 +2,9 @@
 title: Architecture-Time Principles
 purpose: >
   Eight architecture-shape lenses applied at plan time — by the planner while
-  drafting (standing instructions in skills/planning/SKILL.md) and by the
-  critic/advocate panel as its fifth required input. These properties are
-  cheapest to get right before code exists and expensive to unwind after.
+  drafting (the planning skill's standing instructions) and by the
+  critic/advocate plan-review panel. These properties are cheapest to get
+  right before code exists and expensive to unwind after.
 status: normative
 audience: [planners, plan-review critics, plan-review advocates, humans]
 ---
@@ -16,6 +16,7 @@ Philosophy of Software Design* (deep modules, tactical-vs-strategic,
 design-it-twice, general-purpose-vs-special-purpose) and an external
 AI-code-shipping course (the rest).
 
+<!-- af:framework -->
 This list is CLOSED at eight: a ninth concept is a deliberate F-016 spec
 evolution (a dated `[Discovered]` entry plus a decision), never a side effect
 of a review or fix. The file is capped at 8192 bytes, asserted by its test.
@@ -29,6 +30,7 @@ per-doc cap — and lens docs (`docs/lenses/`) the second: loaded only for a
 lens in the feature's effective set (F-023), budgeted by a 6144-byte per-doc
 cap, and read by that lens's specialist reviewer alone, never by the critic
 or advocate.
+<!-- /af:framework -->
 
 ## Coupling and cohesion
 

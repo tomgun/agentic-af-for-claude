@@ -542,8 +542,24 @@ def test_adopter_footprint_exemption(tmp_path):
     write(root, ".githooks/pre-commit", "#!/bin/sh\n")
     write(root, ".github/workflows/ci.yml", "name: ci\n")
     write(root, "CLAUDE.md", "# CLAUDE.md\nrules\naf block\n")
+    write(root, "docs/lenses/security.md", "- assets: <fill at the first /af:plan>\n")
     snap(root, "adopt")
     assert gated(root, "adopt", strict=True) == []
+    # F-005 R6/D6: the docs the agents read are footprint too — a post-adoption range
+    # (baseline at its base) filling a seeded lens's specifics or adding a lens doc raises
+    # no reverse_ownership finding; the control is PR review (docs/adoption.md). An unowned
+    # doc the framework never installs stays gated (red against: a bare `docs/` prefix in
+    # the footprint)
+    adopt_sha = out(root, "rev-parse", "HEAD")
+    git(root, "checkout", "-q", "-b", "fill", "adopt")
+    write(root, "docs/lenses/security.md", "- assets: the ledger\n")
+    write(root, "docs/lenses/x.md", "- a: b\n")
+    write(root, "docs/CODE_QUALITY.md", "## Ours\n")
+    write(root, "docs/other.md", "ours\n")
+    snap(root, "fill specifics")
+    fnds = gate.run_gate(root, f"{adopt_sha}...fill", strict=True)
+    assert [(f.check, f.path) for f in fnds] == [("reverse_ownership", "docs/other.md")]
+    assert fnds[0].message.startswith("unowned tests/docs (--strict)")
 
     # D1 attack regression: an af-managed repo (features at base) cannot be
     # downgraded by minting a baseline + decisions line in the same diff
@@ -559,12 +575,14 @@ def test_adopter_footprint_exemption(tmp_path):
     assert any("not self-grantable" in f.message for f in fnds)
     assert any(f.path == "af_lib/evil.py" and f.check == "reverse_ownership"
                for f in fnds)
-    # without a baseline (the framework repo itself) the same paths stay gated
+    # without a baseline (the framework repo itself) the same paths stay gated — the
+    # docs footprint included (red against: the exemption applied outside adopter mode)
     branch(attack, "nobase")
     write(attack, "bin/af", "#!/usr/bin/env python3\n")
+    write(attack, "docs/lenses/x.md", "- a: b\n")
     snap(attack, "no baseline")
     fnds = gated(attack, "nobase", strict=True)
-    assert {f.path for f in fnds} == {"bin/af"}
+    assert {f.path for f in fnds} == {"bin/af", "docs/lenses/x.md"}
     assert all(f.check == "reverse_ownership" for f in fnds)
 
 
