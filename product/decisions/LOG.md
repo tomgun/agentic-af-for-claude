@@ -846,3 +846,13 @@
   (F-005 Notes, 2026-10-11). Its deletion joins the `_run_test_once` F-020 evolution the
   groom PR tracks; (c) was deleted as stated. LOC stands at 3398/3400 with (a) in. Found by
   the F-005 /af:done simplicity lens and verifier (mismatch review 85b59b6).
+- 2026-10-12 [decision] Model switch point Fable 5.1 → Opus 5.5 at f7498b2 (branch
+  f-005-checkpoint), by the human's decision (Fable usage credits exhausted). Fable-produced up
+  to here: F-005's plan, build Commits 0–2, checkpoint legs (a)–(f), the /af:done specialist
+  panel and verifier mismatch review (85b59b6) and the R4 fix (f7498b2) with its four lens
+  approvals. The /af:done re-run's specialist panel died on the credit limit with no verdicts —
+  no review exists over f7498b2. Everything after f7498b2 runs on Opus 5.5 and names the model in
+  its checkpoint Notes and acceptance reviews (the 2026-09-26 rule). Fable returns on or after
+  2026-10-16 and re-verifies every Opus-produced commit and merge since f7498b2 with
+  fresh-context auditors, one per feature body; fixes land one PR per owning feature (the
+  2026-10-03 precedent).
