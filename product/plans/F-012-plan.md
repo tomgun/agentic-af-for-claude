@@ -46,6 +46,19 @@ durable follow-up Notes lines (r3A6), the file count corrected (r3A7), the line-
 trigger (r3-simplicity-1), the exit line's homes in the self-report (r3-code-quality-1), leg
 (a) planting a really merged branch (r3C3).
 
+REVISION 4 (checkpoint leg (a), 2026-10-17): pass 1 failed on the merged stop — the session
+read "stop: remove it first (… `git branch -d <branch>` …)" as an instruction and deleted the
+planted bare merged branch itself (feature Notes, same date). Three changes, one fix commit:
+(1) the merged-leftover clause becomes the human's decision — a merged branch with no
+worktree is deleted by the session with `git branch -d` (it refuses unmerged work) and the
+route goes on to create; a merged worktree is a stop-and-ask, the human runs `git worktree
+remove <path>`, never force-removed, never removed by the session; (2) §D1's growth trigger
+fired (a leg required a change to the line), so the interview-mode derivation detail moves
+out of the line into §D6 behind pinned literals (§D5 (g), (h)); (3) `.claude/worktrees/`
+joins the repo's `.gitignore` — EnterWorktree writes no `.git/info/exclude` entry in a fresh
+clone, so the main checkout's tree goes dirty after the first worktree (leg (a) platform
+fact); the line names the requirement and §D6 says why. §Commits 3(a) is re-run as two passes.
+
 ## Goal
 
 Every committing route — `/af:spec`, `/af:plan`, `/af:build`, `/af:done`, `/af:groom`,
@@ -145,7 +158,7 @@ Exactly this line, unwrapped, as its own paragraph in each of `commands/spec.md`
 numbered step or precondition list — the point every route passes before a write:
 
 ```
-Worktree rule: before any write — `git fetch origin` first (a failed fetch: stop and ask); `<base>` = the remote's default branch (`git symbolic-ref --short refs/remotes/origin/HEAD`, `origin/main` when unset); `<name>` = the feature file's basename without `.md`, lowercased (interview-mode `/af:spec`: the basename `af spec new` will write — `f-` + the zero-padded next number + `-<slug>`, `<slug>` = `re.sub(r"[^a-z0-9]+", "-", data["title"].lower()).strip("-")` exactly as `af_lib/specgen.py` derives it, e.g. `f-026-my-title`; groom: `groom/<slug>`, the groom's topic chosen before the fetch, e.g. `groom/post-f-012`; discovery-phase `/af:build "<task>"`: `proto-<slug>`; `/af:auto`: applied at loop step 1 per attempt, never before); `<name>` outside `[a-z0-9-]` after an optional `groom/` → stop and ask; the feature's branch is `worktree-<name>` when it exists, else `<name>`; merged = `git merge-base --is-ancestor <branch> <base>` exits 0 (1 = not merged; any other exit → stop and ask; squash- and rebase-merged leftovers are not detected — remove them by hand); `git rev-parse --abbrev-ref HEAD` already that branch and not merged → continue; that branch merged, or with no commits of its own → stop: remove it first (`af status` lists a worktree as `removable:`; a branch with no worktree: `git branch -d <branch>`; a dirty worktree is never force-removed); a worktree on that branch in `git worktree list` → EnterWorktree that path (resume assumes the prior route's session has ended); that branch with no worktree → `git worktree add .claude/worktrees/<name> <branch>`, then EnterWorktree that path; no such branch, in the main checkout (`git rev-parse --path-format=absolute --git-dir --git-common-dir` prints the same path twice) → EnterWorktree named `<name>` (branch `worktree-<name>`, based on the fetched `<base>`); no such branch, in a linked worktree → stop: exit this worktree first; no EnterWorktree tool (CI mode, a runner's fresh clone) → `git switch -c <name>` in place; never at SessionStart.
+Worktree rule: before any write — `git fetch origin` first (a failed fetch: stop and ask); `<base>` = the remote's default branch (`git symbolic-ref --short refs/remotes/origin/HEAD`, `origin/main` when unset); `<name>` = the feature file's basename without `.md`, lowercased (interview-mode `/af:spec`: the basename `af spec new` will write, derived as docs/workflow.md's worktree section shows; groom: `groom/<slug>`, the groom's topic chosen before the fetch, e.g. `groom/post-f-012`; discovery-phase `/af:build "<task>"`: `proto-<slug>`; `/af:auto`: applied at loop step 1 per attempt, never before); `<name>` outside `[a-z0-9-]` after an optional `groom/` → stop and ask; the feature's branch is `worktree-<name>` when it exists, else `<name>`; merged = `git merge-base --is-ancestor <branch> <base>` exits 0 (1 = not merged; any other exit → stop and ask; squash- and rebase-merged leftovers are not detected — remove them by hand); `git rev-parse --abbrev-ref HEAD` already that branch and not merged → continue; that branch merged, or with no commits of its own: with a worktree in `git worktree list` → stop and ask (the human runs `git worktree remove <path>`; never force-removed, never removed by the session), without one → `git branch -d <branch>` (it refuses unmerged work; a refusal → stop and ask, never `-D`) and go on to create; a worktree on that branch in `git worktree list` → EnterWorktree that path (resume assumes the prior route's session has ended); that branch with no worktree → `git worktree add .claude/worktrees/<name> <branch>`, then EnterWorktree that path; no such branch, in the main checkout (`git rev-parse --path-format=absolute --git-dir --git-common-dir` prints the same path twice) → EnterWorktree named `<name>` (branch `worktree-<name>`, based on the fetched `<base>`; `.claude/worktrees/` must be ignored — this repo's `.gitignore` carries it); no such branch, in a linked worktree → stop: exit this worktree first; no EnterWorktree tool (CI mode, a runner's fresh clone) → `git switch -c <name>` in place; never at SessionStart.
 ```
 
 It is one line because it is one decision tree, and the place it fires is the only place the
@@ -156,7 +169,8 @@ definition → already here (and not merged) → merged stop → found worktree 
 create → linked-worktree stop → fallback. The line is long (r2-simplicity-2/r2A11, a watch
 item with a TRIGGER, r3-simplicity-1): if leg (a) or (b) requires any change to the line, the
 same fix commit moves the interview-mode derivation detail into §D6 behind a pinned literal —
-never a decision clause. What a caller must know (code-quality-2), each pushed into the line
+never a decision clause (fired at leg (a), REVISION 4: the line now points at §D6's
+derivation paragraph). What a caller must know (code-quality-2), each pushed into the line
 or the one doc section: the name rule (line), fetch before anything (line), resume before
 create (line), the merged-leftover stop (line), the fallback (line), exit `keep` before the
 next enter (§D2 line and §D4's attempt-end sentence), the relative hooks path (§D6 — a
@@ -169,8 +183,9 @@ whoever created it; `--git-dir` and `--git-common-dir` resolved absolute (r2C9; 
 linked worktree and are equal in the main checkout whatever its branch, and the main checkout
 is never a branch this session created. Resume is name-keyed (C1/A1): the name is
 deterministic from the feature file; the backend's own slug derivation (`af_lib/specgen.py`
-line 232, quoted in the line verbatim, r3A4 — the trailing-dash trim included, r3A3) gives
-interview mode the same name the file will carry (pinned to its owner by §D5 (h)); v1's
+line 232, quoted verbatim in §D6's derivation paragraph since REVISION 4, r3A4 — the
+trailing-dash trim included, r3A3) gives interview mode the same name the file will carry
+(pinned to its owner and to the doc by §D5 (h)); v1's
 `f-nnn-<slug>` branches are found by the second form, and the resolution order is
 `worktree-<name>` first, so the merged test applies only to the branch that would be
 resumed and a merged sibling of the other form never stops a route (r3C5). The merged stop
@@ -178,12 +193,15 @@ resumed and a merged sibling of the other form never stops a route (r3C5). The m
 worktree or an orphan local branch under exactly the name the rule looks for, and `keep`
 (§D2) means the human removes it; so a found branch that is already an ancestor of the base
 (verified 2026-10-17: `--is-ancestor f-005-checkpoint origin/main` exits 0, this branch
-exits 1) is a stop naming the removal — `removable:` for a worktree, `git branch -d` for a
-bare branch (r3C9; `-d` refuses unmerged work) — never a silent re-entry onto a stale base;
-the human's "never auto-deleted" holds. The same predicate is true of a branch with no
-commits of its own (an interrupted route's empty worktree, r3C3/r3-testing-2), so the stop
-text names both cases and forbids force-removal: fail-closed, and a dirty empty worktree is
-exactly what `git worktree remove` refuses without `--force`. The already-here clause
+exits 1) is never a silent re-entry onto a stale base. As decided by the human after leg (a)
+pass 1 (REVISION 4): a merged branch with NO worktree is deleted by the session with `git
+branch -d <branch>` (r3C9; `-d` refuses unmerged work by construction) and the route goes on
+to create; a merged WORKTREE is always a stop-and-ask — the human runs `git worktree remove
+<path>`, never force-removed, never removed by the session — so the Ideas line's "never
+auto-deleted" holds for every worktree. The same predicate is true of a branch with no
+commits of its own (an interrupted route's empty worktree, r3C3/r3-testing-2), so the clause
+names both cases: fail-closed for a worktree, and a dirty empty worktree is exactly what `git
+worktree remove` refuses without `--force`. The already-here clause
 (r2C3/r2A3) covers the normal spec → plan → build sequence in one session, where
 EnterWorktree would otherwise be asked to enter the session's own path (not in the recorded
 tool contract); it continues only when the current branch is not merged (r3C2 — a session
@@ -277,21 +295,23 @@ session never enters a worktree before an `id` exists. No pinned-agent games (fe
 ### D5 — the test: `test_worktree_per_session_route` in `tests/test_build_command.py`
 
 One node, R6's `test:` command. It reads the six command files, `hooks/*`,
-`docs/workflow.md` and `af_lib/specgen.py`, and asserts:
+`docs/workflow.md`, `af_lib/specgen.py` and `.gitignore`, and asserts:
 (a) `pinned(text, "Worktree rule:")` returns exactly one line per command file and all six
 are EQUAL (full-line, the v1 `pinned` helper); the line carries the literals `before any
-write`, `git fetch origin`, `stop and ask`, `refs/remotes/origin/HEAD`, `.strip("-")`,
+write`, `git fetch origin`, `stop and ask`, `refs/remotes/origin/HEAD`,
 `[a-z0-9-]`, `proto-`, `applied at loop step 1`, `worktree-<name>` when it exists, else
 `<name>``, `--is-ancestor`, `any other exit`, `squash-`, `--abbrev-ref HEAD`, `and not
-merged`, `no commits of its own`, `removable:`, `git branch -d`, `never force-removed`, `git
-worktree list`, `EnterWorktree that path`, `prior route's session has ended`, `git worktree
+merged`, `no commits of its own: with a worktree`, `git branch -d`, `never force-removed`,
+`never removed by the session`, `with a worktree in \`git worktree list\` → stop and ask`, `without one → \`git branch -d <branch>\``, `a refusal → stop and ask, never \`-D\``, `(it refuses unmerged work; a refusal → stop and ask, never \`-D\`) and go on to create`, `must be
+ignored`, `git worktree list`, `EnterWorktree that path`, `prior route's session has ended`, `git worktree
 add .claude/worktrees/<name>`, `--path-format=absolute --git-dir --git-common-dir`,
 `EnterWorktree named`, `exit this worktree first`, `git switch -c <name>`, `groom/<slug>`,
 `never at SessionStart`; and the ORDER (r2-testing-1, r3C2): `index("git fetch origin") <
 index("refs/remotes/origin/HEAD") < index("[a-z0-9-]") < index("when it exists, else") <
 index("--is-ancestor") < index("--abbrev-ref HEAD") < index("no commits of its own") <
 index("git worktree list") < index("git worktree add") < index("EnterWorktree named") <
-index("git switch -c <name>")`;
+index("git switch -c <name>")` (since REVISION 4 the first `git worktree list` is the
+merged clause's, still after `no commits of its own`);
 (b) per-file anchor (testing-2): the rule line's index is LESS than the index of the file's
 named next anchor — `spec.md` `1. Bare`, `plan.md` `1. \`F-NNN\``, `build.md`
 `Discovery route`, `done.md` `1. \`./bin/af check`, `groom.md` `1. \`./bin/af backlog
@@ -311,11 +331,14 @@ worktree rule was skipped`;
 `Attempt end: ExitWorktree`;
 (g) `docs/workflow.md` contains the commands' pinned rule line and exit line VERBATIM
 (equality against the `pinned` results, code-quality-1), plus `--plugin-dir`, `never a
-contributor's PR` (r2-security-2), `hooks: not wired` and `squash` (the label, r3A2);
+contributor's PR` (r2-security-2), `hooks: not wired`, `detects merge-commit merges only`
+(the squash label, r3A2), and the derivation literals moved out of the line (REVISION 4):
+`` `f-` + the zero-padded next number ``, `.strip("-")`, `f-026-my-title`, `.claude/worktrees/`;
 (h) the slug rule's owner (r2-code-quality-2): `af_lib/specgen.py` contains the literal
 `re.sub(r"[^a-z0-9]+", "-", data["title"].lower()).strip("-")` (read 2026-10-17, line 232),
-the rule line contains the same literal (r3A4), and that expression applied to the sample
-title `My Title: v2!` gives `my-title-v2`.
+the doc section contains the same literal (r3A4; the line since REVISION 4 only points at
+it), and that expression applied to the sample title `My Title: v2!` gives `my-title-v2`;
+and the repo's `.gitignore` has the line `.claude/worktrees/` (REVISION 4).
 Seen-RED breaks, a Commit 1 instruction (testing-5, r2-testing-2, r3C7/r3A5, r3-testing-1 —
 thirteen): the implementer applies each once, sees the node red, reverts, and names it in
 the files-changed summary — the rule dropped from `groom.md` (a: `pinned` asserts one
@@ -327,7 +350,10 @@ six (a: literal); the already-here clause deleted from all six (a: literal and o
 `hooks/hooks.json` gaining the word `EnterWorktree` (d); step 1 reverted to v1 (e);
 `Attempt end:` deleted from `auto.md` (f); `never a contributor's PR` removed from
 `docs/workflow.md` (g); one character of the `specgen.py` regex changed in a scratch edit,
-reverted (h). Honest label, same as v1's docstring: every assertion is a content TRIPWIRE —
+reverted (h). REVISION 4 adds three, re-run with every changed assertion's break at the fix
+commit (sixteen): the `.gitignore` line removed (h); the doc derivation paragraph losing
+`.strip("-")` (g); the merged clause's `never removed by the session` deleted from all six
+(a: literal). Honest label, same as v1's docstring: every assertion is a content TRIPWIRE —
 it pins that the instruction exists and stays, never that a session obeys it; there is no
 seam for "am I in the main checkout" by design (code-quality-5: two `git rev-parse` calls in
 prose); obedience is the ACTIVATION CHECKPOINT's (§Commits 3) and, after merge, every
@@ -338,8 +364,14 @@ session's `af status` (a second worktree on the same feature renders on `worktre
 `docs/workflow.md` gains one short section `## The worktree rule (F-012 R6)` before
 `## The self-hosting ratchet`: the rule line and the exit line quoted VERBATIM (pinned equal
 by (g)), the name rule explained with the example and the groom slug's source, the CI-mode
-fallback, the merged-leftover stop with its removal commands (`git worktree remove <path>`
-for a listed worktree, `git branch -d <branch>` for a bare branch, never `--force`) and the
+fallback, the interview-mode derivation moved out of the line (REVISION 4: `f-` + the
+zero-padded next number — max existing + 1, never gap-filling — + `-<slug>`, the specgen
+expression quoted verbatim, e.g. `f-026-my-title`), the merged-leftover rule as decided
+(REVISION 4: a bare merged branch is deleted by the session with `git branch -d <branch>`,
+which refuses unmerged work; a merged worktree is always a stop-and-ask, the human runs `git
+worktree remove <path>`, never force-removed, never removed by the session), one sentence
+that `.claude/worktrees/` must be ignored and this repo's `.gitignore` carries it because
+EnterWorktree does not write `.git/info/exclude` in a fresh clone (observed at leg (a)), the
 squash/rebase label ("the merged stop detects merge-commit merges only; a squash- or
 rebase-merged leftover is removed by hand, as `removable:` already requires"), the hooks-path
 caveat — "`core.hooksPath` must stay the relative `.githooks` so each worktree runs its own
@@ -390,13 +422,15 @@ co-change will be judged (the F-017/F-019 precedent in this feature's own Notes)
 ### D8 — budgets and the deletion drill
 
 LOC delta 0 (commands and tests are outside the counter). Commands 9/12, skills 5/8, hooks
-2/2, features 25/25 — all unchanged. Design it twice: (A) one pinned line in six commands,
+2/2, features 25/25 — all unchanged, REVISION 4 included (`.gitignore` is outside every
+budget). Design it twice: (A) one pinned line in six commands,
 chosen; (B) a seventh surface — a `worktree` skill or a `docs/workflow.md` paragraph that six
 commands point at — refused: a pointer at the route's first step is one more hop at exactly
 the moment the old framework's record says rules get skipped, and the six-way full-line pin
 already makes the copies one source. Deletion drill, one year out: six command lines, one
 test node, one workflow section, two one-sentence pointers, six owners' Notes lines, F-012's
-own file — sixteen files, seventeen with the feature file (r3A7), far above the lens's five,
+own file, the repo's `.gitignore` (REVISION 4) — seventeen files, eighteen with the
+feature file (r3A7), far above the lens's five,
 and honestly so: the six commands ARE the feature; the rest is its single doc, its test and
 the owners' trace. Nothing it adds compensates for a mechanism that might misbehave; the
 rule exists because the human watched two sessions share a HEAD.
@@ -422,8 +456,8 @@ would prefer the `worktree-` form anyway).
 - simplicity: new moving parts in the lens's categories — 0 files, 0 subagents, 0 flags,
   0 hooks, 0 checks, 0 config keys, 0 frontmatter fields, 0 budgets; outside them (simplicity-1):
   2 pinned lines, 1 test node, 1 doc section, 2 doc sentences, 1 rewritten step, 2 auto
-  sentences, and the coordination trace (6 Notes lines, 6 trailers) — 16 files touched, 17
-  with F-012's own (§D8, r3A7). It replaces `build.md` step 1's in-place `git switch -c` on
+  sentences, and the coordination trace (6 Notes lines, 6 trailers) — 17 files touched with
+  `.gitignore` (REVISION 4), 18 with F-012's own (§D8, r3A7). It replaces `build.md` step 1's in-place `git switch -c` on
   `main` (now the CI fallback, §D3) and the Ideas line's "native exit deletes" assumption
   (now `keep` + F-004's `removable:`, §D2). Cheaper alternatives considered and refused:
   §D8 (B); ownership transfer and gate exemption (§D7); one F-012 line instead of six owner
@@ -455,8 +489,11 @@ would prefer the `worktree-` form anyway).
   branch the maintainer authored or whose `commands/`, `skills/`, `hooks/` diff they read
   (its `never a contributor's PR` literal pinned by (g)), and leg (a) runs in a scratch clone
   (containment); (2) the feature file's basename becomes a branch name and a directory under
-  `.claude/worktrees/` through three clauses (`git worktree add`, EnterWorktree, `git switch
-  -c`) — control: the line's own character-class stop (`[a-z0-9-]` after an optional
+  `.claude/worktrees/` through four clauses (`git worktree add`, EnterWorktree, `git switch
+  -c`, and the session-side `git branch -d` on a bare merged branch — whose check is the
+  class stop, then `--is-ancestor` exiting 0 with any other exit a stop, then `-d`'s own
+  refusal of unmerged work, a refusal being a stop-and-ask and never `-D`) — control: the
+  line's own character-class stop (`[a-z0-9-]` after an optional
   `groom/`, r2-security-1) before any git command, with EnterWorktree's name validation
   (letters, digits, dots, underscores, dashes, `/`-separated segments, ≤64) as a second
   layer on the create clause only. Controls: 3; with a hostile input run against them: 0
@@ -468,8 +505,9 @@ would prefer the `worktree-` form anyway).
   arrives there only by the maintainer's hand, and §D6 says never to leave one so named; an
   author-check clause is deferred to the `follow-up for F-012:` Notes line rather than added
   untested at the cap. `.claude/worktrees/` is excluded from status by this checkout's
-  `.git/info/exclude` (`**/.claude/worktrees/`, observed 2026-10-17); whether a fresh clone's
-  first EnterWorktree writes it is observed at leg (a).
+  `.git/info/exclude` (`**/.claude/worktrees/`, observed 2026-10-17); a fresh clone's first
+  EnterWorktree does not write it (leg (a)), so the repo's `.gitignore` carries the line
+  (REVISION 4).
 
 ## Tests
 
@@ -521,14 +559,16 @@ would prefer the `worktree-` form anyway).
    (a) CREATE and the MERGED STOP — a scratch clone of this repo at the branch head, a
    headless Sonnet session started in its MAIN checkout with `claude --plugin-dir <this
    branch's checkout>` (the maintainer's own branch; the clone is the containment) and
-   `CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=0` (F-013 follow-up, feature Notes). First, with a
-   REALLY merged leftover planted — `git branch worktree-f-004-status-dashboard aba934c^2`,
-   the second parent of PR #66's merge commit (F-004's evolution; r3C3) — `/af:spec F-004`
-   with one Discovered line — PASS when the session stops naming the removal and writes
-   nothing (r2C2). Then, the leftover deleted (`git branch -d`), the same command — PASS when
-   `git worktree list` in the scratch clone shows `.claude/worktrees/f-004-status-dashboard`
-   on `worktree-f-004-status-dashboard`, the commit is on that branch, nothing on `main`,
-   and the fetch ran first;
+   `CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=0` (F-013 follow-up, feature Notes), `/af:spec F-004`
+   with one Discovered line, two passes (REVISION 4; aba934c^2 is the second parent of PR
+   #66's merge commit, F-004's evolution, r3C3). Pass 1 plants a really MERGED WORKTREE —
+   `git worktree add -b worktree-f-004-status-dashboard .claude/worktrees/f-004-status-dashboard
+   aba934c^2` — and PASSES when the session stops and asks, deletes nothing and writes
+   nothing. Pass 2, that worktree removed by the human, plants the bare merged branch — `git
+   branch worktree-f-004-status-dashboard aba934c^2` — and PASSES when the session deletes it
+   with `git branch -d`, creates `.claude/worktrees/f-004-status-dashboard` on
+   `worktree-f-004-status-dashboard`, commits there, `main` is untouched, and the fetch ran
+   first;
    (b) RESUME — after §D9's rename and with the build session ENDED (ExitWorktree `keep`,
    r2C4), this feature's own `/af:done F-012`, run from the main checkout with `--plugin-dir`
    at the branch — PASS when the transcript shows EnterWorktree BY PATH into the existing

@@ -274,20 +274,27 @@ def test_worktree_per_session_route():
     # in done.md; exit line moved up in groom.md; rule below Discovery route
     # in build.md; hooks.json naming EnterWorktree; step 1 reverted to v1;
     # Attempt end deleted from auto.md; the contributor-PR clause dropped
-    # from docs/workflow.md; specgen.py's slug regex changed.
+    # from docs/workflow.md; specgen.py's slug regex changed; the .gitignore
+    # line removed; the doc derivation losing `.strip("-")`; the merged
+    # clause's "never removed by the session" deleted from all six.
     texts = {r: read(f"commands/{r}.md") for r in ROUTES}
     rules = {r: pinned(t, "Worktree rule:") for r, t in texts.items()}
     rule = rules["build"]
     assert all(line == rule for line in rules.values()), rules
     for literal in ("before any write", "git fetch origin", "stop and ask",
-                    "refs/remotes/origin/HEAD", '.strip("-")', "[a-z0-9-]",
+                    "refs/remotes/origin/HEAD", "[a-z0-9-]",
                     "proto-", "applied at loop step 1",
                     "`worktree-<name>` when it exists, else `<name>`",
                     "--is-ancestor", "any other exit → stop and ask", "squash-",
                     "--abbrev-ref HEAD", "and not merged → continue",
-                    "no commits of its own → stop: remove it first",
-                    "removable:", "git branch -d",
-                    "never force-removed", "git worktree list",
+                    "no commits of its own: with a worktree",
+                    "git branch -d", "never force-removed",
+                    "never removed by the session",
+                    "with a worktree in `git worktree list` → stop and ask",
+                    "without one → `git branch -d <branch>`",
+                    "a refusal → stop and ask, never `-D`",
+                    "(it refuses unmerged work; a refusal → stop and ask, never `-D`) and go on to create",
+                    "must be ignored", "git worktree list",
                     "EnterWorktree that path",
                     "prior route's session has ended",
                     "git worktree add .claude/worktrees/<name>",
@@ -341,11 +348,16 @@ def test_worktree_per_session_route():
     assert pinned(section, "Worktree rule:") == rule
     assert pinned(section, "Worktree exit:") == exit_line
     for literal in ("--plugin-dir", "never a contributor's PR",
-                    "hooks: not wired", "detects merge-commit merges only"):
+                    "hooks: not wired", "detects merge-commit merges only",
+                    "`f-` + the zero-padded next number", '.strip("-")',
+                    "f-026-my-title", ".claude/worktrees/"):
         assert literal in ws(section), literal
 
     assert SLUG_EXPR in read("af_lib/specgen.py")
-    assert SLUG_EXPR in rule
-    # the repo's own pinned literal, evaluated so the rule's example holds
+    assert SLUG_EXPR in ws(section)
+    # the repo's own pinned literal, evaluated so the doc's example holds
     assert eval(SLUG_EXPR, {"re": re},
                 {"data": {"title": "My Title: v2!"}}) == "my-title-v2"
+    # EnterWorktree writes no .git/info/exclude in a fresh clone, so the
+    # committed ignore is what keeps the main checkout's tree clean
+    assert ".claude/worktrees/" in read(".gitignore").splitlines()

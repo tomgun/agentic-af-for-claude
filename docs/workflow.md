@@ -336,17 +336,14 @@ same line, pinned full-line identical across the six commands, and
 `/af:done` and `/af:groom` close with the exit line:
 
 ```
-Worktree rule: before any write — `git fetch origin` first (a failed fetch: stop and ask); `<base>` = the remote's default branch (`git symbolic-ref --short refs/remotes/origin/HEAD`, `origin/main` when unset); `<name>` = the feature file's basename without `.md`, lowercased (interview-mode `/af:spec`: the basename `af spec new` will write — `f-` + the zero-padded next number + `-<slug>`, `<slug>` = `re.sub(r"[^a-z0-9]+", "-", data["title"].lower()).strip("-")` exactly as `af_lib/specgen.py` derives it, e.g. `f-026-my-title`; groom: `groom/<slug>`, the groom's topic chosen before the fetch, e.g. `groom/post-f-012`; discovery-phase `/af:build "<task>"`: `proto-<slug>`; `/af:auto`: applied at loop step 1 per attempt, never before); `<name>` outside `[a-z0-9-]` after an optional `groom/` → stop and ask; the feature's branch is `worktree-<name>` when it exists, else `<name>`; merged = `git merge-base --is-ancestor <branch> <base>` exits 0 (1 = not merged; any other exit → stop and ask; squash- and rebase-merged leftovers are not detected — remove them by hand); `git rev-parse --abbrev-ref HEAD` already that branch and not merged → continue; that branch merged, or with no commits of its own → stop: remove it first (`af status` lists a worktree as `removable:`; a branch with no worktree: `git branch -d <branch>`; a dirty worktree is never force-removed); a worktree on that branch in `git worktree list` → EnterWorktree that path (resume assumes the prior route's session has ended); that branch with no worktree → `git worktree add .claude/worktrees/<name> <branch>`, then EnterWorktree that path; no such branch, in the main checkout (`git rev-parse --path-format=absolute --git-dir --git-common-dir` prints the same path twice) → EnterWorktree named `<name>` (branch `worktree-<name>`, based on the fetched `<base>`); no such branch, in a linked worktree → stop: exit this worktree first; no EnterWorktree tool (CI mode, a runner's fresh clone) → `git switch -c <name>` in place; never at SessionStart.
+Worktree rule: before any write — `git fetch origin` first (a failed fetch: stop and ask); `<base>` = the remote's default branch (`git symbolic-ref --short refs/remotes/origin/HEAD`, `origin/main` when unset); `<name>` = the feature file's basename without `.md`, lowercased (interview-mode `/af:spec`: the basename `af spec new` will write, derived as docs/workflow.md's worktree section shows; groom: `groom/<slug>`, the groom's topic chosen before the fetch, e.g. `groom/post-f-012`; discovery-phase `/af:build "<task>"`: `proto-<slug>`; `/af:auto`: applied at loop step 1 per attempt, never before); `<name>` outside `[a-z0-9-]` after an optional `groom/` → stop and ask; the feature's branch is `worktree-<name>` when it exists, else `<name>`; merged = `git merge-base --is-ancestor <branch> <base>` exits 0 (1 = not merged; any other exit → stop and ask; squash- and rebase-merged leftovers are not detected — remove them by hand); `git rev-parse --abbrev-ref HEAD` already that branch and not merged → continue; that branch merged, or with no commits of its own: with a worktree in `git worktree list` → stop and ask (the human runs `git worktree remove <path>`; never force-removed, never removed by the session), without one → `git branch -d <branch>` (it refuses unmerged work; a refusal → stop and ask, never `-D`) and go on to create; a worktree on that branch in `git worktree list` → EnterWorktree that path (resume assumes the prior route's session has ended); that branch with no worktree → `git worktree add .claude/worktrees/<name> <branch>`, then EnterWorktree that path; no such branch, in the main checkout (`git rev-parse --path-format=absolute --git-dir --git-common-dir` prints the same path twice) → EnterWorktree named `<name>` (branch `worktree-<name>`, based on the fetched `<base>`; `.claude/worktrees/` must be ignored — this repo's `.gitignore` carries it); no such branch, in a linked worktree → stop: exit this worktree first; no EnterWorktree tool (CI mode, a runner's fresh clone) → `git switch -c <name>` in place; never at SessionStart.
 
 Worktree exit: after this route's final push (and the PR open, if this route opened it), ExitWorktree with `keep` — the worktree and its pushed branch stay until the human merges, when `af status` lists the worktree as `removable:` and the human removes it; `remove` would delete the local branch and refuses unmerged commits; the next EnterWorktree needs this exit first.
 ```
 
 The name is deterministic, so every route of one feature lands on one
 branch: the feature file's basename (`F-012-build-verify-loop.md` →
-`f-012-build-verify-loop`, branch `worktree-f-012-build-verify-loop`). An
-interview-mode `/af:spec` has no file yet and uses the basename `af spec new`
-will write — the backend's own slug expression, quoted in the line — so a
-title `My Title` minted as F-026 is `f-026-my-title`. A groom names its topic
+`f-012-build-verify-loop`, branch `worktree-f-012-build-verify-loop`). A groom names its topic
 before the fetch, the same word its PR title carries (`groom/post-f-012` →
 branch `worktree-groom/post-f-012`); a discovery-phase build reuses its
 proto-plan's slug (`proto-<slug>`); `/af:auto` applies the rule per attempt
@@ -357,14 +354,28 @@ name and enters it by path; a branch without a worktree is attached with
 worktree's branch. With no EnterWorktree tool (CI mode, a runner's fresh
 clone) the fallback is `git switch -c <name>` in place.
 
-A found branch that is already merged into the base is a stop, never a
-silent re-entry onto a stale base: remove a listed worktree with
-`git worktree remove <path>`, a bare branch with `git branch -d <branch>`,
-never with `--force`. The merged stop detects merge-commit merges only; a
-squash- or rebase-merged leftover is removed by hand, as `removable:` already
-requires. Resume assumes the prior route's session has ended; two sessions a
-human starts by hand in one linked worktree have chosen to share it, out of
-the rule's reach.
+An interview-mode `/af:spec` has no file yet, so its name is the basename
+`af spec new` will write: `f-` + the zero-padded next number (max existing
++ 1 over the local feature files and open PRs' ones, never gap-filling) +
+`-<slug>`, with `<slug>` =
+`re.sub(r"[^a-z0-9]+", "-", data["title"].lower()).strip("-")` exactly as
+`af_lib/specgen.py` derives it — a title `My Title` minted as F-026 is
+`f-026-my-title`.
+
+A found branch that is already merged into the base, or has no commits of
+its own, is never a silent re-entry onto a stale base. A bare merged branch
+(no worktree) is deleted by the session with `git branch -d <branch>`, which
+refuses unmerged work, and the route goes on to create. A merged worktree is
+always a stop-and-ask: the human runs `git worktree remove <path>` — never
+force-removed, never removed by the session. The merged stop detects
+merge-commit merges only; a squash- or rebase-merged leftover is removed by
+hand, as `removable:` already requires. `.claude/worktrees/` must be
+ignored, or the main checkout's `git status --porcelain` lists it after the
+first worktree and fails every route's clean-tree precondition; this repo's
+`.gitignore` carries it because EnterWorktree does not write
+`.git/info/exclude` in a fresh clone. Resume assumes the prior route's
+session has ended; two sessions a human starts by hand in one linked
+worktree have chosen to share it, out of the rule's reach.
 
 Machine caveat: `core.hooksPath` must stay the relative `.githooks` so each
 worktree runs its own hook copy; an absolute value makes every worktree run
