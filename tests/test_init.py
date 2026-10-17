@@ -177,11 +177,20 @@ def test_self_verified_activation(tmp_path, capsys, monkeypatch):
     assert "core.hooksPath" in capsys.readouterr().out
     git(root, "config", "core.hooksPath", ".githooks")
 
-    (root / ".githooks" / "pre-commit").unlink()
-    assert init.self_verify(root) == 1
-    assert ".githooks/pre-commit missing" in capsys.readouterr().out
-    write(root, ".githooks/pre-commit", init.HOOK_T.format(name="pre-commit"))
-    (root / ".githooks" / "pre-commit").chmod(0o755)
+    # both hooks, each missing and each not executable, named in its own FAIL line
+    for name in ("pre-commit", "pre-push"):
+        hook = root / ".githooks" / name
+        hook.unlink()
+        assert init.self_verify(root) == 1
+        assert f"self-verify: FAIL — .githooks/{name} missing" in capsys.readouterr().out
+        write(root, f".githooks/{name}", init.HOOK_T.format(name=name))
+        hook.chmod(0o644)
+        assert init.self_verify(root) == 1
+        assert f"self-verify: FAIL — .githooks/{name} not executable" \
+            in capsys.readouterr().out
+        hook.chmod(0o755)
+    assert init.self_verify(root) == 0
+    capsys.readouterr()
 
     (root / ".github" / "workflows" / "ci.yml").unlink()
     assert init.self_verify(root) == 1
@@ -328,31 +337,33 @@ def test_upgrade_to_new_files(tmp_path, capsys):
     root, _x = brownfield(tmp_path)
     assert init.run_init(root) == 0
     capsys.readouterr()
-    # local customizations on managed files
-    ci = root / ".github" / "workflows" / "ci.yml"
-    ci.write_text(ci.read_text(encoding="utf-8") + "# local tweak\n", encoding="utf-8")
-    vend = root / "af_lib" / "spec.py"
-    vend.write_text(vend.read_text(encoding="utf-8") + "# local tweak\n", encoding="utf-8")
-    hook = root / ".githooks" / "pre-commit"
-    hook.write_text(hook.read_text(encoding="utf-8") + "# local tweak\n", encoding="utf-8")
-    modified = {p: p.read_bytes() for p in (ci, vend, hook)}
+    # nothing differs right after init: --upgrade stages nothing
+    assert init.run_init(root, upgrade=True) == 0
+    assert "skip: upgrade (all managed files match" in capsys.readouterr().out
+    assert not list(root.rglob("*.new"))
+    # a local edit on EVERY managed file; expected bytes from the repo, not init's lists
+    expected = {".github/workflows/ci.yml": init.CI_YML.encode(),
+                "bin/af": (REPO / "bin" / "af").read_bytes()}
+    expected.update({f".githooks/{n}": init.HOOK_T.format(name=n).encode()
+                     for n in ("pre-commit", "pre-push")})
+    expected.update({f"af_lib/{p.name}": p.read_bytes()
+                     for p in sorted((REPO / "af_lib").glob("*.py"))})
+    assert list((REPO / "af_lib").glob("*.py"))  # an empty glob would make the loop vacuous
+    modified = {}
+    for rel in expected:
+        p = root / rel
+        p.write_bytes(p.read_bytes() + b"# local tweak\n")
+        modified[p] = p.read_bytes()
 
     assert init.run_init(root, upgrade=True) == 0
     got = capsys.readouterr().out
-    # R5: .new staged with current template/source content + diff instructions
-    assert (root / ".github/workflows/ci.yml.new").read_text(encoding="utf-8") == init.CI_YML
-    assert (root / "af_lib" / "spec.py.new").read_bytes() \
-        == (REPO / "af_lib" / "spec.py").read_bytes()
-    assert "diff .github/workflows/ci.yml .github/workflows/ci.yml.new" in got
-    assert "diff af_lib/spec.py af_lib/spec.py.new" in got
-    assert (root / ".githooks" / "pre-commit.new").read_text(encoding="utf-8") \
-        == init.HOOK_T.format(name="pre-commit")
-    assert "diff .githooks/pre-commit .githooks/pre-commit.new" in got
-    # originals byte-unchanged; untouched managed files get no .new
+    # R5: .new staged with current template/source content + diff instructions, per file
+    for rel, blob in expected.items():
+        assert (root / (rel + ".new")).read_bytes() == blob, rel
+        assert f"diff {rel} {rel}.new" in got, rel
+    # originals byte-unchanged
     for p, blob in modified.items():
-        assert p.read_bytes() == blob
-    assert not (root / "bin" / "af.new").exists()
-    assert not (root / ".githooks" / "pre-push.new").exists()
+        assert p.read_bytes() == blob, p
 
     # C7: a stale .new is a staging artifact — the next --upgrade overwrites it
     (root / "af_lib" / "spec.py.new").write_text("stale\n", encoding="utf-8")
@@ -409,6 +420,9 @@ def test_managed_docs(tmp_path, capsys, monkeypatch):
     root, _x = brownfield(tmp_path / "adopt")
     assert init.run_init(root) == 0
     assert "did: managed docs (4 copied, 0 identical)" in capsys.readouterr().out
+    must_docs = ("docs/CODE_QUALITY.md", "docs/SECURITY_PRINCIPLES.md",
+            "docs/ARCHITECTURE_PRINCIPLES.md", "docs/spec-format.md")  # the must's own list
+    assert sorted(init.MANAGED_DOCS) == sorted(must_docs)
     for rel in init.MANAGED_DOCS:
         src, body = managed_src(rel), (root / rel).read_bytes()
         assert body == init.managed_body(src) and body != src.encode(), rel
@@ -442,27 +456,32 @@ def test_managed_docs(tmp_path, capsys, monkeypatch):
     assert init.run_init(root) == 0
     assert snapshot(root) == before
     assert "skip: managed docs (0 copied, 4 identical)" in capsys.readouterr().out
-    # an edited managed doc: a plain rerun leaves it and says so; --upgrade stages .new
-    cq = root / "docs" / "CODE_QUALITY.md"
-    edited = cq.read_bytes() + b"\n## Ours\nlocal rule\n"
-    cq.write_bytes(edited)
+    # every managed doc edited: a plain rerun leaves each and says so; --upgrade stages
+    # each .new with its generic body
+    edits = {}
+    for rel in must_docs:
+        edits[rel] = (root / rel).read_bytes() + b"\n## Ours\nlocal rule\n"
+        (root / rel).write_bytes(edits[rel])
     assert init.run_init(root) == 0
-    assert ("skip: docs/CODE_QUALITY.md (differs from source — af init --upgrade stages "
-            "docs/CODE_QUALITY.md.new)") in capsys.readouterr().out
-    assert cq.read_bytes() == edited
+    got = capsys.readouterr().out
+    for rel in must_docs:
+        assert (f"skip: {rel} (differs from source — af init --upgrade stages "
+                f"{rel}.new)") in got, rel
+        assert (root / rel).read_bytes() == edits[rel], rel
     assert init.run_init(root, upgrade=True) == 0
     got = capsys.readouterr().out
-    assert (root / "docs" / "CODE_QUALITY.md.new").read_bytes() \
-        == init.managed_body(managed_src("docs/CODE_QUALITY.md"))
-    assert cq.read_bytes() == edited
-    assert "diff docs/CODE_QUALITY.md docs/CODE_QUALITY.md.new" in got
-    for rel in init.MANAGED_DOCS[1:]:
-        assert not (root / (rel + ".new")).exists(), rel
+    for rel in must_docs:
+        assert (root / (rel + ".new")).read_bytes() == init.managed_body(managed_src(rel)), rel
+        assert (root / rel).read_bytes() == edits[rel], rel
+        assert f"diff {rel} {rel}.new" in got, rel
     assert not list((root / "docs" / "lenses").glob("*.new"))
+    assert not (root / "docs" / "ANTIPATTERNS.md.new").exists()
+    cq, edited = root / "docs" / "CODE_QUALITY.md", edits["docs/CODE_QUALITY.md"]
 
     # gate half (r1 C4): the adoption range and a post-adoption edit of a managed doc
     # both pass strict — the footprint exemption reads init.DOC_FOOTPRINT
-    (root / "docs" / "CODE_QUALITY.md.new").unlink()
+    for rel in must_docs:
+        (root / (rel + ".new")).unlink()
     a = commit_all(root, "A: adopt af")
     assert gate.run_gate(root, f"{_x}...{a}", strict=True) == []
     cq.write_bytes(edited + b"more\n")
