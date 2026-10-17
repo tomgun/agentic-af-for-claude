@@ -1,9 +1,9 @@
 ---
 id: F-005
 title: Init & adoption
-status: in-progress
+status: shipped
 parent: null
-blocked: "activation checkpoint R9 (plan Commit 5, D9) is human-run and needs merged main: push this branch, open the build PR, merge; then a scratch repo from a GitHub-source install (/plugin marketplace add tomgun/agentic-af-for-claude + /plugin install af@agentic-af) with a hand-written VISION committed first, legs (a)–(f) in order, every scratch subagent on Sonnet, leg (c) passing only with the transcript grep (zero CLAUDE_PLUGIN_ROOT|.claude/plugins/ hits, zero missing-path results, one positive control); record each leg as a dated SHA-bearing Notes line via af spec evolve, fixes as fix(F-005) on the checkpoint PR, clear this, then /af:done F-005; see product/plans/F-005-plan.md D9"
+blocked: null
 personas: [adopter, maintainer]
 owns:
   code: [af_lib/init.py, .githooks/]
@@ -103,34 +103,172 @@ activation kills the old repo's wiring-theater failure mode.
 - 2026-10-11 [Discovered] follow-up for F-002: docs/checks.md's lenses row still says '/af:plan copies the plugin's starter and fills its specifics' — stale once Commit 2 (2026-10-11) deleted the copy clause (af init seeds every starter; a missing one is restored by rerunning the plugin's af init); docs/checks.md is F-002's and outside this unit's eight files, and the R9 pin sweeps skills/, agents/, commands/ and hooks/ only, so docs/ prose is not caught by it
 - 2026-10-11 [Discovered] follow-up for F-023: tests/test_lenses.py line 705's docstring carries a backslash-backtick escape that Python 3.12 reports as a SyntaxWarning (invalid escape sequence) — pre-existing, seen on every pytest run of Commit 2; a raw docstring or a doubled backslash fixes it, F-023's file
 - 2026-10-11 [Discovered] lens code-quality/testing deferred on Commit 2 (all approve): "the plugin-root regex is stated in three tests (sweep + two per-skill halves — kept independent on purpose); the kept rule numbers 8–10 live in adopter_antipatterns and again in the R9 pin (an init.ADOPTER_RULES would be one home); DOC_PATH_EXEMPT/RULE_EXEMPT never flag a stale entry (assert each is a subset of what the sweep found); the ANTIPATTERNS audit captures only the first number of a list like '9/7'; the sweep reads every file as utf-8 text" — test hardenings for the checkpoint PR's fix commits or a later F-005 evolution
+- 2026-10-11 [Discovered] checkpoint leg (a) 2026-10-11 PASS: scratch repo /Users/tomas/code/af-ckpt-f005, plugin installed from the GitHub-source marketplace tomgun/agentic-af-for-claude at e2e3e03 (installed_plugins.json gitCommitSha), hand-written product/VISION.md committed first (c240b23); headless Sonnet session ran /af:init → exit 0, 'managed docs (4 copied, 0 identical)', 'seeded docs (15 written, 0 present)', self-verify 'pre-commit hook fired clean'; adoption commit 90c2b6f passed its own pre-commit hook (af check: ok); ls docs docs/lenses = the four managed docs, ANTIPATTERNS and 14 starters; grep -c af:framework is 0 in every docs/*.md; docs/lenses/security.md's three specifics carry <fill at the first /af:plan>; ANTIPATTERNS headings are exactly ## 8/9/10; no F-NNN, tests/, skills/, agents/ or byte-cap text in any managed copy; the CLAUDE.md block is the five-line route-by-intent block; driven from the framework sandbox with a user-scope marketplace swap (folder → GitHub), to be restored after leg (f)
+- 2026-10-11 [Discovered] checkpoint leg (b) 2026-10-11 PASS: headless Sonnet /af:spec in the scratch repo wrote product/features/F-002-notes-add.md (one requirement R1 with a pytest test command, owns code notes.py / tests tests/test_notes.py / docs docs/notes.md) through the vendored 'af spec new --json -' and committed it as bb05d1e (pre-commit af check ok); './bin/af spec lenses F-002' printed the seven defaults — code-quality, performance, resilience, security, simplicity, testing, type-safety — each 'project default' (no af.json override in the adopter); af status: backlog 2, hooks wired, checks ok
+- 2026-10-11 [Discovered] checkpoint leg (c) 2026-10-11 PASS: headless Sonnet /af:plan F-002 in the scratch repo converged at round 2 and committed plan + filled docs/lenses/security.md specifics as 3ae4bfa; 19 subagents (critic, advocate, seven specialists × two rounds, two round-2 re-spawns), every one on sonnet; transcript grep over every JSONL under ~/.claude/projects/-Users-tomas-code-af-ckpt-f005/ recursively (22 files incl. 18 subagent transcripts; leg (a)'s session excluded since /af:init legitimately runs the plugin's bin/af): plugin-path TOOL INPUTS matching CLAUDE_PLUGIN_ROOT|.claude/plugins/ = 0; positive control = 9 tool_use records naming docs/lenses/security.md incl. three specialists' Read; the only platform mentions of the plugin path are the SessionStart hook attachment and the Skill tool's own 'Base directory for this skill' line, not agent inputs; missing-path TOOL RESULTS = 1, verbatim "ls: cannot access 'docs/domain': No such file or directory" — the planning skill's instructed listing of the optional platform-docs dir (SKILL.md 'first list the existing docs/domain/ basenames'), absent by design in a fresh adopter (NOT SHIPPED class), no agent input was found missing; grep script kept at the session scratchpad ckpt_grep.py
+- 2026-10-11 [Discovered] follow-up for F-013: headless claude -p stops background subagents after 10 minutes of waiting ('Background tasks still running 10m after the last turn … stopping them. Set CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=0 to wait indefinitely') — leg (c)'s first run lost its round-2 critic and security audits that way and had to be resumed with the variable set; any headless /af:plan, /af:build or /af:auto run (CI mode included) needs CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=0 in its environment, or the panel is silently truncated; a harness limit, not a plugin bug — name it in docs/adoption.md's headless notes and auto.yml
+- 2026-10-11 [Discovered] checkpoint leg (d) 2026-10-11 PASS: headless Sonnet /af:build F-002 in the scratch repo branched f-002-notes-add, ran one implementer plus the seven project-default specialists (all sonnet, all approve), and committed the unit as 14fe0a0 with the Lens-Review trailer and the in-progress flip; './bin/af check --all --strict' exit 0 (2 features) and pytest green (34 tests) before the commit; the plan's step-0 spec evolution was recorded through the vendored af spec evolve, no requirement added; no plugin path read (grep below)
+- 2026-10-11 [Discovered] checkpoint leg (e) 2026-10-11 PASS: headless Sonnet /af:done F-002 in the scratch repo — './bin/af check --all --strict' exit 0 first, seven project-default specialists on the main...HEAD diff all approve, af:verifier (sonnet) wrote '## Acceptance review' with 'verdict: match' and 'reviewed-sha: 14fe0a0' (mutation probes rerun red), the review + shipped flip landed as one commit e64bd49, './bin/af check --fast --changed' clean after the flip; CI stand-in (the scratch repo has no remote, so nothing pushed): every step of the adopter's own .github/workflows/ci.yml run locally in order — dependency install exit 0, './bin/af check --all --strict --gate main...HEAD' printed 'af check: ok (2 features, all+gate+strict)' exit 0, './bin/af status' not degraded exit 0; the adopter's F-002 is shipped (af status: shipped 1)
+- 2026-10-11 [Discovered] checkpoint leg (f) 2026-10-11 PASS: in the scratch repo at e64bd49, line 3 of the CLAUDE.md block edited and a line appended to docs/CODE_QUALITY.md, then the PLUGIN's bin/af init --upgrade (plugin cache at e2e3e03) → exit 0, 'skip: docs/CODE_QUALITY.md (differs from source — af init --upgrade stages docs/CODE_QUALITY.md.new)', 'did: staged docs/CODE_QUALITY.md.new', 'did: staged CLAUDE.md.new — review with: diff CLAUDE.md CLAUDE.md.new'; find shows exactly those two .new files; CLAUDE.md, docs/CODE_QUALITY.md, docs/lenses/security.md and docs/ANTIPATTERNS.md byte-identical before and after (cmp); no docs/lenses/*.new and no docs/ANTIPATTERNS.md.new; diff CLAUDE.md CLAUDE.md.new is the one edited line; CODE_QUALITY.md.new has 0 af:framework markers. Final transcript grep over legs (b)–(e), 40 JSONL files incl. 36 subagent transcripts: plugin-path TOOL INPUTS 0, positive control 13, missing-path TOOL RESULTS 5 — all benign probes verbatim: 'ls: cannot access docs/domain' (planning skill's instructed listing), 'ls: cannot access tests' ×2 before the build created it, 'ls: cannot access pyproject.toml/mypy.ini/setup.cfg' and '*.toml' (type-checker config probes); no plugin-installed input was found missing. Procedure files kept in the session scratchpad (leg-f.sh, ckpt_grep.py); scratch repo kept at /Users/tomas/code/af-ckpt-f005 with its .new files uncommitted
 
 ## Acceptance review
 
 - verdict: match
-- reviewed-sha: 148e259
-- date: 2026-08-23
-- R1: pass — all deliverables asserted genuinely (valid starter feature, +x hooks,
-  exact hooksPath command, adopter ci.yml sans pytest, CLAUDE.md append ==5 lines
-  with inline marker, byte-idempotent rerun).
-- R2: pass — baseline = adoption commit's parent, full X...A adoption range gated
-  green via real run_gate, grandfathered edit passes, new unowned file blocks,
-  budgets skipped only on a schema-valid baseline.
-- R3: pass — vendored bin/af + every af_lib/*.py byte-identical to source; offline
-  is structural (hook runs under a PATH holding only python3).
-- R4: pass — each partial install exits 1 naming the piece; crashed vendored module
-  is a wiring failure not a findings-pass (C4); unborn-HEAD fallback and exact rerun
-  message verified, rerun writes the baseline.
-- R5: pass — .new staged with current template/source bytes, originals
-  byte-unchanged, per-file diff instructions, stale .new overwritten on next
-  --upgrade (C7).
-- docs: adoption.md truthful on 7 spot-checks incl. the self-grant paragraph
-  (matches gate.py and the verifier's independent live attack), the greenfield
-  rerun path (run live), ancestor rule, self-verify contract, framework-vs-adopter
-  ci.yml difference; checks.md's loose "exists" wording fixed to schema-valid in
-  the review commit.
-- notes: D1 verified independently in a tmp repo — minting baseline.json into an
-  af-managed repo yields the not-self-grantable finding and the backdoor file still
-  blocks; garbage baselines never disable budgets. Dogfood real on this repo:
-  .githooks executable, core.hooksPath=.githooks, af status clean (hooks line
-  honestly pends on F-006's half). F-007 R5 tracks the settings.json + presets
-  deferral. 27/27 green at 148e259.
+- reviewed-sha: 93a0ed1
+- date: 2026-10-17
+- model: Fable 5.1 (re-verifying after the Opus runs at 85b59b6/e48ea31/a889436; switch point f7498b2,
+  LOG 2026-10-12); scope = the whole feature diff e4b11a2...HEAD (build PR #80 merged + this
+  checkpoint-and-flip branch). Tree clean and HEAD == 93a0ed1 re-derived before review. Every probe
+  ran on a fresh `git archive HEAD` copy under the session scratchpad, never the worktree; the
+  unmutated control was green there (test_init.py 12 passed; full suite 215 passed). Prior reviews
+  were treated as history: every probe below was replayed or newly written here, none inherited.
+- R1: test_scaffold_and_wiring genuinely asserts the must. Probes RED (9): block grown to six lines;
+  marker moved off appended line 1; starter never written; hooksPath under a wrong key; pre-push never
+  written; ci.yml never written; `permissions: contents: read` dropped; marker guard removed (second
+  run re-appends, snapshot differs); hook exec bit never set. Probe GREEN, outside this must: the hook
+  body neutered to `exit 0` (the must says "installs .githooks"; the same mutant is RED on R4's node,
+  where activation belongs). Firing evidence: in the scratch adopter the adoption commit went through
+  the freshly wired pre-commit (`af check: ok (1 features, fast+changed)`, commit exit 0). untested
+  essentials: the adopter template's PR-gate step (only the push-gate string is pinned); _claude on a
+  CLAUDE.md with no trailing newline; _hooks_path's RuntimeError branch.
+- R2: test_baseline_grandfathering genuinely asserts the must. Probes RED (4): baseline sha reversed;
+  _pre_adoption always False; gate footprint without DOC_FOOTPRINT (chased into af_lib/gate.py);
+  the gate grandfathering every post-baseline path (`True or p in baseline`). Probe GREEN, outside the
+  must: the `feature files exist — not a pre-adoption state` skip removed (plan C8's guard, not the
+  must). untested essentials: that skip branch.
+- R3: test_vendored_checker genuinely asserts the must. Probes RED (4): first af_lib module dropped;
+  bin/af with an extra byte; bin/af exec bit never set; vendoring always skipped. Offline is structural
+  (the hook runs under a PATH holding only python3). Spot: the real init copied 11 files (bin/af + 10
+  af_lib modules, the repo's own count). untested essentials: the `skip: vendoring (target is the
+  checker's own source tree)` self-skip on this node (it is exercised unasserted by the vendored
+  rerun in R4/R6).
+- R4: test_self_verified_activation genuinely asserts the must, including the hook half that was
+  theater at b425566: the node now deletes AND chmods 0644 each of pre-commit and pre-push and asserts
+  the named FAIL line each time. Probes RED (17): self_verify's hook loop cut to `("pre-commit",)`;
+  the exec-bit probe applied to pre-commit only (a 0644 pre-push would pass silently); lens probe
+  list truncated to the first starter; a middle starter dropped from the probe; ANTIPATTERNS dropped
+  from the probe; _probe_docs dropped from self_verify; _probe_docs dropped from
+  self_verify_discovery; _docs dropped from _run_discovery; crash counted as pass (any exit 1 passes);
+  hook never executed; only the first FAIL reported; recovery hint dropped; ci.yml probe removed;
+  hooksPath probe neutered; bin/af not-executable probe removed; hook body neutered to `exit 0`.
+  Probe GREEN, not breaking the must: the `bin/af missing` branch removed — a missing bin/af is
+  still reported as `bin/af not executable` (os.access on an absent path), so it stays loud, under
+  the wrong noun; the must's list does not name bin/af. Behavior spot-checked in-process on the
+  scratch adopter: deleted pre-push → exit 1 `self-verify: FAIL — .githooks/pre-push missing`; 0644
+  pre-push → `… not executable`; missing bin/af → `bin/af missing`; healthy → 0. untested
+  essentials: the `bin/af missing` wording; hook timeout (TimeoutExpired propagates raw from
+  self_verify, no FAIL line); discovery self-verify's `vendored af check --fast exited N` branch.
+- R5: test_upgrade_to_new_files genuinely asserts the must: every target (ci.yml, both hooks, bin/af,
+  every af_lib/*.py — oracle = the repo's own listing) is edited, and each `.new`, each diff line and
+  each untouched original is asserted. Probes RED (8): pre-push dropped from _upgrade; bin/af
+  dropped; only spec.py kept from the checker; ci.yml dropped; _stage writing the original too;
+  diff instruction dropped; a stale `.new` never overwritten (C7); the staged `.new` carrying the
+  local bytes instead of the source. Probe GREEN, an equivalent mutant on this fixture: ci.yml
+  compared against CI_YML instead of expected_ci (identical when no test anchor exists). Spot: in the
+  scratch adopter with all 18 targets plus block line 3 edited, `--upgrade` staged exactly 19 `.new`
+  files (ci.yml, 2 hooks, bin/af, 10 af_lib, 4 managed docs, CLAUDE.md), every original
+  byte-identical to the pre-run snapshot, no seed staged. Security (named, not breaking): Trust-
+  boundary validation — _stage/_install write through a symlink planted at the destination (plan
+  security-3, accepted with reason). untested essentials: _upgrade against a graduated ci.yml (the
+  test-anchor form expected_ci returns).
+- R6: test_managed_docs genuinely asserts the must, including the `--upgrade` half that was pinned on
+  one doc at b425566: all four MANAGED_DOCS are edited and each `.new == managed_body(source)`, each
+  diff line and each untouched original asserted. Probes RED (11): `_managed_pairs(root)[:1]` in
+  _upgrade; span strip disabled (byte copy ships F-017); the differ branch overwriting an edited doc;
+  --upgrade never staging managed docs; DOC_FOOTPRINT off the gate tuple; _upgrade ignoring the
+  self-hosting predicate (stages `.new` into the source tree); the fail-closed marker check removed;
+  spec-format dropped from MANAGED_DOCS; identical copies not counted; FRAMEWORK_SPAN keeping the
+  span's trailing blank line (`\n\n\n`); _managed_pairs reading the adopter's own copy as source.
+  Spot: the four installed copies carry 0 `af:framework` markers and no F-NNN/tests//skills//agents//
+  byte-cap text. Code quality (named, not breaking): Fail fast and loud — managed_body's RuntimeError
+  does not name which doc failed (the caller loops over four); One source of truth — the
+  `af:framework` literal lives in three places in init.py (FRAMEWORK_SPAN, the findall, the `in body`
+  check); Naming as compression — SRC_DOCS is used only through `.parent` (the plan's pinned seam
+  name; SRC_ROOT would say what it is). untested essentials: an unreadable source doc (raw OSError);
+  the SRC_DOCS-missing RuntimeError fires after steps 1–8 have written on a fresh repo, so
+  run_init's docstring "refusals raise RuntimeError with nothing written" overclaims for that path
+  (adoption.md step 9 states it correctly as an `error:` mid-run, verified verbatim).
+- R7: test_seeded_docs genuinely asserts the must (seed-name oracle = the repo's own docs/lenses
+  listing). Probes RED (13): last starter never seeded; reset_specifics made the identity; rule 11
+  kept; rule 10 dropped; ANTIPATTERNS byte-copied; no ANTIPATTERNS seed; the head dropped; seeds
+  routed through _install (edits reported as differing); seeds staged by --upgrade; seeds overwriting
+  edits; only the first fact reset; reset dropping the section heading; _docs skipped on --upgrade.
+  Spot: the installed security.md's three specifics all read `<fill at the first /af:plan>`; the
+  installed ANTIPATTERNS carries exactly `## 8.`, `## 9.`, `## 10.`. Code quality (named, not
+  breaking; still open at 93a0ed1, init.py unchanged since PR #80): Fail fast and loud —
+  adopter_antipatterns never fails closed, so a source ANTIPATTERNS that loses or renumbers 8–10
+  would ship a head-only seed silently (today the framework's own test_seeded_docs pins three
+  headings against the real source, so such a change is red here before it ships — the gap is in
+  the function, not in what shipped); Illegal states unrepresentable — `^- (.+?): ` needs a space
+  after the colon, so `- fact:` with an empty value is dropped, not reset. Both belong to the
+  F-005 evolution the Commit-1 notes already name. untested essentials: those two edges.
+- R8: test_claude_block_routes_by_intent genuinely asserts the must: each route is pinned as one
+  intent→target substring, every `/af:<name>` resolves to commands/, neither /af:init nor
+  /af:kickoff is named, and the adoption.md quote == CLAUDE_BLOCK. Probes RED (12): "never a bare
+  edit" dropped; "(evolve)" dropped in code AND doc together; the queued route changed to /af:plan in
+  code AND doc; the new-capability route changed to /af:build in code AND doc; the block naming
+  /af:init in code AND doc; _upgrade_claude writing CLAUDE.md; window end dropped (team notes eaten);
+  discovery state check dropped; trailing-blank trim removed; _upgrade_claude never called;
+  prose-marker skip line dropped; identical-block compare inverted. Probe GREEN, an edge outside
+  the must's single-block case: _replace_block choosing the LAST marker heading (differs only with
+  two `## ` marker headings). Spot: CLAUDE.md.new differed from CLAUDE.md in exactly the edited
+  block line. Code quality (named, not breaking): Illegal states unrepresentable — _replace_block
+  returns None for two outcomes (no block / already current) and _upgrade_claude re-derives which.
+  untested essentials: two `## ` marker headings.
+- R9 (manual): human confirmed — "Confirmed — legs (a)–(f) PASS". Cross-checked read-only:
+  /Users/tomas/code/af-ckpt-f005 is at e64bd49 with CLAUDE.md and docs/CODE_QUALITY.md modified and
+  CLAUDE.md.new + docs/CODE_QUALITY.md.new present, as leg (f) records; its log carries the adoption
+  commit 90c2b6f and the F-002 spec/plan/build/review commits legs (b)–(e) name. The structural pin
+  test_no_plugin_root_doc_reads is green and RED against: a plugin-root docs read added to
+  skills/planning/SKILL.md; `ANTIPATTERNS 7` cited in agents/critic.md; a docs/ path outside the
+  footprint named in agents/critic.md. The transcript grep is the human's relayed evidence and was
+  not re-run.
+- docs: docs/adoption.md checked against behavior as implemented, by running it: the 11-step table
+  (step 2's hooks and exact config command; step 8's `did: vendored checker (11 copied, 0
+  identical)` protocol line; step 9's `did: managed docs (4 copied, 0 identical)`, `did: seeded docs
+  (15 written, 0 present)`, the `skip: docs (target is the checker's own source tree)` self-hosting
+  line and the `error: <repo>/docs missing — run af init from the plugin's bin/af (its docs/ is the
+  source)` line, all observed verbatim from the scratch copy's bin/af; step 10's staging list,
+  `CLAUDE.md.new` window and prose-marker skip; step 11's probe set and `pre-commit hook fired
+  clean`), the greenfield/brownfield walkthroughs, the vendoring + upgrade contract (19 `.new`
+  files, originals untouched, seeds never staged), the "adopter from before the docs step" paragraph
+  (both outcomes observed), §Self-verified activation (missing / not-executable hook, bin/af,
+  each doc by name), the doc-class table (ls, marker and reference greps, specifics reset, headings
+  8–10), the footprint paragraph (gate.FRAMEWORK_FOOTPRINT = the five + DOC_FOOTPRINT; gates.md row
+  pinned by R6), the probe's limit, and the quoted block (== CLAUDE_BLOCK, pinned by R8). All true
+  as implemented. The discovery/graduation sections are F-020/F-024's and were checked only where
+  R4's discovery case reaches them.
+- existence ≠ activation: in the worktree `./bin/af status` → `hooks: wired`, `.githooks/pre-commit`
+  and `.githooks/pre-push` run directly → `af check: ok (25 features, fast+changed)`, exit 0; in the
+  scratch adopter self-verify executed the installed pre-commit (`fired clean`) and the adoption
+  commit passed through it. The adopter-side activation from a GitHub-source install is leg (a)'s
+  self-verify and leg (e)'s local CI run, relayed as R9. Nothing is credited on file presence alone.
+- plan review: `## Review` ends `outcome: converged (round 2)`; round 2's inline verdicts (critic and
+  simplicity shippable-once-fixed, advocate qualified yes, code-quality, security and testing
+  shippable) are all in their accepting sets; no `## Review`-less plan, no converged-over-reject.
+  Named note (unchanged from the Opus reviews, still true at 93a0ed1): the C7/A1/simplicity-3
+  acceptance is present in §D8, but §D8 still says deletion (a) was "DELETED in Commit 1" and
+  protect-set item 11 says "(a) and (c) really happen", while the `note: ci.yml lacks the
+  af-trace-check step` branch is kept in init.py (F-020's test asserts it). LOG 2026-10-11's
+  correction line records the kept branch; the plan text itself was never amended.
+- lenses (no `lenses:` field; `./bin/af spec lenses F-005` → code-quality, security, simplicity,
+  testing, each `project default`, each doc loaded). code-quality Code-time: init.py (1035 lines) and
+  tests/test_init.py (713 lines) reviewed whole, not from fragments; the named concepts are in R6,
+  R7, R8 above plus Duplication over wrong abstraction — _docs' seeded-write loop repeats _install's
+  mkdir/write tail. security (Plan-time only, no Code-time section): subprocess calls use argv
+  lists, the adopter CI token is `contents: read`, no secrets touch code or output, the R5 symlink
+  note. simplicity (Plan-time only): the deletion-(a) divergence above; LOC 3398/3400. testing
+  Code-time: "a test that cannot fail … still passes with the function body replaced" — no owned
+  node is in that state at 93a0ed1 (80 of 85 probes RED; the 5 GREEN are outside their must or
+  equivalent mutants, each named above); every node is named as the spec line it proves and runs
+  on tmp_path repos.
+- platforms: no `platforms:` field — no platform doc applies.
+- notes: `./bin/af check --all --strict` ok at 93a0ed1 (25 features, all+strict); full suite 215
+  passed on the scratch copy. Mutation ledger (own nodes + the R9 pin): 85 probes, 80 RED, 5 GREEN
+  (R1 hook-body, R2 skip-branch, R4 bin/af-missing wording, R5 CI_YML-equivalent, R8 last-marker
+  edge) — none breaks a must. The three test-only fixes since PR #80 (f7498b2, b425566, 93a0ed1)
+  closed every "every X pinned on one element" gap the earlier reviews named; the code itself was
+  never wrong. Open, for a later F-005 evolution (not blocking): adopter_antipatterns fail-closed,
+  reset_specifics on `- fact:`, the three-home `af:framework` literal, SRC_DOCS's name, the seeded
+  loop's duplicated write tail, managed_body's unnamed doc. For F-023: tests/test_lenses.py's
+  docstring SyntaxWarning (invalid escape) is still emitted on every run.

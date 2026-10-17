@@ -177,11 +177,20 @@ def test_self_verified_activation(tmp_path, capsys, monkeypatch):
     assert "core.hooksPath" in capsys.readouterr().out
     git(root, "config", "core.hooksPath", ".githooks")
 
-    (root / ".githooks" / "pre-commit").unlink()
-    assert init.self_verify(root) == 1
-    assert ".githooks/pre-commit missing" in capsys.readouterr().out
-    write(root, ".githooks/pre-commit", init.HOOK_T.format(name="pre-commit"))
-    (root / ".githooks" / "pre-commit").chmod(0o755)
+    # both hooks, each missing and each not executable, named in its own FAIL line
+    for name in ("pre-commit", "pre-push"):
+        hook = root / ".githooks" / name
+        hook.unlink()
+        assert init.self_verify(root) == 1
+        assert f"self-verify: FAIL — .githooks/{name} missing" in capsys.readouterr().out
+        write(root, f".githooks/{name}", init.HOOK_T.format(name=name))
+        hook.chmod(0o644)
+        assert init.self_verify(root) == 1
+        assert f"self-verify: FAIL — .githooks/{name} not executable" \
+            in capsys.readouterr().out
+        hook.chmod(0o755)
+    assert init.self_verify(root) == 0
+    capsys.readouterr()
 
     (root / ".github" / "workflows" / "ci.yml").unlink()
     assert init.self_verify(root) == 1
@@ -201,16 +210,20 @@ def test_self_verified_activation(tmp_path, capsys, monkeypatch):
     assert "bin/af not executable" in capsys.readouterr().out
     (root / "bin" / "af").chmod(0o755)
 
-    # R4 (2026-10-11): every managed doc, the seeded ANTIPATTERNS and a lens starter are
-    # probed by name, each with the recovery hint; two missing are both named
-    lens = init.LENS_DIR + init._lens_starters()[0].name
-    for rel in (*init.MANAGED_DOCS, init.ANTIPATTERNS_DOC, lens):
+    # R4 (2026-10-11): every managed doc, the seeded ANTIPATTERNS and EVERY lens starter are
+    # probed by name, each with the recovery hint; two missing are both named — the last
+    # starter, so a probe list truncated to the first one goes red; the oracle is the
+    # repo's own docs/lenses/ listing, independent of the helper _probe_docs consults
+    lenses = [init.LENS_DIR + p.name for p in sorted((REPO / "docs" / "lenses").glob("*.md"))]
+    assert len(lenses) > 1
+    last_lens = lenses[-1]
+    for rel in (*init.MANAGED_DOCS, init.ANTIPATTERNS_DOC, *lenses):
         blob = (root / rel).read_bytes()
         (root / rel).unlink()
         assert init.self_verify(root) == 1
         assert f"self-verify: FAIL — {rel} missing — {DOC_HINT}" in capsys.readouterr().out
         (root / rel).write_bytes(blob)
-    blobs = {rel: (root / rel).read_bytes() for rel in (init.MANAGED_DOCS[0], lens)}
+    blobs = {rel: (root / rel).read_bytes() for rel in (init.MANAGED_DOCS[0], last_lens)}
     for rel in blobs:
         (root / rel).unlink()
     assert init.self_verify(root) == 1
@@ -281,7 +294,7 @@ def test_self_verified_activation(tmp_path, capsys, monkeypatch):
     disc, _x = brownfield(tmp_path / "disc")
     assert init.run_init(disc, discovery=True) == 0
     capsys.readouterr()
-    for rel in (*init.MANAGED_DOCS, init.ANTIPATTERNS_DOC, lens):
+    for rel in (*init.MANAGED_DOCS, init.ANTIPATTERNS_DOC, last_lens):
         assert (disc / rel).is_file(), rel
     (disc / "docs" / "CODE_QUALITY.md").unlink()
     assert init.self_verify_discovery(disc, ran_test=False) == 1
@@ -324,26 +337,33 @@ def test_upgrade_to_new_files(tmp_path, capsys):
     root, _x = brownfield(tmp_path)
     assert init.run_init(root) == 0
     capsys.readouterr()
-    # local customizations on managed files
-    ci = root / ".github" / "workflows" / "ci.yml"
-    ci.write_text(ci.read_text(encoding="utf-8") + "# local tweak\n", encoding="utf-8")
-    vend = root / "af_lib" / "spec.py"
-    vend.write_text(vend.read_text(encoding="utf-8") + "# local tweak\n", encoding="utf-8")
-    modified = {p: p.read_bytes() for p in (ci, vend)}
+    # nothing differs right after init: --upgrade stages nothing
+    assert init.run_init(root, upgrade=True) == 0
+    assert "skip: upgrade (all managed files match" in capsys.readouterr().out
+    assert not list(root.rglob("*.new"))
+    # a local edit on EVERY managed file; expected bytes from the repo, not init's lists
+    expected = {".github/workflows/ci.yml": init.CI_YML.encode(),
+                "bin/af": (REPO / "bin" / "af").read_bytes()}
+    expected.update({f".githooks/{n}": init.HOOK_T.format(name=n).encode()
+                     for n in ("pre-commit", "pre-push")})
+    expected.update({f"af_lib/{p.name}": p.read_bytes()
+                     for p in sorted((REPO / "af_lib").glob("*.py"))})
+    assert list((REPO / "af_lib").glob("*.py"))  # an empty glob would make the loop vacuous
+    modified = {}
+    for rel in expected:
+        p = root / rel
+        p.write_bytes(p.read_bytes() + b"# local tweak\n")
+        modified[p] = p.read_bytes()
 
     assert init.run_init(root, upgrade=True) == 0
     got = capsys.readouterr().out
-    # R5: .new staged with current template/source content + diff instructions
-    assert (root / ".github/workflows/ci.yml.new").read_text(encoding="utf-8") == init.CI_YML
-    assert (root / "af_lib" / "spec.py.new").read_bytes() \
-        == (REPO / "af_lib" / "spec.py").read_bytes()
-    assert "diff .github/workflows/ci.yml .github/workflows/ci.yml.new" in got
-    assert "diff af_lib/spec.py af_lib/spec.py.new" in got
-    # originals byte-unchanged; untouched managed files get no .new
+    # R5: .new staged with current template/source content + diff instructions, per file
+    for rel, blob in expected.items():
+        assert (root / (rel + ".new")).read_bytes() == blob, rel
+        assert f"diff {rel} {rel}.new" in got, rel
+    # originals byte-unchanged
     for p, blob in modified.items():
-        assert p.read_bytes() == blob
-    assert not (root / "bin" / "af.new").exists()
-    assert not (root / ".githooks" / "pre-commit.new").exists()
+        assert p.read_bytes() == blob, p
 
     # C7: a stale .new is a staging artifact — the next --upgrade overwrites it
     (root / "af_lib" / "spec.py.new").write_text("stale\n", encoding="utf-8")
@@ -400,6 +420,9 @@ def test_managed_docs(tmp_path, capsys, monkeypatch):
     root, _x = brownfield(tmp_path / "adopt")
     assert init.run_init(root) == 0
     assert "did: managed docs (4 copied, 0 identical)" in capsys.readouterr().out
+    must_docs = ("docs/CODE_QUALITY.md", "docs/SECURITY_PRINCIPLES.md",
+            "docs/ARCHITECTURE_PRINCIPLES.md", "docs/spec-format.md")  # the must's own list
+    assert sorted(init.MANAGED_DOCS) == sorted(must_docs)
     for rel in init.MANAGED_DOCS:
         src, body = managed_src(rel), (root / rel).read_bytes()
         assert body == init.managed_body(src) and body != src.encode(), rel
@@ -433,27 +456,32 @@ def test_managed_docs(tmp_path, capsys, monkeypatch):
     assert init.run_init(root) == 0
     assert snapshot(root) == before
     assert "skip: managed docs (0 copied, 4 identical)" in capsys.readouterr().out
-    # an edited managed doc: a plain rerun leaves it and says so; --upgrade stages .new
-    cq = root / "docs" / "CODE_QUALITY.md"
-    edited = cq.read_bytes() + b"\n## Ours\nlocal rule\n"
-    cq.write_bytes(edited)
+    # every managed doc edited: a plain rerun leaves each and says so; --upgrade stages
+    # each .new with its generic body
+    edits = {}
+    for rel in must_docs:
+        edits[rel] = (root / rel).read_bytes() + b"\n## Ours\nlocal rule\n"
+        (root / rel).write_bytes(edits[rel])
     assert init.run_init(root) == 0
-    assert ("skip: docs/CODE_QUALITY.md (differs from source — af init --upgrade stages "
-            "docs/CODE_QUALITY.md.new)") in capsys.readouterr().out
-    assert cq.read_bytes() == edited
+    got = capsys.readouterr().out
+    for rel in must_docs:
+        assert (f"skip: {rel} (differs from source — af init --upgrade stages "
+                f"{rel}.new)") in got, rel
+        assert (root / rel).read_bytes() == edits[rel], rel
     assert init.run_init(root, upgrade=True) == 0
     got = capsys.readouterr().out
-    assert (root / "docs" / "CODE_QUALITY.md.new").read_bytes() \
-        == init.managed_body(managed_src("docs/CODE_QUALITY.md"))
-    assert cq.read_bytes() == edited
-    assert "diff docs/CODE_QUALITY.md docs/CODE_QUALITY.md.new" in got
-    for rel in init.MANAGED_DOCS[1:]:
-        assert not (root / (rel + ".new")).exists(), rel
+    for rel in must_docs:
+        assert (root / (rel + ".new")).read_bytes() == init.managed_body(managed_src(rel)), rel
+        assert (root / rel).read_bytes() == edits[rel], rel
+        assert f"diff {rel} {rel}.new" in got, rel
     assert not list((root / "docs" / "lenses").glob("*.new"))
+    assert not (root / "docs" / "ANTIPATTERNS.md.new").exists()
+    cq, edited = root / "docs" / "CODE_QUALITY.md", edits["docs/CODE_QUALITY.md"]
 
     # gate half (r1 C4): the adoption range and a post-adoption edit of a managed doc
     # both pass strict — the footprint exemption reads init.DOC_FOOTPRINT
-    (root / "docs" / "CODE_QUALITY.md.new").unlink()
+    for rel in must_docs:
+        (root / (rel + ".new")).unlink()
     a = commit_all(root, "A: adopt af")
     assert gate.run_gate(root, f"{_x}...{a}", strict=True) == []
     cq.write_bytes(edited + b"more\n")
@@ -503,7 +531,9 @@ def test_seeded_docs(tmp_path, capsys):
         f"## {n}. Rule {n}\n\nbody {n}\n\n" for n in (8, 9, 10)).rstrip("\n") + "\n"
 
     seeds = sorted((root / "docs" / "lenses").glob("*.md"))
-    assert [p.name for p in seeds] == [p.name for p in starters]
+    # the oracle is the repo's own docs/lenses/ listing, not the helper the seeder uses
+    assert [p.name for p in seeds] == [p.name for p in starters] \
+        == sorted(p.name for p in (REPO / "docs" / "lenses").glob("*.md"))
     catalog = lens_catalog()
     filled = []
     for src in starters:
@@ -571,7 +601,10 @@ def test_claude_block_routes_by_intent(tmp_path, capsys):
     block = init.CLAUDE_BLOCK
     lines = block.splitlines()
     assert block.count("\n") == 5 and len(lines) == 5 and init.MARKER in lines[0]
-    for pin in ("in-progress", "/af:build F-NNN", "/af:spec first", "(evolve)",
+    for pin in ("an in-progress feature → continue its build with /af:build F-NNN;",
+                "a queued feature → /af:build F-NNN;",
+                "a new capability → /af:spec first;",
+                "a fix inside a shipped feature's owns → /af:spec F-NNN (evolve) then /af:build",
                 "never a bare edit"):
         assert pin in block, pin
     names = set(re.findall(r"/af:([a-z-]+)", block))
