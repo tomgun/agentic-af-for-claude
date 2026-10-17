@@ -856,3 +856,17 @@
   2026-10-16 and re-verifies every Opus-produced commit and merge since f7498b2 with
   fresh-context auditors, one per feature body; fixes land one PR per owning feature (the
   2026-10-03 precedent).
+- 2026-10-17 [decision] Groom after F-005 (PRs #80 and #81, shipped at bbd4890, verifier match @
+  93a0ed1 on Fable after the Opus window f7498b2..a889436): milestone item (2) struck from ## Ideas
+  as delivered, so the worktree-per-session rule (item 3) now heads the list. Intake of the three
+  Ideas lines the F-005 plan deferred to this groom (§Commits step 4: the `_run_test_once` and
+  trace-note deletions as one F-020 evolution, formal `af init` scaffolding `VISION_SKEL` as
+  another, the ANTIPATTERNS 4/6 rationale pointers as an F-012/F-009 fix) plus the follow-ups
+  from F-005's Notes and the match review (fail-closed and naming gaps in init.py, test
+  hardenings, the vendored lens manifest, the SECURITY_PRINCIPLES purpose line, F-002's
+  docs/checks.md row, F-023's SyntaxWarning, F-013's headless background-wait ceiling), placed
+  right after the milestone block in that order. The af.json per-role model map moved to the head
+  of the follow-ups: the human reiterated on 2026-10-17 ("don't use fable for mundane tasks")
+  after a Fable session let five subagents inherit the session model — LOG 2026-10-10 rule 3 binds
+  the main session's spawns too, and the map is the structural fix. Next: milestone item (3), the
+  worktree-per-session route text; the plugin.json 1.0.1 bump waits for the milestone's close.
