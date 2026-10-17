@@ -46,6 +46,7 @@ plan itself in round 2).
 - 2026-09-01 [Decision] R2 widened from four to five required panel inputs — docs/ARCHITECTURE_PRINCIPLES.md added by F-016, coordinated cross-feature edit, tests updated in the same diff.
 - 2026-09-23 [Decision] R4 generalised in place — the two-round cap became F-022's consensus loop (default 3 rounds, ceiling 5, convergence test, outcome line); R4 keeps the ## Review contract, its test node renamed test_review_section_contract, coordinated cross-feature edit (F-016 precedent), tests updated in the same diff.
 - 2026-09-26 [Decision] R5 rewritten in place — `--panel <personas>` retired (decided at F-023's plan, 2026-09-24; it never fired, so its 2026-08-24 activation proof never came due) in favour of specialist reviewers selected by the feature file's `lenses:` field (F-023); the router, skill and docs/workflow.md are swept of the flag, the test node renamed test_specialists_join_default_panel with its persona pins removed and the budget-delta assertion kept; coordinated cross-feature edit (F-016/F-022 precedent), tests updated in the same diff.
+- 2026-10-17 [Discovered] Coordinated F-012 edit (2026-10-17): commands/plan.md gained the pinned Worktree rule line after its route paragraph; pinned full-line identical across the six committing commands by tests/test_build_command.py::test_worktree_per_session_route; rationale in product/plans/F-012-plan.md
 
 ## Acceptance review
 
