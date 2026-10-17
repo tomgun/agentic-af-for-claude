@@ -1,7 +1,7 @@
 ---
 id: F-012
 title: Build & verify-fix loop (/af:build)
-status: shipped
+status: in-progress
 parent: null
 blocked: null
 personas: [maintainer]
@@ -76,6 +76,8 @@ bounded verify-fix loop with zero custom engine code — the platform's subagent
 - 2026-10-17 [Discovered] The rule's resume clause enters a found worktree whoever created it, and no git fact shows whether that worktree's prior session is still open — so resume assumes the prior route's session has ended (stated in the line). The agent-caused variant of the shared-HEAD incident (a fresh /af:done session entering a worktree whose build session is still live) is therefore sequenced, not prevented: the checkpoint's resume leg runs only after the build session has exited (plan-review r2C4).
 - 2026-10-17 [Discovered] Wall state during this evolution: ./bin/af check --all --strict is RED from the spec commit ef9242f through the plan commit — check_tests runs a shipped feature's test: nodes and R6's node tests/test_build_command.py::test_worktree_per_session_route does not exist until the first build commit — and green from that commit on; the build's green-baseline precondition is read as 'red only on R6's absent node', any other red stops (plan §Tests, review r2C7; the same reading F-005's 2026-10-11 evolution build took).
 - 2026-10-17 [Discovered] follow-up for F-012: three deferrals of the 2026-10-17 worktree-rule plan, each one clause the cap round refused to add untested — (1) cross-machine resume: a teammate's session or a fresh clone sees the feature's branch only as origin/worktree-<name>, which the lookup does not match, so it forks a second branch (fix: one --track clause; plan-review r2A4); (2) squash- and rebase-merged leftovers are not ancestors of the base, so the merged stop does not detect them and the resume clause re-enters them in a repo that squash-merges (labelled in the line and docs/workflow.md; the human removes them by hand; r3A2/r3C4); (3) a contributor's branch left by gh pr checkout under a feature's branch name is adopted by the found-branch clause and its hooks run on the first commit (accepted threat in the plan's security self-report; fix: an author check over git log <base>..<branch>; r3-security-1). Ideas lines at the first groom after this evolution merges.
+- 2026-10-17 [Discovered] Plan D9 rename done 2026-10-17 from the main checkout, after plan commit 3d461af and before any push: branch worktree-f-012-worktree-rule renamed to worktree-f-012-build-verify-loop and its worktree moved from .claude/worktrees/f-012-worktree-rule to .claude/worktrees/f-012-build-verify-loop (branch rename + worktree move), so the build's branch carries the rule's deterministic name; no remote branch orphaned, the PR opens from the renamed branch.
+- 2026-10-17 [Discovered] follow-up for F-012: interview-mode naming corner - specgen writes F-NNN.md with no slug when a title slugs to empty, while the rule line spells the name as f- + number + -<slug>; the primary clause (the basename af spec new will write) gives f-nnn, the spelled form a trailing dash the name-class stop allows; untested, seen at build unit 1 (2026-10-17).
 
 ## Acceptance review
 

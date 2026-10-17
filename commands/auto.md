@@ -9,6 +9,8 @@ successes). Honest label: no `Rn` covers the default specifically — this is
 best-effort until first real use, the same label `/af:build`'s no-arg mode
 carries.
 
+Worktree rule: before any write — `git fetch origin` first (a failed fetch: stop and ask); `<base>` = the remote's default branch (`git symbolic-ref --short refs/remotes/origin/HEAD`, `origin/main` when unset); `<name>` = the feature file's basename without `.md`, lowercased (interview-mode `/af:spec`: the basename `af spec new` will write — `f-` + the zero-padded next number + `-<slug>`, `<slug>` = `re.sub(r"[^a-z0-9]+", "-", data["title"].lower()).strip("-")` exactly as `af_lib/specgen.py` derives it, e.g. `f-026-my-title`; groom: `groom/<slug>`, the groom's topic chosen before the fetch, e.g. `groom/post-f-012`; discovery-phase `/af:build "<task>"`: `proto-<slug>`; `/af:auto`: applied at loop step 1 per attempt, never before); `<name>` outside `[a-z0-9-]` after an optional `groom/` → stop and ask; the feature's branch is `worktree-<name>` when it exists, else `<name>`; merged = `git merge-base --is-ancestor <branch> <base>` exits 0 (1 = not merged; any other exit → stop and ask; squash- and rebase-merged leftovers are not detected — remove them by hand); `git rev-parse --abbrev-ref HEAD` already that branch and not merged → continue; that branch merged, or with no commits of its own → stop: remove it first (`af status` lists a worktree as `removable:`; a branch with no worktree: `git branch -d <branch>`; a dirty worktree is never force-removed); a worktree on that branch in `git worktree list` → EnterWorktree that path (resume assumes the prior route's session has ended); that branch with no worktree → `git worktree add .claude/worktrees/<name> <branch>`, then EnterWorktree that path; no such branch, in the main checkout (`git rev-parse --path-format=absolute --git-dir --git-common-dir` prints the same path twice) → EnterWorktree named `<name>` (branch `worktree-<name>`, based on the fetched `<base>`); no such branch, in a linked worktree → stop: exit this worktree first; no EnterWorktree tool (CI mode, a runner's fresh clone) → `git switch -c <name>` in place; never at SessionStart.
+
 Preconditions (state-based, before the loop starts):
 
 1. `gh --version` succeeds AND `gh auth status` succeeds — PR creation is
@@ -24,7 +26,8 @@ report always names how many features shipped-and-PR'd and why it stopped
 if early):
 
 1. `id = ./bin/af backlog next` — empty queue or a dead entry at/above the
-   answer → STOP, relay the backend's message verbatim, done.
+   answer → STOP, relay the backend's message verbatim, done. An `id` read
+   → then the worktree rule above with `<name>` from `<id>`'s file.
 2. Read `product/features/<id>-*.md` frontmatter. `blocked` is not null →
    skip, surfaced: print `id` and the `blocked` text verbatim to the run
    report, skip, surfaced, STOP THE RUN (never reorder past it to reach a
@@ -84,6 +87,10 @@ if early):
    review + merge next"). This attempt counts as a success; continue the
    loop — `af backlog next` now returns a different id since `<id>` left
    `backlog`.
+
+Attempt end: ExitWorktree with `keep` (the next attempt's EnterWorktree
+refuses while one is active); a STOP THE RUN leaves the worktree as evidence
+beside the branch and draft PR.
 
 ### Autonomous commit approval
 

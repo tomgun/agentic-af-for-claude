@@ -8,6 +8,8 @@ status is `in-progress` (backlog = not built yet, shipped = already done —
 stop and say which), and the working tree is CLEAN (`git status --porcelain`
 empty) — a dirty tree makes reviewed-sha a lie.
 
+Worktree rule: before any write — `git fetch origin` first (a failed fetch: stop and ask); `<base>` = the remote's default branch (`git symbolic-ref --short refs/remotes/origin/HEAD`, `origin/main` when unset); `<name>` = the feature file's basename without `.md`, lowercased (interview-mode `/af:spec`: the basename `af spec new` will write — `f-` + the zero-padded next number + `-<slug>`, `<slug>` = `re.sub(r"[^a-z0-9]+", "-", data["title"].lower()).strip("-")` exactly as `af_lib/specgen.py` derives it, e.g. `f-026-my-title`; groom: `groom/<slug>`, the groom's topic chosen before the fetch, e.g. `groom/post-f-012`; discovery-phase `/af:build "<task>"`: `proto-<slug>`; `/af:auto`: applied at loop step 1 per attempt, never before); `<name>` outside `[a-z0-9-]` after an optional `groom/` → stop and ask; the feature's branch is `worktree-<name>` when it exists, else `<name>`; merged = `git merge-base --is-ancestor <branch> <base>` exits 0 (1 = not merged; any other exit → stop and ask; squash- and rebase-merged leftovers are not detected — remove them by hand); `git rev-parse --abbrev-ref HEAD` already that branch and not merged → continue; that branch merged, or with no commits of its own → stop: remove it first (`af status` lists a worktree as `removable:`; a branch with no worktree: `git branch -d <branch>`; a dirty worktree is never force-removed); a worktree on that branch in `git worktree list` → EnterWorktree that path (resume assumes the prior route's session has ended); that branch with no worktree → `git worktree add .claude/worktrees/<name> <branch>`, then EnterWorktree that path; no such branch, in the main checkout (`git rev-parse --path-format=absolute --git-dir --git-common-dir` prints the same path twice) → EnterWorktree named `<name>` (branch `worktree-<name>`, based on the fetched `<base>`); no such branch, in a linked worktree → stop: exit this worktree first; no EnterWorktree tool (CI mode, a runner's fresh clone) → `git switch -c <name>` in place; never at SessionStart.
+
 1. `./bin/af check --all --strict` — the deterministic checks AND the
    feature's requirement tests in one command. ANY finding → relay VERBATIM
    and STOP: no verifier spawn, no flip, no fix loop here — fixing is
@@ -94,6 +96,8 @@ preview; the wall is the PR's CI run, which precondition (a) guarantees
 carries the gate. Close with `next: /af:build <top of queue> or /af:auto N
 over the hardening queue (N = how many features to run — commands/auto.md);
 finish with ./bin/af init --graduate when af status shows open 0`.
+
+Worktree exit: after this route's final push (and the PR open, if this route opened it), ExitWorktree with `keep` — the worktree and its pushed branch stay until the human merges, when `af status` lists the worktree as `removable:` and the human removes it; `remove` would delete the local branch and refuses unmerged commits; the next EnterWorktree needs this exit first.
 
 Hard lines:
 - The session NEVER writes or edits `verdict:` or `reviewed-sha:` — the

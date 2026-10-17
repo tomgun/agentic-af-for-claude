@@ -1,4 +1,4 @@
-"""F-012 R1-R5: the /af:build surfaces. Every node is a labeled content
+"""F-012 R1-R6: the /af:build surfaces. Every node is a labeled content
 TRIPWIRE (the F-009/F-011 pattern): it pins that the instructions exist and
 stay — never that a session obeys them. /af:build ships zero backend code:
 firing is the activation checkpoint's; merge-time enforcement is F-003's
@@ -237,3 +237,115 @@ def test_discovery_route_outside_pinned_contract():
     assert "Discovery substitution" not in template()
     assert len([ln for ln in SKILL.splitlines()
                 if ln.lstrip().startswith("- ") and "docs/CODE_QUALITY.md" in ln]) == 10
+
+
+ROUTES = ("spec", "plan", "build", "done", "groom", "auto")
+# each route's first step or precondition list: the rule fires before it
+NEXT_ANCHOR = {"spec": "1. Bare", "plan": "1. `F-NNN`",
+               "build": "Discovery route", "done": "1. `./bin/af check",
+               "groom": "1. `./bin/af backlog sweep`",
+               "auto": "Preconditions (state-based"}
+SLUG_EXPR = 're.sub(r"[^a-z0-9]+", "-", data["title"].lower()).strip("-")'
+
+
+def read(rel):
+    return (REPO / rel).read_text(encoding="utf-8")
+
+
+def between(text, start_prefix, end_prefix):
+    """Lines from the first starting with start_prefix up to (excluding) the
+    next starting with end_prefix."""
+    lines = text.splitlines()
+    i = next(n for n, ln in enumerate(lines) if ln.startswith(start_prefix))
+    j = next(n for n in range(i + 1, len(lines))
+             if lines[n].startswith(end_prefix))
+    return "\n".join(lines[i:j])
+
+
+def test_worktree_per_session_route():
+    # R6: one rule line, full-line identical in the six committing routes,
+    # its clauses in decision order, placed before each route's first step;
+    # one exit line in /af:done and /af:groom; /af:auto per attempt; never a
+    # hook. Content TRIPWIRES — they pin that the instruction exists and
+    # stays, never that a session obeys it (that is the activation
+    # checkpoint's). Breaks seen red: rule dropped from groom.md; one word
+    # reworded in plan.md's copy; create clause moved ahead of the lookup;
+    # name-class stop deleted; already-here clause deleted; `keep` → `remove`
+    # in done.md; exit line moved up in groom.md; rule below Discovery route
+    # in build.md; hooks.json naming EnterWorktree; step 1 reverted to v1;
+    # Attempt end deleted from auto.md; the contributor-PR clause dropped
+    # from docs/workflow.md; specgen.py's slug regex changed.
+    texts = {r: read(f"commands/{r}.md") for r in ROUTES}
+    rules = {r: pinned(t, "Worktree rule:") for r, t in texts.items()}
+    rule = rules["build"]
+    assert all(line == rule for line in rules.values()), rules
+    for literal in ("before any write", "git fetch origin", "stop and ask",
+                    "refs/remotes/origin/HEAD", '.strip("-")', "[a-z0-9-]",
+                    "proto-", "applied at loop step 1",
+                    "`worktree-<name>` when it exists, else `<name>`",
+                    "--is-ancestor", "any other exit → stop and ask", "squash-",
+                    "--abbrev-ref HEAD", "and not merged → continue",
+                    "no commits of its own → stop: remove it first",
+                    "removable:", "git branch -d",
+                    "never force-removed", "git worktree list",
+                    "EnterWorktree that path",
+                    "prior route's session has ended",
+                    "git worktree add .claude/worktrees/<name>",
+                    "--path-format=absolute --git-dir --git-common-dir",
+                    "EnterWorktree named",
+                    "→ stop: exit this worktree first",
+                    "git switch -c <name>", "groom/<slug>",
+                    "never at SessionStart"):
+        assert literal in rule, literal
+    order = [rule.index(c) for c in (
+        "git fetch origin", "refs/remotes/origin/HEAD", "[a-z0-9-]",
+        "when it exists, else", "--is-ancestor", "--abbrev-ref HEAD",
+        "no commits of its own", "git worktree list", "git worktree add",
+        "EnterWorktree named", "git switch -c <name>")]
+    assert order == sorted(order), order
+
+    for route, text in texts.items():
+        anchor = NEXT_ANCHOR[route]
+        assert text.index(rule) < text.index(anchor), (route, anchor)
+
+    exits = {r: pinned(texts[r], "Worktree exit:") for r in ("done", "groom")}
+    assert exits["done"] == exits["groom"], exits
+    exit_line = exits["done"]
+    for literal in ("ExitWorktree", "`keep`", "removable:", "final push"):
+        assert literal in exit_line, literal
+    for route in ("done", "groom"):
+        lines = texts[route].splitlines()
+        before = [ln for ln in lines[:lines.index("Hard lines:")] if ln.strip()]
+        assert before[-1] == exit_line, (route, before[-1])
+
+    hook_files = sorted(p for p in (REPO / "hooks").iterdir() if p.is_file())
+    assert {p.name for p in hook_files} >= {
+        "session_start.sh", "pretool_guard.sh", "hooks.json"}, hook_files
+    for p in hook_files:
+        assert "EnterWorktree" not in p.read_text(encoding="utf-8"), p.name
+
+    step1 = ws(between(texts["build"], "1. Branch (R2)", "2. "))
+    for literal in ("worktree-<name>", "git switch -c <name>",
+                    "the worktree rule was skipped"):
+        assert literal in step1, literal
+
+    auto = texts["auto"]
+    assert "then the worktree rule above" in ws(
+        between(auto, "1. `id = ./bin/af backlog next`", "2. "))
+    assert "Attempt end: ExitWorktree" in ws(
+        between(auto, "Loop, for `i`", "### Autonomous commit approval"))
+
+    section = between(read("docs/workflow.md"),
+                      "## The worktree rule (F-012 R6)",
+                      "## The self-hosting ratchet")
+    assert pinned(section, "Worktree rule:") == rule
+    assert pinned(section, "Worktree exit:") == exit_line
+    for literal in ("--plugin-dir", "never a contributor's PR",
+                    "hooks: not wired", "detects merge-commit merges only"):
+        assert literal in ws(section), literal
+
+    assert SLUG_EXPR in read("af_lib/specgen.py")
+    assert SLUG_EXPR in rule
+    # the repo's own pinned literal, evaluated so the rule's example holds
+    assert eval(SLUG_EXPR, {"re": re},
+                {"data": {"title": "My Title: v2!"}}) == "my-title-v2"
