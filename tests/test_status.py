@@ -840,7 +840,7 @@ def test_last_line(tmp_path, monkeypatch):
     for subject, tail in (("x" * 60, "x" * 60), ("y" * 61, "y" * 59 + "…"),
                           ("z" * 70, "z" * 59 + "…"), ("bad\x1bsubject", "badsubject")):
         commit(root, subject, "--allow-empty")
-        head = status._head_line(root)
+        head = status._head_line(status._head(root))
         assert head.endswith(f": {tail}") and "\x1b" not in head
     (root / "product" / "af.json").write_text('{"phase": "discovery"}\n', encoding="utf-8")
     disc = status.build_status(root).splitlines()[0]
@@ -848,7 +848,7 @@ def test_last_line(tmp_path, monkeypatch):
     unborn = tmp_path / "unborn"
     unborn.mkdir()
     git(unborn, "init", "-q", "-b", "main")
-    assert status._head_line(unborn) == "af status @ (no git)"
+    assert status._head_line(None) == "af status @ (no git)"
     # no repository at all (not merely no commit): the ceiling stops discovery at tmp_path
     monkeypatch.setenv("GIT_CEILING_DIRECTORIES", str(tmp_path))
     plain = mini_repo(tmp_path / "plain", {"product/features/F-100.md": feat("F-100", "backlog")})
@@ -945,7 +945,7 @@ def test_queue_empty_hint(tmp_path, monkeypatch):
 def test_open_for_you_count_and_explainer(tmp_path, monkeypatch):
     # R10: the discovery heading counts open ITEMS (not plans) and one explainer
     # of the strike-to-answer mechanic closes the group; zero open renders no group
-    monkeypatch.setattr(status, "_ci_line", lambda root: "CI      stubbed")  # no gh spawn
+    monkeypatch.setattr(status, "_ci", lambda root: ("unknown", "CI      stubbed"))  # no gh spawn
     def proto(slug, open_lines):
         return f"# Proto-plan: {slug}\n## Task\nt\n## Open\n{open_lines}"
     root = repo(tmp_path, {"product/af.json": '{"phase": "discovery"}\n',

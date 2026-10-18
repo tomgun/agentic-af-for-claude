@@ -1,7 +1,7 @@
-"""`af status` (F-004): the derived, zero-state dashboard. Everything is
-computed live from frontmatter + plan files + git + (optionally) gh PRs;
-nothing is ever written. Fail-soft lives in the CLI status handler, not here
-(dashboard reports, gates block). Output contract: docs/status.md."""
+"""`af status` (F-004): the derived dashboard — one derivation from frontmatter,
+plans, git and gh; rendered long for the agent's context or brief for the human's
+message. Nothing is ever written. Fail-soft lives in the CLI status handler, not
+here (dashboard reports, gates block). Output contract: docs/status.md."""
 from __future__ import annotations
 
 import json
@@ -9,6 +9,7 @@ import os
 import re
 import subprocess
 import time
+from collections import namedtuple
 from pathlib import Path
 
 from af_lib import backlog, checks, init, spec
@@ -20,6 +21,11 @@ NO_BASE = "no main or master branch"  # honest limit: no config key for other de
 _DECISION_RE = re.compile(r"^- \d{4}-\d{2}-\d{2} ")
 _ANSWERED = ("~~", "[x]")  # struck or checked, after any list marker
 _REVIEW_RE = re.compile(r"^##\s+Review\s*$(.*?)(?=^##\s|\Z)", re.M | re.S)
+# the derived state both renders read; `phase` is set on both so a reader branches on it, never on the type
+Formal = namedtuple("Formal", "phase root features errors gh prs derived hardened records "
+                              "removable note doc kinds queue_top findings hooks head")
+Discovery = namedtuple("Discovery", "phase root plans wip ledger decisions ideas test_cmd "
+                                    "test_gap ci findings hooks head")
 
 
 def _git(root, *args) -> str:
@@ -37,16 +43,21 @@ def _age(ts, now=None) -> str:
             else f"{int(d // 86400)}d")
 
 
-def _head_line(root) -> str:
-    """`af status @ <branch> <sha> · last <age>: <subject>`; the fragment stays
-    inside the header so blocked lines still follow it directly (R2)."""
-    try:
-        branch = _git(root, "rev-parse", "--abbrev-ref", "HEAD")
-        sha, ts, subject = _git(root, "log", "-1", "--format=%h%x09%ct%x09%s").split("\t", 2)
-    except Exception:
+def _head(root) -> tuple:
+    """(branch, sha, committer ts, subject) of HEAD; raises when there is no commit to read."""
+    branch = _git(root, "rev-parse", "--abbrev-ref", "HEAD")
+    sha, ts, subject = _git(root, "log", "-1", "--format=%h%x09%ct%x09%s").split("\t", 2)
+    return branch, sha, int(ts), subject
+
+
+def _head_line(head) -> str:
+    """`af status @ <branch> <sha> · last <age>: <subject>` over `_head`'s tuple, None ->
+    (no git); the fragment stays inside the header so blocked lines still follow it (R2)."""
+    if head is None:
         return "af status @ (no git)"
+    branch, sha, ts, subject = head
     subject = _line(subject)
-    return (f"af status @ {branch} {sha} · last {_age(int(ts))}: "
+    return (f"af status @ {branch} {sha} · last {_age(ts)}: "
             + (subject if len(subject) <= 60 else subject[:59] + "…"))
 
 
@@ -160,7 +171,7 @@ def where(root, fid) -> tuple:
 
 
 def _gh_prs(root):
-    """The formal render's ONLY gh touchpoint (the discovery render has _ci_line). Open PRs as gh's --json dicts; None = unavailable
+    """The formal derivation's ONLY gh touchpoint (the discovery one has _ci). Open PRs as gh's --json dicts; None = unavailable
     (missing gh, nonzero exit, timeout, bad JSON). gh caps files at 100/PR."""
     try:
         proc = subprocess.run(
@@ -229,15 +240,19 @@ def _position(root, f, pr):
     return _plan_position(root, f.id), None
 
 
-def _queue_line(doc, kinds, features):
-    """First live ## Queue entry — parsing and grammar live in af_lib.backlog
+def _queue_top(doc, kinds):
+    """(id, title) of the first live ## Queue entry, or None — the one owner of the live top."""
+    return next(((e.id, e.title) for e, k in zip(doc.queue, kinds) if k == "live"), None)
+
+
+def _queue_line(doc, top, features):
+    """The live top — parsing and grammar live in af_lib.backlog
     (ONE parser, status only renders); empty vs missing-section are
     distinct, and an empty queue names what groom could queue (R8)."""
     if not doc.has_queue:
         return "queue: no ## Queue section in BACKLOG.md"
-    for e, k in zip(doc.queue, kinds):
-        if k == "live":
-            return f"queue top: {_line(e.id)} — {_line(e.title)}"
+    if top:
+        return f"queue top: {_line(top[0])} — {_line(top[1])}"
     # no live entry ⇒ no entry names a backlog feature (classify's definition), so all are unqueued
     unqueued = sorted(_line(f.id) for f in features if f.status == "backlog")
     parts = [f"unqueued {', '.join(unqueued[:3])}"
@@ -368,13 +383,14 @@ def _section_lines(path, heading) -> list:
     return out
 
 
-def _ci_line(root) -> str:
-    """Session-start PULL check on CI: render-only, never an exit code or build-route input."""
+def _ci(root) -> tuple:
+    """Session-start PULL check on CI -> (verdict word, dashboard row): render-only, never
+    an exit code or build-route input; the brief reads the word, never the row."""
     try:
         branch = _git(root, "rev-parse", "--abbrev-ref", "HEAD")
         head = _git(root, "rev-parse", "HEAD")
     except Exception:
-        return "CI      unknown (no commits yet)"
+        return "unknown", "CI      unknown (no commits yet)"
     branch = _line(branch)
     try:
         proc = subprocess.run(["gh", "run", "list", "--branch", branch, "--limit", "1",
@@ -382,18 +398,19 @@ def _ci_line(root) -> str:
                               cwd=str(root), capture_output=True, text=True,
                               timeout=GH_TIMEOUT)
     except FileNotFoundError:
-        return "CI      unknown (gh not installed)"
+        return "unknown", "CI      unknown (gh not installed)"
     except subprocess.TimeoutExpired:
-        return "CI      unknown (gh timed out)"
+        return "unknown", "CI      unknown (gh timed out)"
     if proc.returncode != 0:
-        return f"CI      unknown (gh exit {proc.returncode} — run gh auth status)"
+        return "unknown", f"CI      unknown (gh exit {proc.returncode} — run gh auth status)"
     runs = json.loads(proc.stdout)  # gh --json; garbage here degrades the dashboard, loudly
     if not isinstance(runs, list) or not runs or not isinstance(runs[0], dict):
-        return f"CI      no runs for {branch} (workflow runs on main pushes/PRs)"
+        return "no runs", f"CI      no runs for {branch} (workflow runs on main pushes/PRs)"
     run = runs[0]
     verdict = _line(run.get("conclusion") or run.get("status") or "unknown")
-    where = "HEAD" if run.get("headSha") == head else "behind: not HEAD"
-    return f"CI      last run on {branch}: {verdict} ({where}) → {_line(run.get('url', ''))}"
+    behind = run.get("headSha") != head
+    return (verdict + (" (behind)" if behind else ""), f"CI      last run on {branch}: {verdict} "
+            f"({'behind: not HEAD' if behind else 'HEAD'}) → {_line(run.get('url', ''))}")
 
 
 def _hooks_row(root) -> str:
@@ -405,28 +422,16 @@ def _hooks_row(root) -> str:
     return "Hooks   trace hook " + ("armed" if armed else "NOT armed → ./bin/af init --discovery")
 
 
-def _discovery_status(root) -> str:
-    """F-020 R3/R10: phase, recent work, WIP, open questions, the Untested ledger, trail, the
-    walls, how to graduate — never feature counts, queue or PRs (no features exist)."""
+def _discovery_derive(root, phase) -> Discovery:
     plans = _proto_plans(root)
     wip = _uncommitted(root)
-    groups = [[_head_line(root) + " — DISCOVERY phase",
-               "  no specs, no owns gates · walls: tests-pass CI + the trace check"]]
-    if plans:
-        groups.append(["Recent work"] + [f"  {d}  {_line(slug)}" for d, slug, _ in plans[:3]])
-    building = [f"  {d}  {_line(slug):<28} (uncommitted)" for d, slug, p in plans
-                if p.relative_to(root).as_posix() in wip]
-    if building:
-        groups.append(["WIP"] + building)
+    try:
+        head = _head(root)
+    except Exception:  # unborn HEAD or no repository: the header says (no git)
+        head = None
     ledger = {title: [f"  {_line(slug)}: {_line(q)}" for _, slug, p in plans
                       for q in _section_lines(p, heading)]
               for heading, title in (("## Open", "Open for you"), ("## Untested", "Untested"))}
-    open_for = ledger["Open for you"]
-    if open_for:
-        groups.append([f"Open for you ({len(open_for)})"] + open_for + [
-            "  (answer: strike, check, or remove the line in the commit that resolves it)"])
-    if ledger["Untested"]:
-        groups.append(["Untested"] + ledger["Untested"])
     log = Path(root) / checks.LOG_PATH
     decisions = sum(1 for ln in log.read_text(encoding="utf-8", errors="replace").splitlines()
                     if _DECISION_RE.match(ln)) if log.is_file() else 0
@@ -435,39 +440,80 @@ def _discovery_status(root) -> str:
                 else "unset → ./bin/af init --discovery --test CMD"
                 if test_cmd == init.PLACEHOLDER_TEST else None)
     findings, _ = checks.run_checks(root, mode="fast")
-    block = [f"Trail   proto-plans {len(plans)} · decisions {decisions} · ideas "
-             f"{len(backlog.parse(root).ideas)} · open {len(ledger['Open for you'])} · "
-             f"untested {len(ledger['Untested'])}",
-             f"CI      test command {test_gap}" if test_gap else _ci_line(root),
-             "Test    " + (test_gap or _line(test_cmd)), _hooks_row(root),
-             f"Checks  {len(findings)} finding(s)" if findings else "Checks  ok"]
-    block += [f"  {f.check}: {_line(checks._rel(f.path, root))}: {_line(f.message)}"
-              for f in findings[:3]]
+    ideas = len(backlog.parse(root).ideas)
+    ci = ("no test command", f"CI      test command {test_gap}") if test_gap else _ci(root)
+    return Discovery(phase, root, plans, wip, ledger, decisions, ideas, test_cmd, test_gap,
+                     ci, findings, _hooks_row(root), head)
+
+
+def _discovery_render(s) -> str:
+    """F-020 R3/R10: phase, recent work, WIP, open questions, the Untested ledger, trail, the
+    walls, how to graduate — never feature counts, queue or PRs (no features exist)."""
+    groups = [[_head_line(s.head) + " — DISCOVERY phase",
+               "  no specs, no owns gates · walls: tests-pass CI + the trace check"]]
+    if s.plans:
+        groups.append(["Recent work"] + [f"  {d}  {_line(slug)}" for d, slug, _ in s.plans[:3]])
+    building = [f"  {d}  {_line(slug):<28} (uncommitted)" for d, slug, p in s.plans
+                if p.relative_to(s.root).as_posix() in s.wip]
+    if building:
+        groups.append(["WIP"] + building)
+    open_for = s.ledger["Open for you"]
+    if open_for:
+        groups.append([f"Open for you ({len(open_for)})"] + open_for + [
+            "  (answer: strike, check, or remove the line in the commit that resolves it)"])
+    if s.ledger["Untested"]:
+        groups.append(["Untested"] + s.ledger["Untested"])
+    block = [f"Trail   proto-plans {len(s.plans)} · decisions {s.decisions} · ideas "
+             f"{s.ideas} · open {len(open_for)} · untested {len(s.ledger['Untested'])}",
+             s.ci[1], "Test    " + (s.test_gap or _line(s.test_cmd)), s.hooks,
+             f"Checks  {len(s.findings)} finding(s)" if s.findings else "Checks  ok"]
+    block += [f"  {f.check}: {_line(checks._rel(f.path, s.root))}: {_line(f.message)}"
+              for f in s.findings[:3]]
     groups += [block, [f"Graduate when ready: {init.GRADUATE_CMD}"]]
     return "\n\n".join("\n".join(g) for g in groups)
 
 
-def build_status(root, verbose=False) -> str:
+def derive(root):
+    """Every read the dashboard makes, once: frontmatter, plans, git, gh, BACKLOG, checks."""
     root = Path(root)
     phase = init.read_phase(root)
     if phase == "discovery":
-        return _discovery_status(root)
+        return _discovery_derive(root, phase)
     features, errors = spec.load_features(root)
     gh = _gh_prs(root)
     # a PR is a dict with a number, checked once here: nothing else can attribute or list
     prs = [pr for pr in gh or [] if isinstance(pr, dict) and isinstance(pr.get("number"), int)]
     attributed = _attribute(root, features, prs)
     derived = [(f,) + _position(root, f, attributed.get(f.path)) for f in features]
+    try:
+        head = _head(root)
+    except Exception:  # unborn HEAD or no repository: the header says (no git)
+        head = None
+    hardened = _hardened_line(root, features) if phase == "graduating" else None
+    records, removable, note = _refs(root)
+    doc = backlog.parse(root)
+    kinds = backlog.classify(doc, features)
+    findings, _ = checks.run_checks(root, mode="fast")
+    return Formal(phase, root, features, errors, gh, prs, derived, hardened, records,
+                  removable, note, doc, kinds, _queue_top(doc, kinds), findings,
+                  _hooks_line(root, features), head)
+
+
+def render(s, verbose=False) -> str:
+    """The long dashboard over derive's state; reads nothing."""
+    if s.phase == "discovery":
+        return _discovery_render(s)
+    phase, features, derived = s.phase, s.features, s.derived
 
     def ids(pos):
         return [_line(f.id) for f, p, _ in derived if p == pos]
 
     # the formal render is a superset: INVALID af.json is routed here (strict) but
     # announced, never silent; graduating is announced and leads with its debt
-    out = [_head_line(root) + (" — phase: INVALID af.json" if phase is init.INVALID
-                               else " — GRADUATING phase" if phase == "graduating" else "")]
-    if phase == "graduating":
-        out.append(_hardened_line(root, features))
+    out = [_head_line(s.head) + (" — phase: INVALID af.json" if phase is init.INVALID
+                                 else " — GRADUATING phase" if phase == "graduating" else "")]
+    if s.hardened is not None:
+        out.append(s.hardened)
     blocked = [f for f, p, _ in derived if p == "awaiting-human"]
     if blocked:
         out.append(f"blocked ({len(blocked)}):")
@@ -483,8 +529,8 @@ def build_status(root, verbose=False) -> str:
                   for pos in ("planned", "plan-approved") if ids(pos)]
     if plan_parts:
         out.append(" · ".join(plan_parts))
-    records, removable, note = _refs(root)
-    elsewhere = [r for r in records if r[1] in ACTIVE]
+    removable, note = s.removable, s.note
+    elsewhere = [r for r in s.records if r[1] in ACTIVE]
     if elsewhere or (note and note != NO_BASE):  # a trunk-default repo gets no line, --where says why
         frags = [_ref_fragment(r) for r in elsewhere[:3]]
         if len(elsewhere) > 3:
@@ -496,26 +542,23 @@ def build_status(root, verbose=False) -> str:
         out.append(f"removable ({len(removable)}): " + " · ".join(
             f"{_line(p)} — git worktree remove {_line(p)}" for p in removable))
     out.append(" · ".join(
-        f"{s} {sum(1 for f in features if f.status == s)}" for s in spec.STATUSES))
-    doc = backlog.parse(root)
-    kinds = backlog.classify(doc, features)
-    out.append(_queue_line(doc, kinds, features))
-    health = _health_line(doc, kinds)
+        f"{st} {sum(1 for f in features if f.status == st)}" for st in spec.STATUSES))
+    out.append(_queue_line(s.doc, s.queue_top, features))
+    health = _health_line(s.doc, s.kinds)
     if health:
         out.append(health)
-    findings, _ = checks.run_checks(root, mode="fast")
-    if findings:
-        out.append(f"checks: {len(findings)} finding(s)")
-        out += [f"  {f.check}: {_line(checks._rel(f.path, root))}: {_line(f.message)}"
-                for f in (findings if verbose else findings[:3])]
+    if s.findings:
+        out.append(f"checks: {len(s.findings)} finding(s)")
+        out += [f"  {f.check}: {_line(checks._rel(f.path, s.root))}: {_line(f.message)}"
+                for f in (s.findings if verbose else s.findings[:3])]
     else:
         out.append("checks: ok")
-    out.append(_hooks_line(root, features))
-    if gh is None:
+    out.append(s.hooks)
+    if s.gh is None:
         out.append("prs: unavailable")
-    if errors:
-        out.append(f"unparseable ({len(errors)}):")
-        out += [f"  {_line(checks._rel(e.path, root))}: {_line(e.message)}" for e in errors]
+    if s.errors:
+        out.append(f"unparseable ({len(s.errors)}):")
+        out += [f"  {_line(checks._rel(e.path, s.root))}: {_line(e.message)}" for e in s.errors]
     if verbose:
         out.append(f"features ({len(features)}):")
         pos = {id(f): p for f, p, _ in derived}
@@ -527,9 +570,13 @@ def build_status(root, verbose=False) -> str:
                 out += [f"    {_feature_line(f, pos[id(f)])}" for f in fs]
         else:  # zero areas: flat view, so repos without areas see no grouping noise
             out += [f"  {_feature_line(f, p)}" for f, p, _ in derived]
-        if prs:
-            out.append(f"prs ({len(prs)}):")
-            out += [f"  #{_line(pr.get('number'))} {_line(pr.get('headRefName'))}" for pr in prs]
+        if s.prs:
+            out.append(f"prs ({len(s.prs)}):")
+            out += [f"  #{_line(pr.get('number'))} {_line(pr.get('headRefName'))}" for pr in s.prs]
     if phase == "graduating":  # last always: the command a session must never have to remember
         out.append(f"finish: {init.GRADUATE_CMD}")
     return "\n".join(out)
+
+
+def build_status(root, verbose=False) -> str:
+    return render(derive(root), verbose)
