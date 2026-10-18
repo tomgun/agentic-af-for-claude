@@ -40,6 +40,8 @@ order is `/af:groom`'s alone to change, never `/af:auto`'s to route around.
 The run report always names how many features shipped-and-PR'd and, on an
 early stop, why.
 
+`/af:auto` applies the worktree rule per attempt at loop step 1 and exits with `keep` at attempt end; CI mode takes the rule's own fallback (`git switch -c <name>` in place) — see "The worktree rule (F-012 R6)" in `docs/workflow.md`.
+
 `/af:plan`, `/af:build`, and `/af:done` run as the `planning`, `implementing`,
 and `completing` skills, **unmodified** — /af:auto never re-describes their
 internal mechanics (e.g. the implementer-spawn detail belongs to `/af:build`
