@@ -38,8 +38,10 @@ One run per session start (startup, `/clear`, resume, compact): from the repo ro
   `SessionStart:<source> says: …`): three lines — the state, the ONE command to paste
   next, and the loop's help line (graduate line in the discovery phase). Exact formats:
   [status.md, the SessionStart brief](status.md#the-sessionstart-brief-af-status---hook).
-  Whether the model also sees it is recorded here after the activation checkpoint:
-  _(pending — F-006 activation checkpoint)_. Every fragment on the three lines is
+  The model does not see it (activation checkpoint, 2026-10-18: a headless session loading
+  the build with `--plugin-dir`, Haiku 5.5 asked directly — Claude Code stored the three
+  lines as a transcript `hook_system_message` entry and the model found no `af 1.0`,
+  `next:` or `help:` text outside the delimited block). Every fragment on the three lines is
   sanitized and the same text already sits in the delimited context, so the agent gains
   nothing it does not already hold either way.
 
