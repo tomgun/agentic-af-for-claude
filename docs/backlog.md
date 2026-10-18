@@ -12,7 +12,7 @@ BACKLOG.md writes — backend or judgment-shaped — ride only groom commits
 `/af:kickoff` proposes when it first populates the file (see the
 enforcement split below).
 
-`/af:groom` enters a worktree named `groom/<slug>` (branch `worktree-groom/<slug>`) before any write and exits with `keep` after the PR; the rule is in [workflow](workflow.md)'s "The worktree rule (F-012 R6)" section.
+`/af:groom` enters a worktree named `groom-<slug>` (branch `worktree-groom-<slug>`) before any write and exits with `keep` after the PR; the rule is in [workflow](workflow.md)'s "The worktree rule (F-012 R6)" section.
 
 ## Grammar
 

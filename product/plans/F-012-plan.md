@@ -59,6 +59,8 @@ joins the repo's `.gitignore` — EnterWorktree writes no `.git/info/exclude` en
 clone, so the main checkout's tree goes dirty after the first worktree (leg (a) platform
 fact); the line names the requirement and §D6 says why. §Commits 3(a) is re-run as two passes.
 
+REVISION 5 (CI red on PR #83, 2026-10-18): F-005's R9 sweep (`tests/test_init.py::test_no_plugin_root_doc_reads`) refuses a `docs/` path in a command that an adopter never receives, and REVISION 4's pointer "derived as docs/workflow.md's worktree section shows" was exactly that (ANTIPATTERNS 14) — the derivation is back in the line, compactly, and the ignore clause names `.gitignore` alone; §D1's cut trigger yields to the adopter constraint, so the doc's derivation paragraph stays as explanation and (h) keeps pinning it. The headless `/af:done` could not see this: its wall is `af check --all --strict` (the features' `test:` nodes), while CI also runs the full pytest suite — a `follow-up for F-011:` Notes line. The unsound flip (abdf5e9) was reverted (334da79) per the done route's post-flip rule and `/af:done` reruns at the fix commit.
+
 ## Goal
 
 Every committing route — `/af:spec`, `/af:plan`, `/af:build`, `/af:done`, `/af:groom`,
@@ -158,7 +160,7 @@ Exactly this line, unwrapped, as its own paragraph in each of `commands/spec.md`
 numbered step or precondition list — the point every route passes before a write:
 
 ```
-Worktree rule: before any write — `git fetch origin` first (a failed fetch: stop and ask); `<base>` = the remote's default branch (`git symbolic-ref --short refs/remotes/origin/HEAD`, `origin/main` when unset); `<name>` = the feature file's basename without `.md`, lowercased (interview-mode `/af:spec`: the basename `af spec new` will write, derived as docs/workflow.md's worktree section shows; groom: `groom/<slug>`, the groom's topic chosen before the fetch, e.g. `groom/post-f-012`; discovery-phase `/af:build "<task>"`: `proto-<slug>`; `/af:auto`: applied at loop step 1 per attempt, never before); `<name>` outside `[a-z0-9-]` after an optional `groom/` → stop and ask; the feature's branch is `worktree-<name>` when it exists, else `<name>`; merged = `git merge-base --is-ancestor <branch> <base>` exits 0 (1 = not merged; any other exit → stop and ask; squash- and rebase-merged leftovers are not detected — remove them by hand); `git rev-parse --abbrev-ref HEAD` already that branch and not merged → continue; that branch merged, or with no commits of its own: with a worktree in `git worktree list` → stop and ask (the human runs `git worktree remove <path>`; never force-removed, never removed by the session), without one → `git branch -d <branch>` (it refuses unmerged work; a refusal → stop and ask, never `-D`) and go on to create; a worktree on that branch in `git worktree list` → EnterWorktree that path (resume assumes the prior route's session has ended); that branch with no worktree → `git worktree add .claude/worktrees/<name> <branch>`, then EnterWorktree that path; no such branch, in the main checkout (`git rev-parse --path-format=absolute --git-dir --git-common-dir` prints the same path twice) → EnterWorktree named `<name>` (branch `worktree-<name>`, based on the fetched `<base>`; `.claude/worktrees/` must be ignored — this repo's `.gitignore` carries it); no such branch, in a linked worktree → stop: exit this worktree first; no EnterWorktree tool (CI mode, a runner's fresh clone) → `git switch -c <name>` in place; never at SessionStart.
+Worktree rule: before any write — `git fetch origin` first (a failed fetch: stop and ask); `<base>` = the remote's default branch (`git symbolic-ref --short refs/remotes/origin/HEAD`, `origin/main` when unset); `<name>` = the feature file's basename without `.md`, lowercased (interview-mode `/af:spec`: the basename `af spec new` will write — `f-` + the zero-padded next number + `-<slug>`, the title lowercased, each non-alphanumeric run replaced by `-`, leading and trailing `-` trimmed, e.g. `f-026-my-title`; groom: `groom-<slug>`, the groom's topic chosen before the fetch, e.g. `groom-post-f-012`; discovery-phase `/af:build "<task>"`: `proto-<slug>`; `/af:auto`: applied at loop step 1 per attempt, never before); `<name>` outside `[a-z0-9-]` → stop and ask; the feature's branch is `worktree-<name>` when it exists, else `<name>`; merged = `git merge-base --is-ancestor <branch> <base>` exits 0 (1 = not merged; any other exit → stop and ask; squash- and rebase-merged leftovers are not detected — remove them by hand); `git rev-parse --abbrev-ref HEAD` already that branch and not merged → continue; that branch merged, or with no commits of its own: with a worktree in `git worktree list` → stop and ask (the human runs `git worktree remove <path>`; never force-removed, never removed by the session), without one → `git branch -d <branch>` (it refuses unmerged work; a refusal → stop and ask, never `-D`) and go on to create; a worktree on that branch in `git worktree list` → EnterWorktree that path (resume assumes the prior route's session has ended); that branch with no worktree → `git worktree add .claude/worktrees/<name> <branch>`, then EnterWorktree that path; no such branch, in the main checkout (`git rev-parse --path-format=absolute --git-dir --git-common-dir` prints the same path twice) → EnterWorktree named `<name>` (branch `worktree-<name>`, based on the fetched `<base>`; `.claude/worktrees/` must be ignored — `.gitignore`); no such branch, in a linked worktree → stop: exit this worktree first; no EnterWorktree tool (CI mode, a runner's fresh clone) → `git switch -c <name>` in place; never at SessionStart.
 ```
 
 It is one line because it is one decision tree, and the place it fires is the only place the
@@ -218,7 +220,7 @@ current base, and a failed fetch is a stop-and-ask, never a silent base (this sa
 it with the HTTPS URL — a machine fact for the human, not route text). The character-class
 stop (r2-security-1) is the one fail-closed check every clause that puts `<name>` into a git
 command passes through; EnterWorktree's own validation is a second layer on the create
-clause only. `groom/<slug>` becomes branch `worktree-groom/<slug>` — a CHANGE from the
+clause only. `groom-<slug>` becomes branch `worktree-groom-<slug>` — a CHANGE from the
 `groom/<topic>` branches used so far (C8); the slug is the groom's topic, chosen by the
 session before the fetch so the name exists before the lookup (r3C8; e.g. `post-f-012`, the
 same word the groom PR title carries); nothing in `af_lib/`, `tests/`, `hooks/` keys on a
@@ -302,10 +304,10 @@ write`, `git fetch origin`, `stop and ask`, `refs/remotes/origin/HEAD`,
 `[a-z0-9-]`, `proto-`, `applied at loop step 1`, `worktree-<name>` when it exists, else
 `<name>``, `--is-ancestor`, `any other exit`, `squash-`, `--abbrev-ref HEAD`, `and not
 merged`, `no commits of its own: with a worktree`, `git branch -d`, `never force-removed`,
-`never removed by the session`, `with a worktree in \`git worktree list\` → stop and ask`, `without one → \`git branch -d <branch>\``, `a refusal → stop and ask, never \`-D\``, `(it refuses unmerged work; a refusal → stop and ask, never \`-D\`) and go on to create`, `must be
+`leading and trailing \`-\` trimmed`, `e.g. \`f-026-my-title\``, `never removed by the session`, `with a worktree in \`git worktree list\` → stop and ask`, `without one → \`git branch -d <branch>\``, `a refusal → stop and ask, never \`-D\``, `(it refuses unmerged work; a refusal → stop and ask, never \`-D\`) and go on to create`, `must be
 ignored`, `git worktree list`, `EnterWorktree that path`, `prior route's session has ended`, `git worktree
 add .claude/worktrees/<name>`, `--path-format=absolute --git-dir --git-common-dir`,
-`EnterWorktree named`, `exit this worktree first`, `git switch -c <name>`, `groom/<slug>`,
+`EnterWorktree named`, `exit this worktree first`, `git switch -c <name>`, `groom-<slug>`,
 `never at SessionStart`; and the ORDER (r2-testing-1, r3C2): `index("git fetch origin") <
 index("refs/remotes/origin/HEAD") < index("[a-z0-9-]") < index("when it exists, else") <
 index("--is-ancestor") < index("--abbrev-ref HEAD") < index("no commits of its own") <
@@ -386,7 +388,7 @@ never leave a contributor's PR checked out under a feature's branch name (`gh pr
 does this) — the worktree rule's resume clause adopts whatever branch carries the name". The
 `/af:build` row's "→ branch →" stays (it is the worktree's branch now; the section says so).
 `docs/backlog.md` (F-010) and `docs/autonomy.md` (F-013) gain one sentence each — groom
-enters `groom/<slug>` and exits `keep`; auto enters per attempt and CI mode takes the
+enters `groom-<slug>` and exits `keep`; auto enters per attempt and CI mode takes the
 fallback — pointing at the section: genuine documentation of their own route's behaviour
 (simplicity-2's "would not otherwise exist" is wrong for a doc that describes what the route
 does), the docs half of their co-change. No other doc names the rule; `docs/status.md`
@@ -493,8 +495,7 @@ would prefer the `worktree-` form anyway).
   -c`, and the session-side `git branch -d` on a bare merged branch — whose check is the
   class stop, then `--is-ancestor` exiting 0 with any other exit a stop, then `-d`'s own
   refusal of unmerged work, a refusal being a stop-and-ask and never `-D`) — control: the
-  line's own character-class stop (`[a-z0-9-]` after an optional
-  `groom/`, r2-security-1) before any git command, with EnterWorktree's name validation
+  line's own character-class stop (`[a-z0-9-]`, r2-security-1) before any git command, with EnterWorktree's name validation
   (letters, digits, dots, underscores, dashes, `/`-separated segments, ≤64) as a second
   layer on the create clause only. Controls: 3; with a hostile input run against them: 0
   (r2-security-2 — the class stop and the scope sentence are content pins, the tool's
@@ -577,7 +578,7 @@ would prefer the `worktree-` form anyway).
    (c) GROOM — a real `/af:groom` from the main checkout with `--plugin-dir` at the branch,
    on the mechanics alone with any real intake the human has that day (r2A7), its slug
    chosen before the fetch (`post-f-012`, r3C8) — PASS when the worktree is
-   `.claude/worktrees/groom/post-f-012` on `worktree-groom/post-f-012`, the groom PR is
+   `.claude/worktrees/groom-post-f-012` on `worktree-groom-post-f-012`, the groom PR is
    opened from it, and ExitWorktree `keep` follows; its PR is the ordinary groom PR (groom
    commits ride their own PR).
    (d) AUTO — not driven (empty queue); labelled best-effort in the feature Notes with the
@@ -605,7 +606,7 @@ round). Result: **not converged: blocker** (and contest); round 2 is the audit r
 | C5 | the checkpoint fires two routes and no exit; platform facts assumed (major) | accepted — §Commits 3: legs (a) create, (b) resume, (c) groom with exit, (d) auto labelled best-effort; every platform fact recorded as `[Discovered]` when observed |
 | C6 | the git-fact predicate does not implement "a branch this session did not create" for a shared linked worktree (major) | accepted as a label, fix (reword R6 or a branch-name check) rejected — §Scope: a human starting two sessions in one worktree chose to share it; named best-effort in the feature Notes; R6's intent holds under the state reading (§D1) |
 | C7 | slug notation gives `f-012-f-012-…`; NFRs missing (minor) | accepted — §D1: `<name>` = basename without `.md`, lowercased; `nfr-nnn-` falls out of it |
-| C8 | the groom convention claim is false (minor) | accepted — §D1: stated as a change to `worktree-groom/<slug>`; nothing keys on `groom/` (grep cited) |
+| C8 | the groom convention claim is false (minor) | accepted — §D1: stated as a change to `worktree-groom-<slug>`; nothing keys on `groom/` (grep cited) |
 | C9 | assertion (b) worded backwards (minor) | accepted — §D5 (b): "index LESS than" |
 | C10 | (d) pins an impossibility; retarget to settings.json/CLAUDE.md (minor) | finding accepted, fix rejected — §D5 (d): kept per A5 (additionalContext can instruct), widened to every `hooks/*` file (testing-4); settings.json is not a repo file; the CLAUDE.md block is F-005 R8's five lines |
 | C11 | the hooksPath caveat dropped (minor) | accepted — §D6 sentence |
@@ -704,7 +705,7 @@ Result: **converged**.
 | r3C5 | a merged sibling of the other branch form stops the route; "that branch" has no pinned referent (minor) | accepted — §D1 line: `worktree-<name>` when it exists, else `<name>`; the merged test on that branch only; (a) literal |
 | r3C6 | two of (e)'s literals are satisfied by the rule line itself (minor) | accepted — §D5 (e): the step-1 slice from `1. Branch (R2)` to `2. ` |
 | r3C7 | r2C3's row claims a break §D5 lacks (minor) | accepted — §D5: the already-here break added (thirteen); r2C3's row corrected |
-| r3C8 | the groom slug has no defined source (minor) | accepted — §D1 line: the groom's topic chosen before the fetch, e.g. `groom/post-f-012`; §Commits 3(c) names its slug up front |
+| r3C8 | the groom slug has no defined source (minor) | accepted — §D1 line: the groom's topic chosen before the fetch, e.g. `groom-post-f-012`; §Commits 3(c) names its slug up front |
 | r3C9 | the stop points a bare branch at a `removable:` line that will not appear (minor) | accepted — §D1 line: `git branch -d <branch>` for a branch with no worktree; §D6 |
 | r3A1 | withdraws r2C2: fix verified for merge-commit repos | closed |
 | r3A2 | the merged stop misses squash/rebase merges (major; = r3C4 ii) | accepted as a label — see r3C4; §Scope bullet, §D6 sentence, `follow-up for F-012:` Notes line |

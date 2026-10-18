@@ -288,6 +288,8 @@ def test_worktree_per_session_route():
     assert all(line == rule for line in rules.values()), rules
     for literal in ("before any write", "git fetch origin",
                     "(a failed fetch: stop and ask)", "the human runs",
+                    "leading and trailing `-` trimmed", "e.g. `f-026-my-title`",
+                    "`<name>` outside `[a-z0-9-]` → stop and ask",
                     "refs/remotes/origin/HEAD", "[a-z0-9-]",
                     "proto-", "applied at loop step 1",
                     "`worktree-<name>` when it exists, else `<name>`",
@@ -307,7 +309,7 @@ def test_worktree_per_session_route():
                     "--path-format=absolute --git-dir --git-common-dir",
                     "EnterWorktree named",
                     "→ stop: exit this worktree first",
-                    "git switch -c <name>", "groom/<slug>",
+                    "git switch -c <name>", "groom-<slug>",
                     "never at SessionStart"):
         assert literal in rule, literal
     order = [rule.index(c) for c in (
