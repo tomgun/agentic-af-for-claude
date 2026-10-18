@@ -59,7 +59,7 @@ joins the repo's `.gitignore` — EnterWorktree writes no `.git/info/exclude` en
 clone, so the main checkout's tree goes dirty after the first worktree (leg (a) platform
 fact); the line names the requirement and §D6 says why. §Commits 3(a) is re-run as two passes.
 
-REVISION 5 (CI red on PR #83, 2026-10-18): F-005's R9 sweep (`tests/test_init.py::test_no_plugin_root_doc_reads`) refuses a `docs/` path in a command that an adopter never receives, and REVISION 4's pointer "derived as docs/workflow.md's worktree section shows" was exactly that (ANTIPATTERNS 14) — the derivation is back in the line, compactly, and the ignore clause names `.gitignore` alone; §D1's cut trigger yields to the adopter constraint, so the doc's derivation paragraph stays as explanation and (h) keeps pinning it. The headless `/af:done` could not see this: its wall is `af check --all --strict` (the features' `test:` nodes), while CI also runs the full pytest suite — a `follow-up for F-011:` Notes line. The unsound flip (abdf5e9) was reverted (334da79) per the done route's post-flip rule and `/af:done` reruns at the fix commit.
+REVISION 5 (CI red on PR #83, 2026-10-18): F-005's R9 sweep (`tests/test_init.py::test_no_plugin_root_doc_reads`) refuses a `docs/` path in a command that an adopter never receives, and REVISION 4's pointer "derived as docs/workflow.md's worktree section shows" was exactly that (ANTIPATTERNS 14) — the derivation is back in the line, compactly, and the ignore clause names `.gitignore` alone; §D1's cut trigger yields to the adopter constraint, so the doc's derivation paragraph stays as explanation and (h) keeps pinning it. The headless `/af:done` could not see this: its wall is `af check --all --strict` (the features' `test:` nodes), while CI also runs the full pytest suite — a `follow-up for F-011:` Notes line. The unsound flip (abdf5e9) was reverted (334da79) per the done route's post-flip rule and `/af:done` reruns at the fix commit. The same PR's gate (`--gate origin/main...head`) then named two owners §D7 had missed — F-020 (commands/build.md, commands/spec.md) and F-024 (commands/done.md, commands/spec.md) own command files beside the five listed — so their tests halves ride the same `Sync-Waived: <owner> tests:` trailer and each gets the dated Coordinated-edit Notes line; the run-3 verifier's mismatch (R6's `must:` still said `groom/<slug>`) is a spec reword to `groom-<slug>`, the session's own edit on an in-progress feature.
 
 ## Goal
 
@@ -401,9 +401,11 @@ Over the PR range the gate's `co_change` sees `commands/spec.md` (F-008), `plan.
 are genuine (§D6: `docs/workflow.md` for F-008/F-009/F-011/F-022, `docs/backlog.md` for
 F-010, `docs/autonomy.md` for F-013). Tests halves ride ONE trailer per owner on Commit 1,
 `Sync-Waived: F-008 tests: pinned by F-012's test_worktree_per_session_route (six-file
-full-line equality)` and likewise F-009, F-010, F-011, F-013, F-022 — a sixfold copy of the
-same assertion into five test files would be the hand-maintained mirror ANTIPATTERNS 6
-forbids, while the waiver names the one genuine pin (the retro counts waivers; six honest
+full-line equality)` and likewise F-009, F-010, F-011, F-013, F-022, and F-020 and F-024
+(they own `commands/build.md`/`spec.md` and `commands/done.md`/`spec.md` too — missed here
+until the gate's `co_change` named them on PR #83, REVISION 5) — an eightfold copy of the
+same assertion into seven test files would be the hand-maintained mirror ANTIPATTERNS 6
+forbids, while the waiver names the one genuine pin (the retro counts waivers; eight honest
 ones here). Transferring the five commands' ownership to F-012 or exempting them from the
 gate was weighed (simplicity-2) and refused: F-012 owning the spec, plan, done, groom and auto
 routes would be a wrong boundary for one line, and a gate exemption is an advisory gate
