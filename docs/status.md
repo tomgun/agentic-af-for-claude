@@ -34,7 +34,7 @@ the header — never a silent switch.
 | queue | see queue grammar below | always |
 | backlog health | `backlog: N dead (F-XXX, ...), M malformed — groom needed` (a zero count is omitted) | only when `## Queue` holds a dead reference or a malformed line — stale never triggers it |
 | checks | `checks: ok`, or `checks: N finding(s)` + first 3 findings indented | always |
-| hooks | `hooks: wired` or `hooks: not wired`, + ` (F-006 pending)` while an F-006 feature file exists and isn't shipped (absent F-006 — e.g. adopter repos — no suffix) | always |
+| hooks | `hooks: wired` or `hooks: not wired` | always |
 | prs | `prs: unavailable` | only when gh degrades |
 | unparseable | `unparseable (N):` then one `  <path>: <error>` per file | any parse errors |
 
@@ -136,7 +136,8 @@ queue top is the first entry under `## Queue` in `product/BACKLOG.md` matching
 `N. F-NNN — title` (em dash) whose feature is still `backlog` on disk (stale
 and dead entries skipped). Four distinct outputs — drift is visible, never silent:
 
-- `queue top: F-NNN — title` — a live entry found
+- `queue top: F-NNN — title · ideas N` — a live entry found; the Ideas count appended
+  when `## Ideas` is non-empty (`N = 0` omits the fragment)
 - `queue: empty · unqueued F-NNN, F-NNN, F-NNN +N · ideas N → /af:groom` — section
   exists, no live well-formed entry, and there is something to groom: `unqueued` =
   every `backlog`-status feature, sorted, three ids then ` +N`; `ideas` = the `## Ideas`
@@ -172,8 +173,7 @@ their Claude hooks inside the installed plugin, so absence is their correct
 state — a present-but-corrupt file still trips) AND `.claude/settings.json`
 **enables the plugin**: the specific `enabledPlugins["af@agentic-af"]` entry is
 `true` (an explicit `false`, a different plugin, or a pre-F-007 `hooks` block do
-not count). While F-006 (Claude hooks) is not shipped, an unwired repo shows
-`hooks: not wired (F-006 pending)`; afterwards the bare `hooks: not wired`.
+not count). Any failing leg renders the bare `hooks: not wired`.
 
 Honest limits (stated, not hidden): the probe proves **registration intent**,
 never that the plugin loader actually ran — and since the F-007 move this is a

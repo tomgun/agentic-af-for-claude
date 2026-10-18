@@ -252,7 +252,8 @@ def _queue_line(doc, top, features):
     if not doc.has_queue:
         return "queue: no ## Queue section in BACKLOG.md"
     if top:
-        return f"queue top: {_line(top[0])} — {_line(top[1])}"
+        return (f"queue top: {_line(top[0])} — {_line(top[1])}"
+                + (f" · ideas {len(doc.ideas)}" if doc.ideas else ""))
     # no live entry ⇒ no entry names a backlog feature (classify's definition), so all are unqueued
     unqueued = sorted(_line(f.id) for f in features if f.status == "backlog")
     parts = [f"unqueued {', '.join(unqueued[:3])}"
@@ -276,7 +277,7 @@ def _health_line(doc, kinds):
     return f"backlog: {', '.join(parts)} — groom needed" if parts else None
 
 
-def _hooks_line(root, features):
+def _hooks_line(root):
     """Existence-level probe, reports only. Legs: (1) hooksPath;
     (2) hooks/hooks.json parses IF PRESENT — the framework repo carries it,
     adopting repos get their Claude hooks inside the installed plugin, so
@@ -284,8 +285,7 @@ def _hooks_line(root, features):
     trips; (3) .claude/settings.json ENABLES the plugin (the specific
     enabledPlugins["af@agentic-af"] entry). Leg 3 is registration intent, a
     knowingly weaker claim than hooks declared in settings (one install
-    confirmation stands between intent and firing — docs/status.md).
-    Pending-suffix derived from F-006's loaded status."""
+    confirmation stands between intent and firing — docs/status.md)."""
     try:
         hookspath = _git(root, "config", "core.hooksPath")
     except Exception:
@@ -307,10 +307,7 @@ def _hooks_line(root, features):
                 and enabled.get("af@agentic-af") is True
         except (OSError, ValueError):
             wired = False
-    if wired:
-        return "hooks: wired"
-    f6 = next((f.status for f in features if f.id == "F-006"), "shipped")
-    return "hooks: not wired" + ("" if f6 == "shipped" else " (F-006 pending)")
+    return "hooks: wired" if wired else "hooks: not wired"
 
 
 _CTRL = re.compile(r"[\x00-\x08\x0b-\x1f\x7f]")
@@ -496,7 +493,7 @@ def derive(root):
     findings, _ = checks.run_checks(root, mode="fast")
     return Formal(phase, root, features, errors, gh, prs, derived, hardened, records,
                   removable, note, doc, kinds, _queue_top(doc, kinds), findings,
-                  _hooks_line(root, features), head)
+                  _hooks_line(root), head)
 
 
 def render(s, verbose=False) -> str:

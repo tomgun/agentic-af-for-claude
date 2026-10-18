@@ -192,7 +192,7 @@ def test_wiring_probe_in_status(tmp_path, monkeypatch):
     git(root, "config", "core.hooksPath", ".githooks")
     assert "hooks: wired" in status.build_status(root)
 
-    # partial variants: each failing leg reads not wired (+ pending suffix)
+    # partial variants: each failing leg reads the bare not-wired line
     partials = {
         "nopath": (wired_files, False),  # hooksPath never set
         "badjson": (dict(wired_files, **{"hooks/hooks.json": "{nope"}), True),
@@ -210,4 +210,4 @@ def test_wiring_probe_in_status(tmp_path, monkeypatch):
         if set_path:
             git(root, "config", "core.hooksPath", ".githooks")
         out = status.build_status(root)
-        assert "hooks: not wired (F-006 pending)" in out, name
+        assert "hooks: not wired" in out.splitlines(), name
