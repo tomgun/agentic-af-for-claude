@@ -1,7 +1,7 @@
 ---
 id: F-012
 title: Build & verify-fix loop (/af:build)
-status: in-progress
+status: shipped
 parent: null
 blocked: null
 personas: [maintainer]
@@ -94,116 +94,118 @@ bounded verify-fix loop with zero custom engine code — the platform's subagent
 
 ## Acceptance review
 
-- verdict: mismatch
-- reviewed-sha: 4e02c63
+- verdict: match
+- reviewed-sha: 96025c0
 - date: 2026-10-18
 - R1: test_minimal_context_assembly genuinely asserts the five-input
   spawn template: exactly five `- ` inputs in pinned order, the
   nothing-else line, the lens blocks inside the template and the C8
-  boundary. Mutation probes in the scratch copy /tmp/f012v→/tmp/f012run
-  (a `git archive` of 4e02c63): renaming the VISION.md input → RED; adding
-  a sixth `- docs/workflow.md` input → RED. Behaviour: skills/implementing/
-  is unchanged by this evolution and matches the template. Lenses
-  (code-quality, security, simplicity, testing): no violation. untested
-  essentials: a sixth input written without a `- ` prefix would get past
-  the count (the v1 note stands)
-- R2: test_fresh_subagent_own_branch now asserts over the step-1 slice
-  (`1. Branch (R2)` to `2. `), so the 2026-10-17 theater finding is closed.
-  Mutation probes: dropping `worktree-<name>` inside step 1 only → RED;
-  "ONE fresh implementer subagent" → "an implementer" in the router → RED;
-  "FILES" → "messages" in the skill → RED. Behaviour as read: step 1
-  continues on `worktree-<name>` (or `<name>` via the CI fallback), stops
-  on `main` ("the worktree rule was skipped") and stops on any other
-  branch. That matches the widened must. Code-quality, One source of truth:
-  the fallback is spelled twice in step 1 (labelled in the plan, not
-  must-breaking). untested essentials: none beyond the R6 list (the
-  step-1 stop wording is pinned; a session obeying it is checkpoint
-  territory)
+  boundary. Mutation probes (scratch /tmp/f012v5 → /tmp/f012v5run, a
+  `git archive` of 96025c0), all RED: the `- product/VISION.md` input
+  renamed; a sixth `- docs/workflow.md` input added; "NOTHING else up
+  front" reworded. Behaviour: skills/implementing/SKILL.md's template
+  matches the must. Lenses: code-quality, security, simplicity and
+  testing found no violation. untested essentials: a sixth input written
+  without a `- ` prefix would get past the count (the v1 note stands)
+- R2: test_fresh_subagent_own_branch asserts the branch literals inside
+  the step-1 slice (`1. Branch (R2)` to `2. `), not the rule line above
+  it. Mutation probes, all RED: `worktree-<name>` dropped inside step 1
+  only; "ONE fresh implementer subagent" → "an implementer subagent" in
+  the router; "FILES" → "messages" in the skill. Behaviour as read: step
+  1 continues on `worktree-<name>` (or on `<name>` via the CI fallback),
+  stops on `main` ("the worktree rule was skipped") and stops on any
+  other branch. That matches the must's two branch forms. Code-quality,
+  One source of truth: the fallback is spelled twice in step 1 (labelled
+  in the plan; the must holds). untested essentials: none beyond R6's
+  list (a session obeying the stop is checkpoint territory)
 - R3: test_verify_fix_loop_max_3 genuinely asserts the
-  baseline < spawn < verify order, the max-3 line and full-line equality
-  between router and skill. Mutation probes: "At most 3" → "At most 5" in
-  the router only → RED; the same change in both files → RED (the literal
-  pin catches it). `./bin/af check --all --strict` is green at 4e02c63
-  (25 features), and the full suite passes (216). untested essentials:
-  none new
-- R4: test_recommends_clear genuinely asserts the precondition 4
+  baseline < spawn < verify order, the max-3 line, the verbatim
+  failure-output rule and full-line equality between router and skill.
+  Mutation probes, all RED: "At most 3" → "At most 5" in the router only;
+  the same change in both files (the literal pin catches it); "failure
+  output relayed VERBATIM" → "failure summary". Re-derived at 96025c0:
+  `./bin/af check --all --strict` gives ok (25 features), and
+  `python3 -m pytest tests/` gives 216 passed. untested essentials: none
+  new
+- R4: test_recommends_clear genuinely asserts the precondition-4
   literals. Mutation probe: "RECOMMEND `/clear`" → "consider clearing" →
   RED. Behaviour unchanged. untested essentials: none new
 - R5: test_never_done_on_red genuinely asserts never-writes-shipped, the
   only-status-write rule in both files and the step-7 ordering. Mutation
-  probes: "NEVER writes `status: shipped`" → "writes `status: shipped`" →
-  RED; the never-done line dropped from the skill → RED. Behaviour: the
-  shipped flip abdf5e9 was reverted (334da79) after CI went red, so the
-  record never kept a shipped status over a red wall. untested
-  essentials: none new
-- R6 MISMATCH: the behaviour no longer matches the must's own text. The
-  must still says "enter a worktree named f-nnn-<slug> (groom:
-  groom/<slug>)". Since 4e02c63 the pinned rule line in all six commands,
-  docs/workflow.md, docs/backlog.md and the plan name `groom-<slug>`
-  (branch `worktree-groom-<slug>`), and the R6 node asserts that literal.
-  Mutation probe: a uniform `groom-<slug>` → `groom/<slug>` across the six
-  commands and the doc → RED. So the requirement's own test fails on the
-  form its must names. The rename is correct on the platform facts
-  (EnterWorktree maps `/` to `+`, leg (c) Notes 2026-10-18), so the code is
-  right and the spec is stale. Targeted fix: reword R6's must to "(groom:
-  groom-<slug>)" in the feature frontmatter (F-012 is in-progress, so this
-  is a spec edit, not a shipped-requirement change), then rerun /af:done.
-  Everything else on the node is genuine. Mutation probes, all RED: rule
-  line dropped from groom.md; the create clause turned into
-  `git switch -c` uniformly; `keep` → `remove` in done.md; exit line
-  removed from groom.md; hooks/session_start.sh naming EnterWorktree; a
-  uniform "(a failed fetch: stop and ask)" → "(a failed fetch: continue)"
-  (closed since 7286875); a uniform drop of "never at SessionStart"; auto's
-  "then the worktree rule above" dropped; a uniform deletion of the
-  name-class stop. The F-005 R9 sweep (tests/test_init.py::
-  test_no_plugin_root_doc_reads) goes RED when the `docs/workflow.md`
-  pointer is put back in the line, so the CI regression behind the revert
-  is guarded. Activation: leg (a) fired create, the merged-worktree stop
-  and the bare-branch `git branch -d` path; leg (b) run 2 fired resume by
-  path and ExitWorktree `keep`; leg (c) fired the groom create and exit
-  (all in Notes). Existence ≠ activation: leg (c) ran the OLD
-  `groom/post-f-012` text, so the renamed `groom-<slug>` form has not fired
-  yet. EnterWorktree-by-name with a dash-only name is proven by legs (a)
-  and (b), so this is a named note, not a verdict input. Code-quality,
-  Module size vs. context window: the rule line grew again (REVISION 5
-  moves the derivation back in), and the plan records the D1 cut trigger
-  yielding to the adopter constraint. Code-quality, One source of truth:
-  seven copies of the line, held as one by full-line equality, by design.
-  Security, Trust-boundary validation: the `[a-z0-9-]` class stop comes
-  before every git command, and dropping the groom/ exception narrows it.
-  Security, Least privilege: `git branch -d` only, never `-D`. Accepted
-  threat: a branch from `gh pr checkout` gets adopted (labelled in the
-  plan). Testing, One behaviour per test: one node covers the whole R6
-  must (the tripwire pattern). untested essentials: the failed-fetch stop
-  at runtime; `merge-base` exits other than 0/1; the empty-branch "no
-  commits of its own" case; the CI fallback with no EnterWorktree tool
-  (follow-up for F-013); squash- and rebase-merged leftovers (labelled
-  undetected); cross-machine resume through origin/worktree-<name>; the
-  interview-mode empty-slug name; the renamed groom-<slug> form unfired
+  probes, all RED: "NEVER writes `status: shipped`" → "writes `status:
+  shipped`" in the router; the never-done line reworded in the skill.
+  Behaviour: the unsound abdf5e9 flip stays reverted (334da79), and the
+  status is still in-progress at this head, so nothing is marked done
+  over red. untested essentials: none new
+- R6: the run-3 mismatch is closed. 96025c0 rewords the must to
+  "(groom: groom-<slug>)", and now the must, the pinned rule line in all
+  six commands, docs/workflow.md and the R6 node all agree. Re-read
+  against the must: every committing route (spec, plan, build, done,
+  groom, auto) carries the identical `Worktree rule:` line before its
+  first step. The line calls EnterWorktree before any write, so the
+  branch is `worktree-<name>`. The `Worktree exit:` line (ExitWorktree
+  `keep`, after the final push and PR open) is the last line before
+  "Hard lines:" in done.md and groom.md. No hook names EnterWorktree.
+  Mutation probes, all RED: rule dropped from groom.md; rule dropped from
+  auto.md; one word reworded in plan.md's copy; the create clause turned
+  into an in-place `git switch -c` uniformly; `groom-<slug>` →
+  `groom/<slug>` uniformly (the must's old form now fails the node);
+  "never at SessionStart" dropped uniformly; exit line dropped from
+  groom.md; `keep` → `remove` in done.md; hooks/session_start.sh naming
+  EnterWorktree; the rule moved below Discovery route in build.md; "(a
+  failed fetch: stop and ask)" → "continue" uniformly; auto's "then the
+  worktree rule above" dropped; auto's "Attempt end: ExitWorktree"
+  dropped; the name-class stop deleted uniformly; the `.gitignore` line
+  removed; "never removed by the session" dropped uniformly.
+  Activation (Notes): leg (a) fired create, the merged-worktree stop and
+  the bare-branch `git branch -d` path; leg (b) runs 1–3 fired resume by
+  path; run 2 fired ExitWorktree `keep`; leg (c) fired the groom create
+  and exit. Existence ≠ activation (named note, not a verdict input): leg
+  (c) ran the old `groom/post-f-012` text, so the `groom-<slug>` form has
+  not fired yet. Dash-only names via EnterWorktree(name) are proven by
+  leg (a). Code-quality, Module size vs. context window: the rule line is
+  about 2KB, and the plan records the D1 cut trigger yielding to the
+  adopter constraint. Code-quality, One source of truth: the line has
+  seven copies by design, held as one by full-line equality. Security,
+  Trust-boundary validation: the `[a-z0-9-]` class stop comes before
+  every git command. Security, Least privilege: `git branch -d` only,
+  never `-D`, and worktrees are never removed by the session. Accepted
+  threat (labelled in the plan): a `gh pr checkout` branch gets adopted.
+  Testing, One behaviour per test: one node covers the whole R6 must
+  (the tripwire pattern, labelled in the module docstring). untested
+  essentials: the failed-fetch stop at runtime; `merge-base` exits other
+  than 0/1; the empty-branch "no commits of its own" case; the CI
+  fallback with no EnterWorktree tool (follow-up for F-013); squash- and
+  rebase-merged leftovers (labelled undetected); cross-machine resume
+  through origin/worktree-<name>; the interview-mode empty-slug name; the
+  renamed groom-<slug> form unfired
 - plan review: product/plans/F-012-plan.md `## Review` ends with
   `outcome: converged (round 3)`. Round 3's inline verdicts: critic,
   security and simplicity shippable-once-fixed; code-quality and testing
   shippable; advocate qualified yes. All are in their accepting sets.
-  Accepted dispositions spot-checked, all present (r3C2, r3C4, r3C5,
-  r3C6, r3C9, r3A3/r3A4, r3-security-1). Named note: 4e02c63 rewrote
-  r3C8's and C8's disposition text in the round tables from `groom/` to
-  `groom-`. That edits the review record after convergence, for a change
-  the reviewers never saw. REVISION 5 also says nothing of the groom
-  rename; only the feature Notes do. A REVISION line would be the honest
-  home
+  Accepted dispositions spot-checked against the plan body, all present:
+  r3C2 "and not merged", r3C4 `refs/remotes/origin/HEAD`, r3C8
+  `groom-post-f-012`, r3A3 `.strip("-")`, r3-security-1 `gh pr checkout`,
+  r3-testing-1 "thirteen". Named note (carried from run 3): 4e02c63
+  rewrote r3C8's and C8's disposition text in the round tables from
+  `groom/` to `groom-` after convergence. 96025c0's REVISION 5 addition
+  names the must reword but not the rename's cause (EnterWorktree maps
+  `/` to `+`), which lives only in the feature Notes
 - docs: docs/workflow.md "The worktree rule (F-012 R6)" quotes the rule
-  and exit lines verbatim (pinned equal). The groom example
-  (`groom-post-f-012` → `worktree-groom-post-f-012`) and the derivation
-  paragraph match the line and af_lib/specgen.py's slug expression.
-  docs/backlog.md's sentence matches groom.md. `.gitignore` carries
-  `.claude/worktrees/`, as the doc claims. No doc still names `groom/`;
-  only R6's must does
+  and exit lines verbatim (pinned equal). Its groom example, derivation
+  paragraph, slug expression (equal to af_lib/specgen.py's),
+  `.claude/worktrees/` ignore and --plugin-dir caveat match the line as
+  implemented. No command or doc still names `groom/<slug>`; the
+  remaining `groom/` mentions are dated history in Notes and the plan
 - platforms: none named in the frontmatter, so no docs/domain doc applies
-- lenses: `./bin/af spec lenses F-012` resolves to code-quality, security,
-  simplicity and testing (project defaults). Each docs/lenses/<slug>.md
-  exists; citations are under each requirement above
-- notes: one requirement mismatched (R6: its must names `groom/<slug>`,
-  and its test pins `groom-<slug>` and fails on the must's own form).
-  One-line spec fix, then re-verify. Specialist diff panel (relayed):
-  all four approve. Probes ran in /tmp/f012run, copied from a
-  `git archive` of 4e02c63; the worktree was never mutated
+- lenses: `./bin/af spec lenses F-012` resolves to code-quality,
+  security, simplicity and testing (project defaults). Each
+  docs/lenses/<slug>.md exists. Security and simplicity have no
+  Code-time lines, so their Plan-time questions were used. Citations are
+  under each requirement above
+- notes: the gate preconditions were re-derived (`git status
+  --porcelain` empty, HEAD 96025c0). 96025c0 also adds F-020 and F-024
+  co-change Notes lines with `Sync-Waived` trailers naming this
+  feature's R6 node as the one pin. Specialist diff panel (relayed): all
+  four approve. Probes ran in /tmp/f012v5run, copied from a `git archive`
+  of 96025c0; the worktree was never mutated
