@@ -13,6 +13,11 @@ The framework operationalizes most of this for you; the rest are habits worth ke
   subagents or with quiet flags so logs never accrete into your conversation history.
 - Specs are frontmatter-first; skills pass exact file paths so context arrives attached to the
   message instead of via Read roundtrips.
+- **description tax** — every skill, command and agent `description:` is loaded into context on
+  each session start. This plugin's measured sum is ≈5.0k chars; the ECC baseline (the
+  2026-09-23 review's figure, not re-measured) is
+  ≈107k chars ≈27k tokens over 292 skills / 94 commands / 68 agents.
+  That tax is why the budgets are `skills ≤8` and `commands ≤12` (home: `docs/checks.md`).
 
 **You should:**
 - `/clear` between unrelated tasks — old context is re-read (and re-billed) on every turn.

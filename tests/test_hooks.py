@@ -4,6 +4,7 @@ Guard payloads go through subprocess input=, never inline shell (the guard
 denies git-invoking commands that quote its own patterns — by design)."""
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -447,3 +448,25 @@ def test_context_truncation_marker(tmp_path, monkeypatch):
     assert shown[-1] in dashboard.splitlines()
     lines = msg.split("\n")
     assert len(lines) == 3 and lines[1] == f"next: F-100 blocked: 0 {long}"
+
+
+def measured_description_chars():
+    total = 0
+    for pattern in ("skills/*/SKILL.md", "commands/*.md", "agents/*.md"):
+        for path in sorted(REPO.glob(pattern)):
+            front = path.read_text().split("\n---")[0]
+            total += len(re.search(r"^description:\s*(.*?)(?=^\S|\Z)", front, re.S | re.M).group(1).strip())
+    return total
+
+
+def test_description_tax_documented():
+    # F-006 R12: the doc's one-decimal plugin figure equals the measured sum rounded to 100 chars
+    doc = (REPO / "docs" / "SESSION_HYGIENE.md").read_text()
+    tenths = (measured_description_chars() + 50) // 100
+    figure = f"≈{tenths // 10}.{tenths % 10}k chars"
+    assert "description tax" in doc
+    # the budget numbers have one home: a raise reddens this line until the doc follows
+    assert f"skills ≤{checks.MAX_SKILLS}" in doc and f"commands ≤{checks.MAX_COMMANDS}" in doc
+    assert "docs/checks.md" in doc
+    assert "≈107k chars ≈27k tokens over 292 skills / 94 commands / 68 agents" in doc
+    assert figure in doc, f"docs/SESSION_HYGIENE.md must state the measured description tax as {figure}"
