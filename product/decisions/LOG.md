@@ -871,3 +871,18 @@
   the main session's spawns too, and the map is the structural fix. Next: milestone item (3), the
   worktree-per-session route text; the plugin.json 1.0.1 bump waits for the milestone's close.
 - 2026-10-17 [decision] Groom after the F-012 worktree-rule checkpoint (leg (c) of its plan, run with the branch loaded via --plugin-dir): the five follow-up lines the F-012 build recorded — three deferrals of the worktree rule (cross-machine resume, squash-merged leftovers, the contributor-branch author check), F-013's CI-mode/auto best-effort label, and the F-015/F-005 .gitignore template line — taken into Ideas beside the F-005 follow-ups; nothing reordered otherwise.
+- 2026-10-18 [decision] F-006 mini-dashboard evolution (R6–R12), LOC budget raised 3400 → 3600
+  provisionally through the governed path (af_lib/checks.py `MAX_LOC`, the CLAUDE.md budgets
+  line, the docs/checks.md budget row, this line). Measured 3398 at 0030eda; the plan's §10
+  estimate is ≈ +146, itemised per requirement: R6 +47, R7 +41, R8 +1, R9 +20, R10 +14, R11 +12,
+  the derive/render split +14, deletion (c) −3. Of these ≈ +17 is panel-review-caused: the
+  payload's second guard +3, the id + charset guard +5, the push facts/decision split +4,
+  `_route_cmd` and `_manifest` as single owners +5. Why the LOG 2026-09-26 sizing of +25 became
+  +146: R7's precedence spec (2026-09-26, extended 2026-10-18) postdates that sizing entirely.
+  The number is provisional: the /af:done commit TIGHTENS it to the measured build total rounded
+  up to the next multiple of 10 (a second LOG line then), so no estimation margin survives the
+  PR. Deletion list beside it: (c) the `(F-006 pending)` suffix is executed in Commit 3b; the
+  F-004 R6 `--verbose` per-record block (`/af:spec F-004`) and guard category (e) (an F-006 fix
+  follow-up) are tracked for the human. Fallback as LOG 2026-10-11: a build total above 3600
+  reds the wall on `budgets`, the human chooses between a second governed line and a deletion,
+  never a silent second raise.
