@@ -886,3 +886,15 @@
   follow-up) are tracked for the human. Fallback as LOG 2026-10-11: a build total above 3600
   reds the wall on `budgets`, the human chooses between a second governed line and a deletion,
   never a silent second raise.
+- 2026-10-18 [decision] Custom LOC budget raised 3600 → 3620 provisional — the second governed
+  line the 2026-10-18 raise above reserved for the human: the F-006 build measured 3608 at
+  Commit 5 (Commit 4 landed +87 against the plan's +55 — the panel-demanded id and charset
+  guards, the ref-plan reads moved inside the budgeted scan, the push facts/decision split;
+  Commit 5 +85 against +70 — hook.py's two guards and the manifest and pairs readers). The
+  simplicity lens searched the unit for a genuine deletion and found none; hook.py carries
+  one-line docstrings and no duplication. Chosen by the human (2026-10-18) over the one
+  deletion of matching size, F-004 R6's `--verbose` per-record block, which is a shipped
+  behaviour and needs `/af:spec F-004` first. Same governed path (`MAX_LOC`, the CLAUDE.md
+  budgets line, the docs/checks.md row, this line); the /af:done commit still TIGHTENS the cap
+  to the measured build total rounded up to the next multiple of 10, so neither provisional
+  number survives the PR.
