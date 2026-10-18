@@ -1,5 +1,5 @@
 ---
-summary: "af status — the derived fail-soft dashboard: output contract, position precedence, worktrees/removable lines and the local-branch scan, --where locator (stable interface), queue grammar + backlog health, area grouping, wiring probe, gh degrade, degraded marker, the graduating-phase render (hardened line + finish line), the discovery-phase render"
+summary: "af status — the derived fail-soft dashboard: output contract, position precedence, worktrees/removable lines and the local-branch scan, --where locator (stable interface), queue grammar + backlog health, area grouping, wiring probe, gh degrade, degraded marker, the graduating-phase render (hardened line + finish line), the discovery-phase render, the next: line and its push hint"
 ---
 
 # af status
@@ -98,6 +98,7 @@ while the feature lived in another worktree). One git scan per render feeds
   parsed id or by file name (`F-NNN.md`, `F-NNN-*.md`), so a corrupt or misnamed file
   is still found — the same rule on the current checkout and on a branch. Any other
   failure reading a file (a timeout, a corrupt object) fails the scan instead of being skipped.
+  The plan reads the `next:` line's row 6 needs (below) are part of the same scan.
 - **Time bound**: the 3 s budget (the same bound gh has) is checked between branches,
   and each git call has its own 10 s subprocess timeout, so one slow branch can run
   past the budget. A cut says so —
@@ -276,3 +277,74 @@ context and file content must not be able to imitate its structure.
 
 The formal render is byte-identical whether or not `product/af.json` exists, as long
 as it carries no `phase` key (a `mode`-only file changes nothing).
+
+## The `next:` line (the SessionStart brief's second line)
+
+`status.next_line(state)` (F-006 R7) names ONE exact paste-able command over the same
+`derive(root)` state the dashboard renders from; it reads nothing itself. Its reader is
+the SessionStart brief (`af status --hook`, landing with F-006's next commit), which
+prefixes `next: ` and appends the push hint below. Nothing in the plain `af status`
+output changes.
+
+Formal phase — first matching row wins; within a row the lowest id wins, ids compared as
+strings (`F-NNN` in order, `NFR-` after `F-`):
+
+| # | State | `next:` text (exact) |
+|---|---|---|
+| 1 | a feature with `blocked:` set (position awaiting-human) | `F-NNN blocked: <text>` — the text collapsed to one line, uncapped |
+| 2 | position awaiting-merge | `merge PR #N (F-NNN)` |
+| 3 | status `in-progress` (position building) | `/af:build F-NNN · /af:done F-NNN when built` |
+| 4 | position plan-approved | `/af:build F-NNN` |
+| 5 | position planned | `/af:plan F-NNN` |
+| 6 | a feature elsewhere — the first [local-branch scan](#worktrees-and-removable-the-local-branch-scan) record, in the `worktrees:` order (worktree-backed first, each group newest-first), that is `in-progress`, or `backlog` with a plan at the ref (`git show refs/heads/<branch>:product/plans/<id>-plan.md`, approval judged by the same `## Review` `verdict:` rule as here, read inside the scan — under its 3 s budget, and a read failing other than a gone blob fails the scan with its `local branch scan failed` note; only an id passing the guard below is ever read), and that passes the guard below; a failing record is skipped and the next one tried | worktree-backed: `/add-dir <path> · then <cmd>`; bare branch: `git worktree add .claude/worktrees/<name> <branch>` |
+| 7 | a live queue top | `/af:plan F-NNN` |
+| 8 | no live queue entry, `## Ideas` non-empty | `/af:groom   (N ideas waiting)` (three spaces), plus ` · /af:spec F-NNN` when an Ideas entry names an evolution |
+| 9 | otherwise | `queue empty` |
+
+`<cmd>` is row 3's text for an `in-progress` record, row 4's or row 5's for a backlog
+record by its plan at the ref; `<name>` is the record's feature file name minus `.md`,
+lowercased — the worktree rule's own name, so the route commands find the checkout. A
+backlog record with no plan at the ref is in none of these states and is skipped (the
+`worktrees:` line still lists it). Row 8's `/af:spec` target is the first Ideas entry, in
+file order, that contains a whole-token id matching `^(F|NFR)-\d{3}$` naming a feature
+present on this checkout AND, case-insensitively, the whole word `evolution` or
+`follow-up` (`F-20` and `evolutionary` do not match).
+
+Guard (security): every id the line composes — local (rows 1–5, 7, 8) or at a ref
+(row 6) — must fully match `^(F|NFR)-\d{3}$` with ASCII digits only, or that feature is skipped for `next:`
+(the dashboard's own lines still show it, sanitized); for row 6 the branch and `<name>`
+must fully match `^[A-Za-z0-9][A-Za-z0-9._/-]*$` and the worktree path
+`^/?[A-Za-z0-9][A-Za-z0-9._/-]*$` — no leading `-`, no whitespace, no shell
+metacharacter (git ref names allow `;`, `$`, backticks and quotes; a feature file name
+in a PR is not limited by git at all).
+
+Discovery phase: the newest uncommitted proto-plan (the `WIP` group's first entry) →
+`/af:build "<task>"   (resume)` (three spaces), the task being the first non-blank line
+under its `## Task` heading (struck, checked and fenced lines skipped, as for `Open for
+you`), else its slug, collapsed to one line with every `"` turned into
+`'` so the command stays one quoted argument; no uncommitted proto-plan → the literal
+`/af:build "<task>"`.
+
+Push hint (F-006 R10), appended after the command in both phases:
+` · git push to run CI on <short sha>`, from git alone (never gh, never `unknown`):
+
+1. no git facts (git fails, HEAD unborn) or a detached HEAD → no hint;
+2. the branch's upstream (`@{u}`), else its counterpart (the first
+   `refs/remotes/*/<branch>`), is the ref compared against;
+3. with a ref, the hint iff HEAD is ahead of it (`rev-list --count <ref>..HEAD` > 0) —
+   behind-only is no hint;
+4. with no ref, the hint iff the repository has a remote.
+
+The hint says CI has not seen HEAD; the discovery `CI` row says what it last saw.
+
+Honest limits: `blocked:` and an open PR are not read at a ref (the scan record carries
+id, status, branch and path), so a feature blocked on another branch renders its status's
+command; a branch named neither `<name>` nor `worktree-<name>` is listed by `worktrees:`,
+but the worktree the row-6 command creates is not the one the route derives; the guard
+is a named limit, not a sanitiser — a record failing it is skipped, never rewritten; and
+an evolution of a `shipped` feature living elsewhere (status `shipped`, a plan at the
+ref) never fires row 6, because R7's states do not include it — a cleared session on
+main falls through to the queue top. `/add-dir` is the command the human pastes into the
+running session (the plugin cannot run it and never writes
+`permissions.additionalDirectories`); the launch form `claude --add-dir <path>` does the
+same for a new session and is documented here, never rendered.

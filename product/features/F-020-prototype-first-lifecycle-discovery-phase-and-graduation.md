@@ -118,6 +118,7 @@ Products rarely start as products; they start as a prototype whose design pivots
 - 2026-10-03 [Discovered] R9 wording amended, no behaviour change: the heavy form's shape (fresh implementer subagent, max-3 fix loop) is named by the router and the implementing skill; the CLAUDE.md block carries the command and its triggers inside its five lines — the 2026-10-01 review's scope decision (a), now stated by the must instead of beside it. test_light_loop_route_text unchanged.
 - 2026-10-03 [Discovered] R5–R7 rewritten to the graduating-phase behaviour F-024 ships (D9 of F-024's plan, shipped_requirements rule; R5 → F-024 R1/R3, R6 → F-024 R5, R7 → F-024 R6). test_init_graduate keeps passing; R6/R7 stay manual
 - 2026-10-18 [Discovered] Coordinated F-012 edit (2026-10-18): commands/build.md and commands/spec.md gained the pinned Worktree rule line after the route paragraph; pinned full-line identical across the six committing commands by tests/test_build_command.py::test_worktree_per_session_route; the owner was missed by the F-012 plan's §D7 and surfaced by the gate's co_change on PR #83; rationale in product/plans/F-012-plan.md
+- 2026-10-18 [Discovered] Coordinated F-006 edit (2026-10-18, plan §2/§4): af_lib/status.py gains next_line(state), _route_cmd, _push_facts/_push_decision, _plan_state, _evolution_id and the state fields spec_hint, plan_at_ref, push, task, now; tests/test_discovery.py gains test_ci_verdict_words pinning _ci's verdict words; docs/status.md gains the next: table; the discovery render is byte-identical.
 
 ## Acceptance review
 

@@ -388,6 +388,43 @@ def test_status_discovery(tmp_path, monkeypatch):
     assert any(ln.startswith("  phase: product/af.json:") for ln in lines)
 
 
+def test_ci_verdict_words(tmp_path, monkeypatch):
+    """The CI verdict word the brief reads beside the unchanged CI row. Breaks seen: the
+    word re-parsed from the row; ' (behind)' dropped; a gh failure reading as 'no runs'."""
+    root = mini_repo(tmp_path / "r", {})
+    git(root, "init", "-q", "-b", "main")
+    head = commit_all(root)
+    real_path = os.environ["PATH"]
+    run = '{"status":"completed","conclusion":"success","url":"https://x/1","headSha":"%s"}'
+    cases = [(f"echo '[{run % head}]'", ("success", "CI      last run on main: success (HEAD) → https://x/1")),
+             (f"echo '[{run % 'abc'}]'",
+              ("success (behind)", "CI      last run on main: success (behind: not HEAD) → https://x/1")),
+             ("echo '[]'", ("no runs", "CI      no runs for main (workflow runs on main pushes/PRs)")),
+             ("exit 4", ("unknown", "CI      unknown (gh exit 4 — run gh auth status)")),
+             (None, ("unknown", "CI      unknown (gh not installed)"))]
+    for body, want in cases:
+        monkeypatch.setenv("PATH", str(tool_dir(tmp_path, body)))
+        assert status._ci(root) == want, body
+    real_run = subprocess.run
+
+    def gh_hangs(cmd, **kw):
+        if cmd[0] == "gh":
+            raise subprocess.TimeoutExpired(cmd, status.GH_TIMEOUT)
+        return real_run(cmd, **kw)
+    monkeypatch.setattr(status.subprocess, "run", gh_hangs)
+    assert status._ci(root) == ("unknown", "CI      unknown (gh timed out)")
+    monkeypatch.setattr(status.subprocess, "run", real_run)
+    unborn = tmp_path / "unborn"
+    unborn.mkdir()
+    git(unborn, "init", "-q")
+    assert status._ci(unborn) == ("unknown", "CI      unknown (no commits yet)")
+    # the test command unset: derive never asks gh, the word says why
+    monkeypatch.setenv("PATH", real_path)  # init's own probes need python3/bash
+    unset = discovery(tmp_path / "unset")
+    assert status.derive(unset).ci == (
+        "no test command", "CI      test command unset → ./bin/af init --discovery --test CMD")
+
+
 # ---------------------------------------------------------------- R10
 
 
