@@ -35,6 +35,10 @@ _ID_TOKEN = re.compile(r"\b" + spec.ID_PATTERN.strip("^$") + r"\b", re.ASCII)
 _HINT_WORD = re.compile(r"\b(?:evolution|follow-up)\b", re.I)
 # rows 1–5's precedence; `_route_cmd` owns each one's text
 _ROUTE_ORDER = ("awaiting-human", "awaiting-merge", "building", "plan-approved", "planned")
+# the SessionStart brief's literals (F-006 R6, R9): never passed through _line, so their spacing survives
+BEHIND_FLAG = " · checker behind plugin → af init --upgrade"
+HELP_LINE = "help: /af:spec · /af:plan F-NNN · /af:build F-NNN · /af:done F-NNN · ./bin/af status"
+GRADUATE_LINE = "graduate when ready: " + init.GRADUATE_CMD + " → /af:spec --harvest → /af:done --harvest"
 
 
 def _ok_id(fid) -> bool:
@@ -341,13 +345,14 @@ def _hooks_line(root):
     return "hooks: wired" if wired else "hooks: not wired"
 
 
-_CTRL = re.compile(r"[\x00-\x08\x0b-\x1f\x7f]")
+# C0 and C1 controls plus the bidi overrides: the brief is read by a human in a terminal
+_CTRL = re.compile(r"[\x00-\x08\x0b-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]")
 
 
 def _line(text) -> str:
     """Every repository- or gh-derived fragment (ids, statuses, areas, questions,
-    titles, PR fields, finding messages) reaches the agent as session context via
-    the SessionStart hook: one line, no control
+    titles, PR fields, finding messages) reaches the agent as session context and the
+    human as the brief via the SessionStart hook: one line, no control
     characters, so file content cannot imitate the dashboard's own structure."""
     return _CTRL.sub("", " ".join(str(text).split()))
 
@@ -605,6 +610,22 @@ def next_line(s) -> str:
         return (f"/af:groom   ({len(s.doc.ideas)} ideas waiting)"
                 + (f" · /af:spec {s.spec_hint}" if s.spec_hint else ""))
     return "queue empty"
+
+
+def brief(s, version="", behind=False) -> list:
+    """F-006 R6: the human's three lines over derive's state; pure (docs/status.md)."""
+    version = _line(version)
+    lead = "af" + (f" {version}" if version else "")
+    flag = BEHIND_FLAG if behind else ""
+    nxt = f"next: {next_line(s)}{s.push}"
+    if s.phase == "discovery":
+        return [f"{lead} · DISCOVERY · proto-plans {len(s.plans)} · open "
+                f"{len(s.ledger['Open for you'])} · CI {_line(s.ci[0])}{flag}", nxt, GRADUATE_LINE]
+    at = f"{_line(s.head[0])} {_line(s.head[1])}" if s.head else "(no git)"
+    top = _line(s.queue_top[0]) if s.queue_top and _ok_id(s.queue_top[0]) else "empty"
+    n = {st: sum(1 for f in s.features if f.status == st) for st in ("in-progress", "shipped")}
+    return [f"{lead} · {at} · in-progress {n['in-progress']} · shipped {n['shipped']} · queue {top}{flag}",
+            nxt, HELP_LINE]
 
 
 def render(s, verbose=False) -> str:

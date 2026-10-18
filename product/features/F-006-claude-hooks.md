@@ -6,7 +6,7 @@ parent: null
 blocked: null
 personas: [maintainer]
 owns:
-  code: [hooks/hooks.json, hooks/session_start.sh, hooks/pretool_guard.sh]
+  code: [hooks/hooks.json, hooks/session_start.sh, hooks/pretool_guard.sh, af_lib/hook.py]
   tests: [tests/test_hooks.py]
   docs: [docs/hooks.md]
 requirements:
@@ -85,6 +85,10 @@ gap; PreToolUse raises the cost of casual bypass (CI catches whatever slips). No
 - 2026-10-18 [Discovered] follow-up for F-004: Commit 4 reshaped F-004 internals with render bytes unchanged — the Discovery tuple's wip field now holds the WIP proto-plan triples (computed once in derive, read by the WIP group and by the next: task) instead of the uncommitted-path set; Formal.derived is renamed positions; _age and _head_line take now explicitly (one clock read per derive), so two test_last_line calls pass now=0.
 - 2026-10-18 [Discovered] Commit 4 lens-fix (2026-10-18): the plan reads at refs moved inside _refs (keyed (branch, id), backlog records with an ASCII-valid id only), so they share the scan's 3 s budget and its except — a plan read failing other than a gone blob (corrupt object, timeout) now degrades to the scan's 'local branch scan failed' note instead of raising out of derive; this supersedes the last sentence of the Commit 4 'Plan §4 vs reality' line. _push_facts takes _head's tuple, so the push hint's sha is the header's %h (plan §4 said a 7-char rev-parse sha), and reads the counterpart only when no upstream is set.
 - 2026-10-18 [Discovered] follow-up for F-001: spec.ID_PATTERN's \d is Unicode-aware, so the schema accepts ids written in non-ASCII digits (spec._ID_RE matches 'F-١٥٠'); status.py's next: guard and Ideas-token match now compile it with re.ASCII (security-2), the schema itself still accepts them
+- 2026-10-18 [Discovered] Commit 5 (2026-10-18): af_lib/hook.py added as the one module that knows Claude Code's hook JSON (owns.code gains it in this commit); af status --hook <plugin-root> prints the payload; hooks/session_start.sh resolves roots and falls back (the plugin's own checker on rc 2); brief() and its three constants in status.py; the delimiters moved from the shell into hook.py.
+- 2026-10-18 [Discovered] Commit 5 LOC vs plan §10 (2026-10-18): custom LOC measures 3608 against the provisional MAX_LOC 3600 (3523 before this unit, +85: af_lib/hook.py 63 against the estimated 48, status.py brief and constants +17, cli.py +7, session_start.sh -3 since the shell assembly moved); budgets is red on --fast and in tests/test_hooks.py::test_exactly_two_hooks and tests/test_plugin.py::test_bundle_budgets; per §10's fallback no behaviour was trimmed and the cap was not raised — the human chooses a second governed line or a deletion
+- 2026-10-18 [Discovered] follow-up for F-004: plan §1's cmd_status reads args.hook, but tests/test_status.py builds argparse.Namespace(where=..., verbose=...) by hand at three call sites (test_quiet_output :411, TestWhereFlag :814 and :821) without a hook field, so those three nodes raise AttributeError; Commit 5's file list does not include tests/test_status.py — either the three Namespaces gain hook=None (an F-004 test edit) or cmd_status defaults the missing field (a default past a missing value); left unresolved for the session to choose
+- 2026-10-18 [Discovered] follow-up for F-020: status._uncommitted compares git status --porcelain paths verbatim, but git C-quotes names with non-ASCII or control characters (core.quotePath), so a proto-plan named e.g. 2026-09-13-proto-café.md is never WIP — the WIP group and the next: resume line miss it (verified 2026-10-18 with a scratch repo; -z porcelain or core.quotePath=false would fix it)
 
 ## Acceptance review
 

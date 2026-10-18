@@ -1,6 +1,7 @@
 """F-002 R5: modes + CI workflow. bin/af runs via subprocess ONLY against
 tmp_path fixture repos; real-repo assertions read files, never shell out."""
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -10,6 +11,7 @@ AF = REPO / "bin" / "af"
 sys.path.insert(0, str(REPO))
 
 from tests.test_checks import feature, lens_docs, mini_repo, write  # noqa: E402
+from tests.test_status import gh_stub  # noqa: E402
 
 
 def run_af(cwd, *args):
@@ -169,3 +171,31 @@ def test_status_subcommand_smoke(tmp_path):
     assert p.returncode == 0, (p.stdout, p.stderr)
     assert p.stdout.startswith("af status")
     assert "status: degraded" not in p.stdout
+
+
+def test_status_hook_flag(tmp_path, monkeypatch, capsys):
+    # F-006 R6 through F-002's CLI: `status --hook PLUGIN_ROOT` prints the SessionStart
+    # payload; exclusive with --where; an internal failure exits 1, never 2 — the hook
+    # reads 2 as "this vendored checker predates --hook" and runs the plugin's instead
+    p = run_af(tmp_path, "status", "--help")
+    assert p.returncode == 0 and "--hook PLUGIN_ROOT" in p.stdout
+    root = green_repo(tmp_path / "g")
+    p = subprocess.run([sys.executable, str(AF), "status", "--hook", str(REPO)], cwd=root,
+                       capture_output=True, text=True, timeout=120,
+                       env=dict(os.environ, PATH=gh_stub(tmp_path, "exit 1")))
+    assert (p.returncode, p.stderr) == (0, ""), p.stderr
+    data = json.loads(p.stdout)
+    assert set(data) == {"hookSpecificOutput", "systemMessage"}
+    assert data["hookSpecificOutput"]["additionalContext"].split("\n")[1].startswith("af status @ ")
+    assert len(data["systemMessage"].split("\n")) == 3
+    for args in (("--hook", "x", "--where", "F-001"), ("--hook",)):
+        p = run_af(root, "status", *args)
+        assert (p.returncode, p.stdout) == (2, ""), args
+    assert "not allowed with argument" in run_af(root, "status", "--hook", "x", "--where", "F-001").stderr
+    from af_lib import cli, hook
+
+    def payload_breaks(root, plugin_root):
+        raise RuntimeError("payload broke")
+    monkeypatch.setattr(hook, "payload", payload_breaks)
+    assert cli.main(["status", "--hook", str(tmp_path)]) == 1
+    assert capsys.readouterr().err == "af: internal error: payload broke\n"

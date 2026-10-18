@@ -1,5 +1,5 @@
 ---
-summary: "af status — the derived fail-soft dashboard: output contract, position precedence, worktrees/removable lines and the local-branch scan, --where locator (stable interface), queue grammar + backlog health, area grouping, wiring probe, gh degrade, degraded marker, the graduating-phase render (hardened line + finish line), the discovery-phase render, the next: line and its push hint"
+summary: "af status — the derived fail-soft dashboard: output contract, position precedence, worktrees/removable lines and the local-branch scan, --where locator (stable interface), queue grammar + backlog health, area grouping, wiring probe, gh degrade, degraded marker, the graduating-phase render (hardened line + finish line), the discovery-phase render, the next: line and its push hint, the SessionStart brief's three lines"
 ---
 
 # af status
@@ -199,8 +199,9 @@ changes beyond the first 100 files can miss awaiting-merge attribution.
 Any internal error renders exactly one line — `status: degraded — <error>`, the
 error text sanitized like every other fragment, even when the status module
 itself fails to import — and still exits 0: the dashboard must never brick a session. `af status` exits 0
-even with findings or unparseable files in the output (`--where` is the one
-exception: its exit code is its answer, above). CI is the machine
+even with findings or unparseable files in the output (`--where` is one
+exception: its exit code is its answer, above; `--hook` is the other: its render
+failures degrade inside the payload, and anything escaping it exits 1 — hooks.md). CI is the machine
 consumer of the marker: the `wall` job runs `./bin/af status` and fails if the
 marker appears, so a permanent regression can't hide behind exit 0. `af check`
 keeps its fail-closed exit-1 behavior — fail-soft never leaks into gates.
@@ -282,7 +283,7 @@ as it carries no `phase` key (a `mode`-only file changes nothing).
 
 `status.next_line(state)` (F-006 R7) names ONE exact paste-able command over the same
 `derive(root)` state the dashboard renders from; it reads nothing itself. Its reader is
-the SessionStart brief (`af status --hook`, landing with F-006's next commit), which
+the SessionStart brief ([below](#the-sessionstart-brief-af-status---hook)), which
 prefixes `next: ` and appends the push hint below. Nothing in the plain `af status`
 output changes.
 
@@ -348,3 +349,40 @@ main falls through to the queue top. `/add-dir` is the command the human pastes 
 running session (the plugin cannot run it and never writes
 `permissions.additionalDirectories`); the launch form `claude --add-dir <path>` does the
 same for a new session and is documented here, never rendered.
+
+## The SessionStart brief (`af status --hook`)
+
+`status.brief(state, version, behind)` (F-006 R6) renders three lines for the human over
+the same `derive(root)` state as the dashboard; it reads nothing itself. `af status --hook
+<plugin-root>` prints it as the SessionStart hook's `systemMessage`, beside the dashboard
+as `additionalContext` — one run, both fields (the JSON, the plugin version and the
+`checker behind` flag: [hooks.md](hooks.md)).
+
+| Phase | Line | Exact format |
+|---|---|---|
+| formal | 1 | `af <version> · <branch> <sha> · in-progress <N> · shipped <N> · queue <F-NNN\|empty>` |
+| formal | 2 | `next: <next: text><push hint>` |
+| formal | 3 | `help: /af:spec · /af:plan F-NNN · /af:build F-NNN · /af:done F-NNN · ./bin/af status` |
+| discovery | 1 | `af <version> · DISCOVERY · proto-plans <N> · open <N> · CI <verdict>` |
+| discovery | 2 | `next: <next: text><push hint>` |
+| discovery | 3 | `graduate when ready: ./bin/af init --graduate → /af:spec --harvest → /af:done --harvest` |
+
+- `af <version>`: the loaded plugin's `plugin.json` version; with none, the line starts
+  `af · …`. Line 1 ends with ` · checker behind plugin → af init --upgrade` when the
+  vendored checker differs from the plugin's (hooks.md says when).
+- `<branch> <sha>`: HEAD's branch and short sha, the one fragment `(no git)` without a
+  commit; the counts are features by `status:`; `queue` is the live queue top's id, or
+  `empty` when there is none or its id is not a well-formed `F-NNN`/`NFR-NNN`.
+- `proto-plans` counts every proto-plan, `open` the `Open for you` lines (the Trail's
+  numbers); `<verdict>` is the CI row's word: the last run's conclusion, else its status
+  (`success`, `failure`, `in_progress`, …) with ` (behind)` appended when that run is not
+  HEAD's; `no runs`; `unknown` when gh is missing, fails, times out or HEAD is unborn;
+  `no test command` when the CI test command is unset or its marker is missing.
+- `<next: text>` and `<push hint>` are the [`next:` line](#the-next-line-the-sessionstart-briefs-second-line)
+  and its push hint, unchanged.
+
+Every repository-derived fragment (branch, sha, version, ids, the CI verdict, and every
+fragment inside the `next:` text) is collapsed to one line with control characters
+stripped, each on its own — the literals are never passed through it, so the three
+spaces in `/af:groom   (` survive. The only newlines in the message are the two between
+the lines.
