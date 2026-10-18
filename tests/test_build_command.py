@@ -125,9 +125,14 @@ def test_fresh_subagent_own_branch():
     # LITERAL commands; results as FILES, not conversation state; the
     # implementer never commits. Router + skill both carry the rules.
     r = ws(ROUTER)
-    assert "git rev-parse --abbrev-ref HEAD" in r
-    assert "git switch -c f-nnn-<slug>" in r
-    assert "any OTHER branch → stop and say which feature owns it" in r
+    # the branch literals live in step 1 itself, not in the Worktree rule line
+    # above it, which carries the same git commands (verifier 2026-10-17)
+    step1 = ws(between(ROUTER, "1. Branch (R2)", "2. "))
+    assert "git rev-parse --abbrev-ref HEAD" in step1
+    assert "git switch -c f-nnn-<slug>" in step1
+    assert "worktree-<name>" in step1
+    assert "the worktree rule was skipped" in step1
+    assert "any OTHER branch → stop and say which feature owns it" in step1
     for name, t in (("router", r), ("skill", ws(SKILL))):
         assert "ONE fresh implementer subagent" in t, name
         assert "FILES" in t, name
@@ -281,7 +286,8 @@ def test_worktree_per_session_route():
     rules = {r: pinned(t, "Worktree rule:") for r, t in texts.items()}
     rule = rules["build"]
     assert all(line == rule for line in rules.values()), rules
-    for literal in ("before any write", "git fetch origin", "stop and ask",
+    for literal in ("before any write", "git fetch origin",
+                    "(a failed fetch: stop and ask)", "the human runs",
                     "refs/remotes/origin/HEAD", "[a-z0-9-]",
                     "proto-", "applied at loop step 1",
                     "`worktree-<name>` when it exists, else `<name>`",
