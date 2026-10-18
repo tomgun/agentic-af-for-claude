@@ -870,3 +870,4 @@
   after a Fable session let five subagents inherit the session model — LOG 2026-10-10 rule 3 binds
   the main session's spawns too, and the map is the structural fix. Next: milestone item (3), the
   worktree-per-session route text; the plugin.json 1.0.1 bump waits for the milestone's close.
+- 2026-10-17 [decision] Groom after the F-012 worktree-rule checkpoint (leg (c) of its plan, run with the branch loaded via --plugin-dir): the five follow-up lines the F-012 build recorded — three deferrals of the worktree rule (cross-machine resume, squash-merged leftovers, the contributor-branch author check), F-013's CI-mode/auto best-effort label, and the F-015/F-005 .gitignore template line — taken into Ideas beside the F-005 follow-ups; nothing reordered otherwise.
