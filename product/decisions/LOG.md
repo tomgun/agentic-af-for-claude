@@ -953,3 +953,17 @@
   F-012 Notes follow-ups the 2026-10-17 grooms predate (F-011's wall against CI's full suite,
   the interview-mode naming corner). Nothing reordered otherwise. Next: `/af:spec F-002`
   (milestone item 5), then the 1.0.1 bump PR at the milestone's close.
+- 2026-10-19 [decision] F-002 evolution (R7–R9): custom LOC budget raised 3610 → 3720
+  (`MAX_LOC` in af_lib/checks.py, CLAUDE.md's Budgets line, docs/checks.md's row), provisional.
+  Measured 3608 at 96e08cb; the plan's prototype with R7 + R8 untrimmed measured 3692, so the
+  raise takes 28 lines of margin where F-006's provisional took none and needed a second line.
+  Tightening promise: at `/af:done` the limit drops to the measured build total rounded up to
+  the next multiple of 10, with its own LOG line (the F-006 route, 2026-10-18 → 2026-10-19).
+  Tracked deletion candidates are queued work, not hoped-for: the 2026-10-19 BACKLOG Ideas
+  line "Tracked deletion candidates (ANTIPATTERNS 12)…" carries both with routes — F-004 R6's
+  `--verbose` per-record block (+8) → `/af:spec F-004`; `hooks/pretool_guard.sh` category (e)
+  → an F-006 fix follow-up. This PR deletes none of them. Hand-offs for the next groom, not
+  edited here (their owners are not co-changed in this PR): docs/CAPABILITIES.md's two stale
+  counts ("Exactly 2 hooks", "8 commands, ≤8 skills, 3 agents"; lines ~92 and ~106) and
+  docs/spec-format.md's stale lenses clause ("`/af:plan` generates a missing doc JIT"). The
+  human approves the number at the PR.
