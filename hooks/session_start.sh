@@ -10,5 +10,5 @@ out="$(cd "$root" && ./bin/af status --hook "$plugin" 2>/dev/null)"; rc=$?
 # rc 2 = argparse: the vendored checker predates --hook. The plugin's own checker has it by
 # construction; its is_behind compare then shows the stale checker on line 1 (R9).
 [ "$rc" -eq 2 ] && { out="$(cd "$root" && "$plugin/bin/af" status --hook "$plugin" 2>/dev/null)"; rc=$?; }
-[ "$rc" -ne 0 ] && hint "af status unavailable: bin/af exited nonzero — run ./bin/af status manually"
+[ "$rc" -ne 0 ] && hint "af status unavailable: the checker exited nonzero — run ./bin/af status manually"
 printf '%s\n' "$out"

@@ -692,9 +692,9 @@ def _probe_plugin(root: Path, fails: list) -> None:
 def _probe_bin_af(root: Path, fails: list) -> None:
     af = root / "bin" / "af"
     if not af.is_file():
-        fails.append("bin/af missing")
+        fails.append("missing: bin/af")
     elif not os.access(af, os.X_OK):
-        fails.append("bin/af not executable")
+        fails.append("not executable: bin/af")
 
 
 def _probe_docs(root: Path) -> list:
