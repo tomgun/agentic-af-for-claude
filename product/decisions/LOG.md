@@ -906,3 +906,32 @@
   itself is the F-012 2026-09-26 follow-up shape, run by hand: F-006 stays `shipped`, the
   verifier re-reviews R1–R12 at the head that includes this commit and rewrites the acceptance
   review, no flip — the gate's reviewed-sha freshness then holds for the evolved spec.
+- 2026-10-19 [decision] F-006 mini-dashboard evolution (R6–R12) re-verified `shipped` at 50066a8
+  (verifier: match, R1–R12, every test node red under a mutation probe) — the plan's Commit 8
+  line. Shape as built: one `af status --hook <plugin-root>` run per session start, two pure
+  renders over the same derived state (`status.derive` → `status.render` for additionalContext,
+  `status.brief` for the three-line systemMessage); `af_lib/hook.py` is the one module that
+  knows Claude Code's hook JSON and the vendor boundary (plugin version from its own
+  `.claude-plugin/plugin.json`, the byte compare of `bin/af` + `af_lib/*.py`); a vendored
+  checker that predates `--hook` (rc 2) is answered by the plugin's own checker, not a hint or a
+  legacy path; the context cap is 8000 chars with a visible marker inside the delimiters;
+  deletion (c), the `(F-006 pending)` suffix, executed. Logged tactical tradeoff (plan A2): the
+  vendored-file pair rule has two homes, `init._vendor_pairs` and `hook._pairs` — parameterising
+  `init.py` would have pulled four owners' tests and docs (F-005, F-015, F-020, F-024) into the
+  PR; the drift is pinned by one tripwire in tests/test_hooks.py; the code-quality and
+  simplicity lenses at /af:done named it again, deferred to the next evolution that touches
+  init.py. Tracked deletion candidates (ANTIPATTERNS 12), with routes: F-004 R6's `--verbose`
+  per-record block (+8) → `/af:spec F-004`; the guard's category (e) → an F-006 fix follow-up,
+  first-deletion candidate if noisy. Hand-offs to the next `/af:groom` as Ideas lines: the
+  wiring-probe recurrence (the probe line names the value it saw beside the fix command — F-006
+  Notes 2026-10-18); R7 row 6 for a `shipped` evolution with a plan at the ref (plan r2C7, a
+  spec evolution of R7); the fresh adopter's unqueued backlog feature, where the dashboard reads
+  `unqueued F-001 → /af:groom` but the brief's next: line reads `queue empty` (checkpoint leg
+  (b)); the test-splitting and pinned-literal notes of the testing lens. Route deviation,
+  named: the plan bundled tighten, review and this line in one commit; the completing skill's
+  freshness guard admits exactly one path (the feature file) in the review commit, so the
+  sequence landed as three commits — tighten 50066a8 (reviewed head), review 9888bf3, this
+  line — reviewed-sha freshness unaffected since LOG.md is owned by no feature. The local gate preview
+  (`af check --gate origin/main...HEAD`) also found the plan's §11 co-change map short one owner
+  of `af_lib/cli.py`: F-021 — the range adds the `status --hook` option and touches no kickoff
+  path, so this commit carries the `Sync-Waived: F-021 all` trailer the gate asks for.
