@@ -935,3 +935,21 @@
   (`af check --gate origin/main...HEAD`) also found the plan's §11 co-change map short one owner
   of `af_lib/cli.py`: F-021 — the range adds the `status --hook` option and touches no kickoff
   path, so this commit carries the `Sync-Waived: F-021 all` trailer the gate asks for.
+- 2026-10-19 [decision] Groom after F-006 (PR #85, the mini-dashboard evolution re-verified
+  `shipped` at 50066a8): milestone items (3) and (4) struck from ## Ideas as delivered — the
+  worktree-per-session rule (F-012 R6, PR #83) with the 'feature not on this branch' route
+  text (its lookup half is F-004 R7 `af status --where` plus F-006 R7 row 6, and the rule
+  itself enters the branch's worktree, so no separate route text remains), the F-006
+  mini-dashboard and its next: line clauses, the DX extras (1)–(4) (F-006 R9/R10, F-004
+  R9/R10), and the context cap with the description-tax line (R11/R12). Milestone item (5),
+  the F-002 dead-reference check, now heads the list; the af.json per-role model map keeps
+  its place below it (LOG 2026-10-17). Intake of nine lines placed right after them: the four
+  hand-offs of the F-006 /af:done line (the wiring-probe recurrence, R7 row 6 for shipped
+  evolutions, the unqueued backlog feature missing from the brief, the testing lens's
+  splitting and pinned-literal notes — the last two recovered from the done session's panel
+  output, since lens notes at /af:done leave no git trace beyond the LOG summary); the two
+  build-time cross-feature findings in F-006's Notes (F-001's Unicode-digit ids, F-020's
+  quotePath WIP miss); the tracked deletion candidates beside the two-homes pair rule; and two
+  F-012 Notes follow-ups the 2026-10-17 grooms predate (F-011's wall against CI's full suite,
+  the interview-mode naming corner). Nothing reordered otherwise. Next: `/af:spec F-002`
+  (milestone item 5), then the 1.0.1 bump PR at the milestone's close.
