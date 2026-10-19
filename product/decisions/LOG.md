@@ -871,3 +871,67 @@
   the main session's spawns too, and the map is the structural fix. Next: milestone item (3), the
   worktree-per-session route text; the plugin.json 1.0.1 bump waits for the milestone's close.
 - 2026-10-17 [decision] Groom after the F-012 worktree-rule checkpoint (leg (c) of its plan, run with the branch loaded via --plugin-dir): the five follow-up lines the F-012 build recorded — three deferrals of the worktree rule (cross-machine resume, squash-merged leftovers, the contributor-branch author check), F-013's CI-mode/auto best-effort label, and the F-015/F-005 .gitignore template line — taken into Ideas beside the F-005 follow-ups; nothing reordered otherwise.
+- 2026-10-18 [decision] F-006 mini-dashboard evolution (R6–R12), LOC budget raised 3400 → 3600
+  provisionally through the governed path (af_lib/checks.py `MAX_LOC`, the CLAUDE.md budgets
+  line, the docs/checks.md budget row, this line). Measured 3398 at 0030eda; the plan's §10
+  estimate is ≈ +146, itemised per requirement: R6 +47, R7 +41, R8 +1, R9 +20, R10 +14, R11 +12,
+  the derive/render split +14, deletion (c) −3. Of these ≈ +17 is panel-review-caused: the
+  payload's second guard +3, the id + charset guard +5, the push facts/decision split +4,
+  `_route_cmd` and `_manifest` as single owners +5. Why the LOG 2026-09-26 sizing of +25 became
+  +146: R7's precedence spec (2026-09-26, extended 2026-10-18) postdates that sizing entirely.
+  The number is provisional: the /af:done commit TIGHTENS it to the measured build total rounded
+  up to the next multiple of 10 (a second LOG line then), so no estimation margin survives the
+  PR. Deletion list beside it: (c) the `(F-006 pending)` suffix is executed in Commit 3b; the
+  F-004 R6 `--verbose` per-record block (`/af:spec F-004`) and guard category (e) (an F-006 fix
+  follow-up) are tracked for the human. Fallback as LOG 2026-10-11: a build total above 3600
+  reds the wall on `budgets`, the human chooses between a second governed line and a deletion,
+  never a silent second raise.
+- 2026-10-18 [decision] Custom LOC budget raised 3600 → 3620 provisional — the second governed
+  line the 2026-10-18 raise above reserved for the human: the F-006 build measured 3608 at
+  Commit 5 (Commit 4 landed +87 against the plan's +55 — the panel-demanded id and charset
+  guards, the ref-plan reads moved inside the budgeted scan, the push facts/decision split;
+  Commit 5 +85 against +70 — hook.py's two guards and the manifest and pairs readers). The
+  simplicity lens searched the unit for a genuine deletion and found none; hook.py carries
+  one-line docstrings and no duplication. Chosen by the human (2026-10-18) over the one
+  deletion of matching size, F-004 R6's `--verbose` per-record block, which is a shipped
+  behaviour and needs `/af:spec F-004` first. Same governed path (`MAX_LOC`, the CLAUDE.md
+  budgets line, the docs/checks.md row, this line); the /af:done commit still TIGHTENS the cap
+  to the measured build total rounded up to the next multiple of 10, so neither provisional
+  number survives the PR.
+- 2026-10-19 [decision] Custom LOC budget tightened 3620 → 3610 at F-006's /af:done — the
+  tightening both 2026-10-18 provisional lines promised: the build total measured 3608 at
+  fc54ef3 (`af_lib.checks.total_loc`, the counter the wall runs), rounded up to the next
+  multiple of 10, so no estimation margin survives the PR; room left is 2 lines. Same governed
+  path (`MAX_LOC`, the CLAUDE.md budgets line, the docs/checks.md row, this line). The route
+  itself is the F-012 2026-09-26 follow-up shape, run by hand: F-006 stays `shipped`, the
+  verifier re-reviews R1–R12 at the head that includes this commit and rewrites the acceptance
+  review, no flip — the gate's reviewed-sha freshness then holds for the evolved spec.
+- 2026-10-19 [decision] F-006 mini-dashboard evolution (R6–R12) re-verified `shipped` at 50066a8
+  (verifier: match, R1–R12, every test node red under a mutation probe) — the plan's Commit 8
+  line. Shape as built: one `af status --hook <plugin-root>` run per session start, two pure
+  renders over the same derived state (`status.derive` → `status.render` for additionalContext,
+  `status.brief` for the three-line systemMessage); `af_lib/hook.py` is the one module that
+  knows Claude Code's hook JSON and the vendor boundary (plugin version from its own
+  `.claude-plugin/plugin.json`, the byte compare of `bin/af` + `af_lib/*.py`); a vendored
+  checker that predates `--hook` (rc 2) is answered by the plugin's own checker, not a hint or a
+  legacy path; the context cap is 8000 chars with a visible marker inside the delimiters;
+  deletion (c), the `(F-006 pending)` suffix, executed. Logged tactical tradeoff (plan A2): the
+  vendored-file pair rule has two homes, `init._vendor_pairs` and `hook._pairs` — parameterising
+  `init.py` would have pulled four owners' tests and docs (F-005, F-015, F-020, F-024) into the
+  PR; the drift is pinned by one tripwire in tests/test_hooks.py; the code-quality and
+  simplicity lenses at /af:done named it again, deferred to the next evolution that touches
+  init.py. Tracked deletion candidates (ANTIPATTERNS 12), with routes: F-004 R6's `--verbose`
+  per-record block (+8) → `/af:spec F-004`; the guard's category (e) → an F-006 fix follow-up,
+  first-deletion candidate if noisy. Hand-offs to the next `/af:groom` as Ideas lines: the
+  wiring-probe recurrence (the probe line names the value it saw beside the fix command — F-006
+  Notes 2026-10-18); R7 row 6 for a `shipped` evolution with a plan at the ref (plan r2C7, a
+  spec evolution of R7); the fresh adopter's unqueued backlog feature, where the dashboard reads
+  `unqueued F-001 → /af:groom` but the brief's next: line reads `queue empty` (checkpoint leg
+  (b)); the test-splitting and pinned-literal notes of the testing lens. Route deviation,
+  named: the plan bundled tighten, review and this line in one commit; the completing skill's
+  freshness guard admits exactly one path (the feature file) in the review commit, so the
+  sequence landed as three commits — tighten 50066a8 (reviewed head), review 9888bf3, this
+  line — reviewed-sha freshness unaffected since LOG.md is owned by no feature. The local gate preview
+  (`af check --gate origin/main...HEAD`) also found the plan's §11 co-change map short one owner
+  of `af_lib/cli.py`: F-021 — the range adds the `status --hook` option and touches no kickoff
+  path, so this commit carries the `Sync-Waived: F-021 all` trailer the gate asks for.

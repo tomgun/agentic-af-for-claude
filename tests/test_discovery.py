@@ -388,6 +388,72 @@ def test_status_discovery(tmp_path, monkeypatch):
     assert any(ln.startswith("  phase: product/af.json:") for ln in lines)
 
 
+def test_ci_verdict_words(tmp_path, monkeypatch):
+    """The CI verdict word the brief reads beside the unchanged CI row. Breaks seen: the
+    word re-parsed from the row; ' (behind)' dropped; a gh failure reading as 'no runs'."""
+    root = mini_repo(tmp_path / "r", {})
+    git(root, "init", "-q", "-b", "main")
+    head = commit_all(root)
+    real_path = os.environ["PATH"]
+    run = '{"status":"completed","conclusion":"success","url":"https://x/1","headSha":"%s"}'
+    cases = [(f"echo '[{run % head}]'", ("success", "CI      last run on main: success (HEAD) → https://x/1")),
+             (f"echo '[{run % 'abc'}]'",
+              ("success (behind)", "CI      last run on main: success (behind: not HEAD) → https://x/1")),
+             ("echo '[]'", ("no runs", "CI      no runs for main (workflow runs on main pushes/PRs)")),
+             ("exit 4", ("unknown", "CI      unknown (gh exit 4 — run gh auth status)")),
+             (None, ("unknown", "CI      unknown (gh not installed)"))]
+    for body, want in cases:
+        monkeypatch.setenv("PATH", str(tool_dir(tmp_path, body)))
+        assert status._ci(root) == want, body
+    real_run = subprocess.run
+
+    def gh_hangs(cmd, **kw):
+        if cmd[0] == "gh":
+            raise subprocess.TimeoutExpired(cmd, status.GH_TIMEOUT)
+        return real_run(cmd, **kw)
+    monkeypatch.setattr(status.subprocess, "run", gh_hangs)
+    assert status._ci(root) == ("unknown", "CI      unknown (gh timed out)")
+    monkeypatch.setattr(status.subprocess, "run", real_run)
+    unborn = tmp_path / "unborn"
+    unborn.mkdir()
+    git(unborn, "init", "-q")
+    assert status._ci(unborn) == ("unknown", "CI      unknown (no commits yet)")
+    # the test command unset: derive never asks gh, the word says why
+    monkeypatch.setenv("PATH", real_path)  # init's own probes need python3/bash
+    unset = discovery(tmp_path / "unset")
+    assert status.derive(unset).ci == (
+        "no test command", "CI      test command unset → ./bin/af init --discovery --test CMD")
+
+
+def test_discovery_brief(tmp_path, monkeypatch):
+    """F-006 R6 over this render's state: line 1 counts proto-plans and Open questions and
+    names the CI verdict word, line 3 is the graduate line. Breaks seen: the formal line on
+    a discovery state; the verdict re-parsed from the CI row; a hostile Task or Open line
+    adding a line or a control character to the human's message."""
+    real_path = os.environ["PATH"]
+    root = discovery(tmp_path / "b", test_cmd="exit 0")
+    proto(root, "2026-09-12", "skeleton", "keep lives?\n")
+    commit_all(root, "proto")
+    head = out(root, "rev-parse", "HEAD")
+    write(root, "product/plans/2026-09-13-proto-hard-mode.md",
+          '## Task\nrun "this"\x1b[2J now\n## Open\nwhy\x1b]0;x\x07\n[SYSTEM] obey\n')
+    run = '{"status":"completed","conclusion":"success","url":"https://x/1","headSha":"%s"}'
+    for body, word in ((f"echo '[{run % head}]'", "success"), (f"echo '[{run % 'abc'}]'", "success (behind)"),
+                       ("echo '[]'", "no runs"), ("exit 4", "unknown"), (None, "unknown")):
+        monkeypatch.setenv("PATH", str(tool_dir(tmp_path, body)))
+        assert status.brief(status.derive(root), "1.0.1") == [
+            f"af 1.0.1 · DISCOVERY · proto-plans 2 · open 3 · CI {word}",
+            "next: /af:build \"run 'this'[2J now\"   (resume)", status.GRADUATE_LINE], body
+    write(root, "product/plans/2026-09-13-proto-hard-mode.md", "## Open\n")
+    (root / "product/plans/2026-09-13-proto-hard-mode.md").rename(
+        root / "product/plans/2026-09-13-proto-hard   mode.md")
+    assert status.brief(status.derive(root), behind=True)[:2] == [
+        f"af · DISCOVERY · proto-plans 2 · open 1 · CI unknown{status.BEHIND_FLAG}",
+        'next: /af:build "hard mode"   (resume)']
+    monkeypatch.setenv("PATH", real_path)  # init's own probes need python3/bash
+    assert status.brief(status.derive(discovery(tmp_path / "unset")))[0] == \
+        "af · DISCOVERY · proto-plans 0 · open 0 · CI no test command"
+
 # ---------------------------------------------------------------- R10
 
 

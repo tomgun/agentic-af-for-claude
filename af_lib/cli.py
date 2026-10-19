@@ -99,9 +99,13 @@ def build_parser() -> argparse.ArgumentParser:
     st.add_argument("-v", "--verbose", action="store_true",
                     help="add per-feature lines, the full finding list, the full "
                          "PR list, and every worktrees: record with its age")
-    st.add_argument("--where", metavar="F-NNN",
-                    help="locate one feature: here, a worktree, or an unmerged local "
-                         "branch — one line; exit 1 = not located (docs/status.md)")
+    mode = st.add_mutually_exclusive_group()
+    mode.add_argument("--where", metavar="F-NNN",
+                      help="locate one feature: here, a worktree, or an unmerged local "
+                           "branch — one line; exit 1 = not located (docs/status.md)")
+    mode.add_argument("--hook", metavar="PLUGIN_ROOT",
+                      help="print the SessionStart hook payload — the dashboard as context "
+                           "plus the three-line brief; docs/hooks.md")
     st.set_defaults(func=cmd_status)
     sp = sub.add_parser("spec", help="deterministic backend for spec elicitation "
                                      "(F-008): mint IDs, render feature files, "
@@ -205,6 +209,10 @@ def cmd_backlog(args) -> int:
 def cmd_status(args) -> int:
     # dashboard != gate: the catch-all lives HERE, not in main() — `check`
     # keeps its fail-closed exit 1; status renders one degraded line, exit 0
+    if args.hook is not None:  # payload degrades inside; what escapes it exits 1 via main, never 2
+        from af_lib import hook
+        print(hook.payload(Path.cwd(), Path(args.hook)))
+        return 0
     if args.where is not None:  # the locator's exit code is its answer: never the degraded exit 0
         from af_lib import status
         try:
