@@ -16,6 +16,6 @@ Depth: docs/SECURITY_PRINCIPLES.md (the five security lenses)
 Self-report: the count of trust-boundary crossings the plan adds or changes, and the one threat accepted without a control (or "none", naming the control per crossing).
 
 ## Project specifics
-- assets: the adopter repos that vendor bin/af and af_lib/ and run af check in their git hooks and CI
+- assets: the adopter repos that vendor `bin/af` and `af_lib/` and run af check in their git hooks and CI
 - trust boundaries: a PR-supplied test: string meeting checks._argv (no shell), the pre-commit/pre-push hooks and the CI job reading repository content, the SessionStart hook injecting af status into the agent's context
 - threat actors: a feature file, BACKLOG line or lens doc planted in a PR to steer a session or the verifier; a contributor bypassing the hooks with --no-verify

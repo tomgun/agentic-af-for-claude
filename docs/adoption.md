@@ -437,8 +437,8 @@ af init wrote nothing` (a formal repo — absent file or absent key); in a disco
 repo additionally any feature file present (`error: feature files exist in a
 discovery repo — remove or relocate them, then rerun`), an af block in CLAUDE.md
 that is neither the verbatim 5-line discovery block nor absent (`error: the af
-block in CLAUDE.md was edited — restore the 5-line discovery block or delete the
-af block, then rerun`) and no commits yet (`error: no commits yet — commit the
+block in CLAUDE.md was edited — restore the 5-line discovery block or delete the af
+block, then rerun`) and no commits yet (`error: no commits yet — commit the
 prototype, then rerun ./bin/af init --graduate`).
 
 | # | Step | What happens |
@@ -518,7 +518,7 @@ fixed, and nothing of the finish is written before the last step:
    `./bin/af status` is the formal dashboard and `--graduate` meets the formal
    repo's refusal above.
 
-"Unwatched" is exactly `af retro`'s definition — a shipped feature whose
+"Unwatched" is exactly `/af:retro`'s definition — a shipped feature whose
 `owns.tests` is empty ([retro](retro.md)) — and not wider, because `check_refs`
 already makes a shipped feature whose `owns.tests` glob matches no tracked file a
 `refs` finding in every `af check` run (the pre-commit hook, the wall, the gate's

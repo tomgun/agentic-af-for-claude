@@ -91,7 +91,7 @@ public marketplace listing.
 |---|---|
 | `tech-lead` | default — human reviews plans and merges; agent builds |
 | `visionary` | human sets direction and accepts; agent plans/builds within the loop |
-| `autonomous` | /af:auto-driven queue work; human merges (shipped ≠ accepted always holds) |
+| `autonomous` | `/af:auto`-driven queue work; human merges (shipped ≠ accepted always holds) |
 
 ## Context economics (R3)
 

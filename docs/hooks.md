@@ -74,7 +74,7 @@ is never truncated.
 |---|---|---|
 | no repo root, or no `bin/af` there | `af status unavailable: no repo root / bin/af — run ./bin/af status manually` | the same line |
 | `bin/af` exits 2 (argparse: a vendored checker that predates `--hook`) | the plugin's own `bin/af` runs `status --hook` against the repo instead: the full dashboard | three lines; line 1 carries the flag |
-| `bin/af` exits nonzero otherwise, or the plugin's checker also fails after rc 2 | `af status unavailable: bin/af exited nonzero — run ./bin/af status manually` | the same line |
+| `bin/af` exits nonzero otherwise, or the plugin's checker also fails after rc 2 | `af status unavailable: the checker exited nonzero — run ./bin/af status manually` | the same line |
 | the dashboard fails inside Python | `status: degraded — <error>`, delimited | the same line |
 | only the brief fails inside Python (or the plugin tree cannot be read) | the full dashboard | `status: degraded — <error>` |
 
