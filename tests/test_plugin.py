@@ -3,6 +3,7 @@
 write) — activation truths (the plugin loader actually firing hooks, /context
 overhead, clone+trust onboarding) are R3/R4/R6 manual checks at /af:done."""
 import json
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -133,25 +134,83 @@ def test_init_plugin_reference_and_mode(tmp_path, capsys):
         cli.build_parser().parse_args(["init", "--mode", "yolo"])
 
 
+def _hook_commands():
+    """(event, command) for every "type": "command" entry of hooks/hooks.json, in file
+    order — its length is the hook entry count."""
+    declared = []
+
+    def walk(event, node):
+        if isinstance(node, dict):
+            if node.get("type") == "command":
+                declared.append((event, node["command"]))
+            for v in node.values():
+                walk(event, v)
+        elif isinstance(node, list):
+            for v in node:
+                walk(event, v)
+    for event, node in _load(HOOKS)["hooks"].items():
+        walk(event, node)
+    return declared
+
+
 def test_dogfood_single_hook_registration():
-    # R6: the 2 hooks are declared in exactly one place — the plugin. A hooks
+    # R6: the hooks are declared in exactly one place — the plugin. A hooks
     # block reappearing in settings.json would double-fire both hooks.
     settings = _load(SETTINGS)
     assert "hooks" not in settings
     assert settings["enabledPlugins"].get("af@agentic-af") is True
-    declared = []
-
-    def walk(node):
-        if isinstance(node, dict):
-            if node.get("type") == "command":
-                declared.append(node["command"])
-            for v in node.values():
-                walk(v)
-        elif isinstance(node, list):
-            for v in node:
-                walk(v)
-    walk(_load(HOOKS))
+    declared = [cmd for _, cmd in _hook_commands()]
     assert {c.rsplit("/", 1)[-1] for c in declared} == {"session_start.sh",
                                                         "pretool_guard.sh"}
     for cmd in declared:  # plugin loader copies the tree; scripts resolve via its root
         assert "${CLAUDE_PLUGIN_ROOT}" in cmd, cmd
+
+
+ROSTER_ROWS = ("Commands", "Agents", "Skills", "Hooks")
+
+
+def _roster_rows(text):
+    """docs/plugin.md's bundle table, row name -> sorted backticked names; the Hooks
+    row reads `Event` → `script` pairs."""
+    rows = {}
+    for line in text.splitlines():
+        cells = line.split("|")
+        if len(cells) > 2 and cells[1].strip() in ROSTER_ROWS:
+            name = cells[1].strip()
+            pattern = r"`([^`]+)` → `([^`]+)`" if name == "Hooks" else r"`([^`]+)`"
+            rows[name] = sorted(re.findall(pattern, cells[2]))
+    return rows
+
+
+def _repo_roster():
+    return {
+        "Commands": sorted("/af:" + p.stem for p in (REPO / "commands").glob("*.md")),
+        "Agents": sorted(p.stem for p in (REPO / "agents").glob("*.md")),
+        "Skills": sorted(p.parent.name for p in (REPO / "skills").glob("*/SKILL.md")),
+        "Hooks": sorted((event, cmd.rsplit("/", 1)[-1]) for event, cmd in _hook_commands())}
+
+
+def _roster_drift(text, repo):
+    doc = _roster_rows(text)
+    return [f"{row}: doc {doc.get(row)} != repo {repo[row]}"
+            for row in ROSTER_ROWS if doc.get(row) != repo[row]]
+
+
+def test_bundle_roster_derived():
+    # R9 (F-002): the bundle table lists names only, each row pinned to the repo —
+    # a hand-maintained count would be a second home for what the tree already says
+    text = (REPO / "docs" / "plugin.md").read_text(encoding="utf-8")
+    repo = _repo_roster()
+    assert all(repo.values()), repo  # an empty census would pin an empty row vacuously
+    assert _roster_drift(text, repo) == []
+    assert not re.search(r"at budget|≤\d", text), "a restated limit is back in docs/plugin.md"
+    # a renamed name names its row
+    renamed = _roster_drift(text.replace("`critic`", "`critics`", 1), repo)
+    assert [d.split(":")[0] for d in renamed] == ["Agents"], renamed
+    # a swapped hook event names the Hooks row, though the script set is unchanged
+    swapped = _roster_drift(text.replace("`SessionStart` →", "`PostToolUse` →", 1), repo)
+    assert [d.split(":")[0] for d in swapped] == ["Hooks"], swapped
+    # a row dropped from the table is drift, never a vacuous pass
+    dropped = _roster_drift("\n".join(l for l in text.splitlines()
+                                      if not l.startswith("| Skills |")), repo)
+    assert [d.split(":")[0] for d in dropped] == ["Skills"], dropped

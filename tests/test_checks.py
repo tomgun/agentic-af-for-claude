@@ -1,8 +1,10 @@
 """F-002 R1-R4: af_lib.checks. Fixtures are tmp_path mini-repos; real-repo
 assertions are library-level only (never subprocess `af check --all` at root)."""
 import os
+import re
 import subprocess
 import sys
+from collections import Counter
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
@@ -369,7 +371,7 @@ def test_dead_refs(tmp_path):
     evil = "docs/evil\x1b[2J.md"
     root = mini_repo(tmp_path / "r", {
         "product/plans/p.md": "/af:nope\n", "tests/t.py": "# /af:nope\n",
-        "docs/real.md": "/af:nope\n`af retro`\n", "docs/gone.md": "/af:nope\n",
+        "docs/real.md": "/af:nope\n`af retro`\n/af:plan\n", "docs/gone.md": "/af:nope\n",
         "docs/unstaged.md": "/af:nope\n", "commands/plan.md": "x\n", evil: "/af:nope\n"})
     write(tmp_path, "outside.md", "/af:nope\n")
     (root / "docs" / "link.md").symlink_to(tmp_path / "outside.md")
@@ -390,6 +392,12 @@ def test_dead_refs(tmp_path):
     # wiring: the --fast pipeline surfaces it and --changed scoping never hides it
     assert found(checks.run_checks(root, mode="fast", verbs=DEAD_VERBS)[0]) == want
     assert found(checks.run_checks(root, changed={"elsewhere.md"}, verbs=DEAD_VERBS)[0]) == want
+    # discovery phase: the framework's own reference wall stands down with budgets
+    disc = mini_repo(tmp_path / "disc", {"product/af.json": '{"phase": "discovery"}\n',
+                                         "docs/x.md": "/af:nope\n"})
+    stage(disc, "docs/x.md")
+    assert found(checks.check_dead_refs(disc, DEAD_VERBS)) == [("docs/x.md", NOPE)]
+    assert found(checks.run_checks(disc, mode="fast", verbs=DEAD_VERBS)[0]) == []
     # empty index: a fresh repository with nothing staged has nothing to scan
     fresh = mini_repo(tmp_path / "fresh", {"docs/x.md": "/af:nope\n"})
     assert checks.check_dead_refs(fresh, DEAD_VERBS) == []
@@ -405,3 +413,54 @@ def test_dead_refs(tmp_path):
         "check": {}, "init": {}, "status": {},
         "spec": {"next-id": {}, "new": {}, "evolve": {}, "lenses": {}},
         "backlog": {"sweep": {}, "idea": {}, "next": {}, "queue": {}}}
+
+
+BUDGET_PAIRS = (
+    ("CLAUDE.md lines", r"CLAUDE\.md ≤(\d+) lines", checks.MAX_CLAUDE_LINES),
+    ("CLAUDE.md KB", r"≤(\d+)KB", checks.MAX_CLAUDE_BYTES // 1024),
+    ("hooks", r"hooks = (\d+)", checks.MAX_HOOKS),
+    ("skills", r"skills ≤(\d+)", checks.MAX_SKILLS),
+    ("commands", r"commands ≤(\d+)", checks.MAX_COMMANDS),
+    ("custom LOC", r"custom LOC ≤(\d+)", checks.MAX_LOC),
+    ("features", r"features ≤(\d+)", checks.MAX_FEATURES))
+
+
+def budgets_drift(heading, body):
+    """CLAUDE.md's Budgets heading and its two body lines against the MAX_* constants:
+    each pair matched exactly once at its value, no other number on the body, and the
+    heading stating R8's raise rule. One message per drift, led by what drifted."""
+    out = [f"{label}: {re.findall(rx, body)} != [{want}]" for label, rx, want in BUDGET_PAIRS
+           if re.findall(rx, body) != [str(want)]]
+    numbers = Counter(re.findall(r"\d+", body))
+    expected = Counter(str(want) for _, _, want in BUDGET_PAIRS)
+    if numbers != expected:
+        out.append(f"numbers: {sorted((numbers - expected).elements())} not a budget, "
+                   f"{sorted((expected - numbers).elements())} missing")
+    out += [f"heading: no {word}" for word in ("MAX_*", "ci.yml", "LOG") if word not in heading]
+    return out
+
+
+def test_claude_budgets_line_pinned():
+    # R9: CLAUDE.md restates every budget by hand; each number is pinned to the
+    # constant it restates, and the heading to R8's raise rule
+    lines = (REPO / "CLAUDE.md").read_text(encoding="utf-8").splitlines()
+    at = [i for i, line in enumerate(lines) if line.startswith("## Budgets")]
+    assert len(at) == 1, "CLAUDE.md carries exactly one ## Budgets heading"
+    heading, body = lines[at[0]], "\n".join(lines[at[0] + 1:at[0] + 3])
+    assert checks.MAX_CLAUDE_BYTES % 1024 == 0, "the KB spelling is true only at a multiple"
+    assert budgets_drift(heading, body) == []
+    # a drifted number names its pair (and leaves the multiset short of the constant)
+    drift = budgets_drift(heading, body.replace(f"≤{checks.MAX_LOC}", "≤3610"))
+    assert [d.split(":")[0] for d in drift] == ["custom LOC", "numbers"], drift
+    # two numbers swapped keep the multiset but fail both pairs, by value
+    swapped = budgets_drift(heading, body.replace(
+        f"skills ≤{checks.MAX_SKILLS}", "skills ≤@").replace(
+        f"commands ≤{checks.MAX_COMMANDS}", f"commands ≤{checks.MAX_SKILLS}").replace(
+        "skills ≤@", f"skills ≤{checks.MAX_COMMANDS}"))
+    assert [d.split(":")[0] for d in swapped] == ["skills", "commands"], swapped
+    # a stray historical number fails the multiset alone
+    stray = budgets_drift(heading, body.replace(
+        f"features ≤{checks.MAX_FEATURES}", f"features ≤{checks.MAX_FEATURES} (20 at v1.0)"))
+    assert stray == ["numbers: ['0', '1', '20'] not a budget, [] missing"], stray
+    # the heading tripwire: R8's rule names both triggers and the LOG
+    assert budgets_drift(heading.replace("ci.yml", "workflow"), body) == ["heading: no ci.yml"]
