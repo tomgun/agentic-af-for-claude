@@ -95,27 +95,139 @@ gap; PreToolUse raises the cost of casual bypass (CI catches whatever slips). No
 ## Acceptance review
 
 - verdict: match
-- reviewed-sha: 1bf04e8
-- date: 2026-08-24
-- R1: PASS — SessionStart emits hookSpecificOutput/additionalContext with the
-  dashboard; degraded (no bin/af) path independently confirmed valid JSON + exit 0;
-  fallback line "Run `af status` first" present in both CLAUDE.md and docs/hooks.md.
-- R2: PASS — guard denies --no-verify, commit -n, force-push-to-main (incl. F1
-  `--force-with-lease=main` and F2 `refs/heads/main`), core.hooksPath and
-  rm/mv/chmod .githooks tampering; benign/error paths correct; python3-absent maps
-  to fail-closed deny.
-- R3: PASS — exact `git config core.hooksPath .githooks` allows (whitespace-
-  normalized), near-miss `.githooks2` and chained/comment variants deny.
-- R4: PASS — hooks.json declares exactly 2 command entries and equals the
-  .claude/settings.json set (both = session_start.sh + pretool_guard.sh);
-  check_budgets green.
-- R5: PASS — the _hooks_line probe (hooksPath + parseable hooks.json + both
-  scripts registered) covered by fixtures; real repo `af status` reads
-  `hooks: wired`.
-- docs: PASS — 7 grammar/limit claims spot-checked live (rm .githooks deny, push
-  -n dry-run allow, case-insensitive -c core.hookspath deny, whole-command-exact
-  allowlist with comment/chain denied, non-main named force allow, git-scoped
-  prose allow) — all true.
-- notes: dogfood live-wired — real repo reads `hooks: wired`, settings.json ↔
-  hooks.json mirror-pair exact. F1/F2/F3 independently reproduced by the verifier.
-  LOC_DIRS includes hooks/, CLAUDE.md budget line + LOG entry match.
+- reviewed-sha: 50066a8
+- date: 2026-10-19
+- R1: test_session_start_injection genuinely asserts the injection — probe: `hook.CLOSE`
+  changed to `[end]` in a scratch copy → red (`ctx.rstrip().endswith("[end af status]")`);
+  behaviour: the hook run by hand from this worktree at head emits both JSON fields, the
+  context delimited and ending `[end af status]`, exit 0; the no-`bin/af` path returns the
+  one-line hint in both fields; "Run `af status` first" present in CLAUDE.md and
+  docs/hooks.md. untested essentials: the `git rev-parse --show-toplevel` root fallback
+  (every fixture sets CLAUDE_PROJECT_DIR); a `bin/af` that exits 127 (python3 absent) is
+  covered only by the generic nonzero branch (`exit 1` fixture).
+- R2: test_pretool_denials genuinely asserts the denials — probe: the two `--no-verify`
+  deny lines deleted → red on `git commit --no-verify`; `hooks/pretool_guard.sh` is not in
+  the PR diff (byte-identical to origin/main), and the guard fired live in this session on
+  the verifier's own `sed … .githooks` probe command (category e, reason on stderr) — firing
+  evidence at head, not a file on disk. untested essentials: a bare `--force-with-lease`
+  token (only `=` forms are fixtures); the `exec`/`command`/`env` prefixes (only `sudo`
+  is a fixture); the shlex ValueError fallback (`text.split()`) on an unbalanced quote.
+- R3: test_hookspath_allowlist genuinely asserts the exact-match allowlist — probe: the
+  allowlist literal changed to `.githooksX` → red (exact command denied with
+  `core.hooksPath tampering`). untested essentials: none.
+- R4: test_exactly_two_hooks genuinely asserts the count — probe: a third `Stop` hook
+  declared in a scratch hooks.json → red (`assert 3 == 2`); the same `_hook_entries`
+  counter CI runs; `af check --fast` ok at head. untested essentials: none.
+- R5: test_wiring_probe_in_status genuinely asserts the probe — probe: `_hooks_line`
+  returning `hooks: wired` unconditionally → red on the partial fixtures; the real
+  dashboard reads `hooks: wired` at head. untested essentials: a hooksPath set to a value
+  other than exactly `.githooks` (the Notes 2026-10-18 recurrence: an absolute-path form)
+  — only "never set" is a fixture; the probe-names-the-value candidate stays a follow-up.
+- R6: test_system_message_dashboard genuinely asserts the two renders from one run — two
+  probes: `hooks/session_start.sh` line 9 duplicated (two `af status` runs) → red on the
+  shim log (`['run', 'run'] == ['run']`); the formal brief's third line swapped to
+  GRADUATE_LINE → red on the exact three-line list. Byte-identity: `hook.OPEN`/`CLOSE`
+  equal the two delimiter lines of origin/main's `session_start.sh`, the body is the
+  render the same `derive` fed, stderr excluded (`2>/dev/null`, and the vendored
+  `bin/af status` run directly asserts stderr `""`), the formal and discovery line formats
+  match the must and docs/status.md's table, every fragment passes `status._line`
+  (hostile fixture), the unavailable path carries the same hint in both fields. Live at
+  head: `af 1.0.0 · worktree-f-006-claude-hooks 50066a8 · in-progress 0 · shipped 25 ·
+  queue empty` / `next: /af:groom   (71 ideas waiting) · /af:spec F-006 · git push to run
+  CI on 50066a8` / the help line. Code quality (Fail fast and loud): `hook.payload`'s two
+  broad `except Exception` are the documented SessionStart fail direction (valid JSON, exit
+  0) and surface a loud `status: degraded — <error>` in the field that failed — a named
+  design acceptance, not a swallow. Testing lens: one node carries many behaviours (the
+  repo's one-node-per-must convention; a failure stops at the first assertion), and the
+  in-process oracle vs the hook's run tolerates only the day-granular `_age` tick (named
+  in the test). untested essentials: the `cd "$root"` failure with a present `bin/af`;
+  the discovery brief against a real gh verdict (gh is stubbed to `exit 1` → `unknown`).
+- R7: test_next_line_precedence (tests/test_status.py, F-004 co-change) genuinely asserts
+  the precedence — probe: `_ROUTE_ORDER` with building and awaiting-merge swapped → red
+  (`merge PR #7 (F-102)` expected). All nine rows table-tested over hand-built state and
+  re-run through real repos (blocked, PR, in-progress, plan-approved, planned, worktree
+  `/add-dir`, bare `git worktree add .claude/worktrees/f-150 b`, backlog-without-plan
+  skipped, queue top, ideas, `/af:spec` hint, discovery `(resume)` with the Task line and
+  the slug); hostile branch/file/id records skipped with the scan surviving. Documented
+  narrowing: the ` · /af:spec F-NNN` suffix fires only when the Ideas id names a feature
+  present on the checkout (security hardening, docs/status.md row 8) — within the must's
+  intent, named here. untested essentials: a worktree-backed backlog record with a plan at
+  the ref is table-tested only (hand-built tuple), never through a real scan; a struck or
+  checked `## Task` first line in the discovery resume case.
+- R8: test_ideas_count_on_queue_top (tests/test_status.py, F-004 co-change) genuinely
+  asserts the fragment — probe: the ` · ideas N` fragment disabled → red; N = 0 omits it,
+  the empty-queue line unchanged, one `kinds` walk owns the live top; live at head the
+  empty queue reads `queue: empty · ideas 71 → /af:groom` (F-004 R8 form). untested
+  essentials: none.
+- R9: test_plugin_version_and_upgrade_flag genuinely asserts the version and the byte
+  compare — probe: the `!=` byte compare inverted → red (the flag shows on an identical
+  vendored tree). Plugin root = the script's own directory one level up (no
+  `$CLAUDE_PLUGIN_ROOT`, no machine-local file read); self-hosting judged by manifest
+  `name`, the claimable exemption named in docs/hooks.md Honest limits; the tripwire pins
+  `hook._pairs` to `init._vendor_pairs`. Code quality (Functional core, imperative shell):
+  `is_behind` does the byte reads itself — accepted in part at plan r2-code-quality-2,
+  `_pairs` is the seam; (One source of truth): the vendored-file rule has two homes
+  (`init._vendor_pairs`, `hook._pairs`), pinned by the tripwire — the plan's A2 calls it a
+  logged tactical tradeoff, see notes. untested essentials: an unreadable vendored file
+  (OSError from `read_bytes`) raising out of `is_behind` into payload's second guard.
+- R10: test_next_line_push_hint (tests/test_status.py, F-004 co-change) genuinely asserts
+  the hint — probe: `facts.ahead > 0` → `>= 0` → red on the not-ahead table row. Upstream,
+  then counterpart, then no-ref-with-remote; detached, unborn and git-failure → `""`;
+  `gh` never called (asserted via a stub tripwire); the sha is the header's own `%h`
+  (Notes 2026-10-18). untested essentials: an upstream configured whose remote-tracking
+  ref is gone (`@{u}` fails → counterpart lookup → remotes>0 → hint) — reasoned, not run.
+- R11: test_context_truncation_marker genuinely asserts the cap — probe: the room's `- 3`
+  → `- 2` → red on the fits-by-0/overflows-by-1 boundary; the exact-8000 case, a first line
+  too long (marker only), and a real >8000 dashboard through the hook (whole lines, in
+  order, marker then delimiter, systemMessage three lines intact). untested essentials:
+  none.
+- R12: test_description_tax_documented genuinely asserts the figure — probe: `≈5.0k` →
+  `≈4.4k` in docs/SESSION_HYGIENE.md → red; measured 5,001 chars over 19 descriptions
+  (re-measured by the verifier) rounds to ≈5.0k; the ECC baseline sentence, the
+  `skills ≤8` / `commands ≤12` budgets from `checks.MAX_*` and the docs/checks.md home are
+  pinned. untested essentials: none (a doc requirement).
+- docs: docs/hooks.md claims checked against behaviour — JSON shape, both delimiters, the
+  plugin-root rule, the R9 flag conditions and `--upgrade` staging `.new` (init.py:621),
+  the cap and marker, every fallback-table row (no root, rc 2 → the plugin's checker, rc
+  nonzero, Python degraded both ways), `--hook` internal failure exits 1 never 2
+  (tests/test_cli.py::test_status_hook_flag), `--hook`/`--where` mutually exclusive
+  (argparse group), the exactly-two layers (the ==2 test, the budgets counter,
+  `check_refs` over a shipped feature's `owns.code` glob — `checks.ACTIVE` includes
+  `shipped`), the deny/allow grammar unchanged since 2026-09-13 — all true. docs/status.md
+  (F-004's, pointed at by hooks.md) chased for the brief and `next:` formats — match the
+  code. docs/SESSION_HYGIENE.md (NFR-001's) figure matches the measurement.
+- plan: `## Review` ends `outcome: converged (round 2)`; round 2's inline verdicts
+  (shippable-once-fixed ×4, shippable, qualified yes) are all in their accepting sets, no
+  reject/no beneath the outcome; every `accepted` disposition's named artefact is present
+  in the plan section it cites (two guards §7, `_pairs`/`_manifest` §6, `_route_cmd` and
+  the charset/`fullmatch` guards §4, `refs/heads/` and `--end-of-options`, the rounding
+  §9, sketch C §12, the cache path and `gitCommitSha` §14, `test_discovery_brief`,
+  `bin/af.real`, fits-by-0/overflows-by-1 in Tests). Unapplied at head: the plan's Commit
+  8 LOG decision line (A2's "logged tactical tradeoff" for the two-homes pair rule; the
+  C12/A5 and r2C7 `/af:groom` hand-offs of the wiring-probe recurrence and row 6 for
+  shipped evolutions; the leg-(b) unqueued-feature follow-up) — the LOG at head carries only
+  the three budget lines (2026-10-18 ×2, 2026-10-19), whose deletion list covers (c),
+  the `--verbose` block and category (e) but not the tradeoff or the two Ideas hand-offs;
+  the plan places that line on the /af:done commit, which follows this review.
+- notes: platforms: none named — nothing to resolve. Lenses (code-quality, security,
+  simplicity, testing — all project defaults, each doc present and loaded): security —
+  no concept violated: the composed `next:` commands pass the id and charset guards,
+  brief fragments pass `_line` (C0/C1 and bidi stripped), the JSON is `json.dumps`-escaped,
+  the plugin path is passed quoted as an argument, the repo's own checker writing the hook
+  JSON is the named accepted limit; simplicity — 1 new module, 1 CLI flag, 3 constants,
+  0 new hooks, deletion (c) executed (`(F-006 pending)` absent from status.py). Code
+  quality, further named notes: `hook.py` reads the private `status._line` (C13, the
+  convention named in plan §2); `cmd_status` takes the root as `Path.cwd()` (Explicit
+  dependencies — the CLI's standing convention, the hook `cd`s first). Module size:
+  hook.py, session_start.sh, pretool_guard.sh, hooks.json and tests/test_hooks.py
+  reviewed whole; af_lib/status.py (711 lines) reviewed from fragments (1–170, 236–242,
+  270–300, 315–348, 458–640) — its co-change hunks are verified, the rest is not claimed.
+  Activation: the leg-(a) checkpoint at c85251a (`--plugin-dir`, debug log, transcript
+  `hook_system_message`) is evidence for the owned code at head — `git diff --stat
+  c85251a HEAD` touches only CLAUDE.md, checks.py, docs/checks.md, docs/hooks.md, LOG and
+  this file; the human-facing `SessionStart:clear says:` rendering of this build stays
+  recorded as not observed. Budgets: custom LOC 3608 of 3610 (`checks.total_loc`),
+  CLAUDE.md and docs/checks.md both read ≤3610, `af check --fast` ok. Co-changed owners
+  carry dated Notes lines (F-002, F-004, F-020, NFR-001); F-007's conditional edit was
+  not triggered (docs/plugin.md names no version line). Probes ran in scratch copies
+  under /home/agent/.claude/jobs/fc7d021b/tmp, never in the worktree.
