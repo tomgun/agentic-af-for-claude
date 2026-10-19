@@ -4,6 +4,7 @@ af_lib.spec: run_checks parses once and shares the result across checks."""
 from __future__ import annotations
 
 import json
+import os
 import re
 import shlex
 import subprocess
@@ -29,6 +30,13 @@ MAX_SKILLS = 8
 MAX_COMMANDS = 12
 MAX_FEATURES = 25
 LOG_PATH = "product/decisions/LOG.md"
+# R7's grammar is narrow on purpose (line start, backtick, quote, slash before `af `) so
+# prose like "the af block" stays prose; a collision it does catch is reworded
+CMD_RE = re.compile(r"/af:([a-z0-9-]+)")
+SUB_RE = re.compile(r"(?:^|[`\"'/])af ([a-z][a-z-]*)(?: ([a-z][a-z-]*))?")
+SPAN_CLOSE = "<!-- /af:framework -->"  # F-005's managed-span closer: the one exemption
+SPAN_PRE = SPAN_CLOSE.index("/af:")
+DEAD_REFS_EXEMPT = ("product/", "tests/")  # history and red fixtures may quote a dead token
 PROTO_GLOB = "product/plans/????-??-??-proto-*.md"
 # discovery trace (F-020 R12): docs, tests, configs and lockfiles are source on
 # purpose — landed = traced, no carve-outs to argue about
@@ -283,22 +291,28 @@ def _hook_entries(node) -> int:
     return 0
 
 
+def adopter_mode(root) -> bool:
+    """A schema-VALID product/baseline.json — a garbage file never disables a check
+    (fail-closed), and the gate blocks introducing a baseline into an af-managed
+    repo in the first place (diff-critic D1)."""
+    bl = Path(root) / "product" / "baseline.json"
+    if not bl.is_file():
+        return False
+    try:
+        data = json.loads(bl.read_text(encoding="utf-8"))
+    except (ValueError, OSError):
+        return False
+    return isinstance(data, dict) and set(data) == {"commit"} \
+        and isinstance(data.get("commit"), str)
+
+
 def check_budgets(root) -> list:
     """Adopter mode returns no findings: the budgets are this framework's own
     anti-accretion immune system, not limits imposed on adopters (F-005
-    amendment 3b). Adopter mode needs a schema-VALID baseline.json — a garbage
-    file never disables budgets (fail-closed), and the gate blocks introducing
-    a baseline into an af-managed repo in the first place (diff-critic D1)."""
+    amendment 3b)."""
     root = Path(root)
-    bl = root / "product" / "baseline.json"
-    if bl.is_file():
-        try:
-            data = json.loads(bl.read_text(encoding="utf-8"))
-        except (ValueError, OSError):
-            data = None
-        if isinstance(data, dict) and set(data) == {"commit"} \
-                and isinstance(data.get("commit"), str):
-            return []
+    if adopter_mode(root):
+        return []
     out = []
     claude = root / "CLAUDE.md"
     if not claude.is_file():
@@ -335,6 +349,61 @@ def check_budgets(root) -> list:
     n_feat = len(list(fdir.rglob("F-*.md"))) if fdir.is_dir() else 0
     if n_feat > MAX_FEATURES:
         out.append(Finding("budgets", str(fdir), f"{n_feat} features > {MAX_FEATURES}"))
+    return out
+
+
+def scan_file(path, data: bytes, commands, verbs) -> list:
+    """R7's classifier over one file's bytes: each /af:<name> is in `commands`; each
+    af <word> is a key of `verbs` and, when that subcommand has subparsers, a captured
+    second word is one of them. Bytes that are not UTF-8 are one finding, nothing else."""
+    try:
+        text = data.decode("utf-8")
+    except UnicodeDecodeError as e:
+        return [Finding("dead_refs", path, f"not UTF-8 ({e.reason} at byte {e.start})")]
+    out = []
+    for n, line in enumerate(text.split("\n"), 1):
+        for m in CMD_RE.finditer(line):
+            if m[1] not in commands and not line.startswith(SPAN_CLOSE, m.start() - SPAN_PRE):
+                out.append(Finding("dead_refs", path,
+                                   f"line {n}: /af:{m[1]} names no commands/{m[1]}.md"))
+        for m in SUB_RE.finditer(line):
+            sub, word = m[1], m[2]
+            if sub not in verbs:
+                out.append(Finding("dead_refs", path,
+                                   f"line {n}: `af {sub}` is not a registered subcommand"))
+            elif verbs[sub] and word is not None and word not in verbs[sub]:
+                out.append(Finding("dead_refs", path, f"line {n}: `af {sub} {word}` is "
+                                   f"not a registered `af {sub}` subcommand"))
+    return out
+
+
+def tracked(root) -> list:
+    """The index, never a walk: ignored trees (worktrees, caches) are never scanned.
+    A git failure raises — the CLI maps it to exit 1, never an empty scan."""
+    proc = subprocess.run(["git", "ls-files", "-z"], cwd=str(root), capture_output=True)
+    if proc.returncode != 0:
+        raise RuntimeError(f"git ls-files: {proc.stderr.decode(errors='replace').strip()}")
+    return [os.fsdecode(p) for p in proc.stdout.split(b"\0") if p]
+
+
+def check_dead_refs(root, verbs) -> list:
+    """R7: unscoped like budgets, and standing down with them in adopter mode — the
+    plugin's commands/ is not beside a vendored checker, and an adopter's prose is not
+    the framework's to reword. A symlink is never followed; a name carrying a control
+    character is a finding and the file is not read (the name is PR-controlled output)."""
+    root = Path(root)
+    if adopter_mode(root):
+        return []
+    commands = {p.stem for p in root.glob("commands/*.md")}
+    out = []
+    for rel in tracked(root):
+        path = root / rel
+        if rel.startswith(DEAD_REFS_EXEMPT) or path.is_symlink() or not path.is_file():
+            continue
+        if any(ord(c) < 0x20 or ord(c) == 0x7f for c in rel):
+            out.append(Finding("dead_refs", repr(rel), "path contains control characters"))
+            continue
+        out += scan_file(rel, path.read_bytes(), commands, verbs)
     return out
 
 
@@ -381,11 +450,13 @@ def _touched(root, f, changed) -> bool:
     return any(glob_hits(g, c) for _, g in _owns_globs(f) for c in changed)
 
 
-def run_checks(root, mode="fast", changed=None, timeout=300):
+def run_checks(root, mode="fast", changed=None, timeout=300, verbs=None):
     """One parse per run. Returns (findings, total feature count).
     changed: set of repo-relative paths scoping per-feature work (schema of
     feature files, refs, test execution), or None = unscoped. Repo-global
-    checks (nonempty, duplicate_id, budgets) always run at full scope."""
+    checks (nonempty, duplicate_id, dead_refs, budgets) always run at full scope.
+    verbs: cli.subcommands()'s registry, passed down (checks never imports cli);
+    None = nothing registered, so every af <word> reference is a finding."""
     root = Path(root)
     features, errors = spec.load_features(root)
     scoped_f, scoped_e = features, errors
@@ -405,5 +476,6 @@ def run_checks(root, mode="fast", changed=None, timeout=300):
     if mode == "all":
         findings += check_tests(root, scoped_f, timeout=timeout)
     if not discovery:  # budgets are the framework's own; discovery + features is red anyway
+        findings += check_dead_refs(root, verbs or {})
         findings += check_budgets(root)
     return findings, len(features)

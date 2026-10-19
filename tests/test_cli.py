@@ -124,6 +124,8 @@ def test_modes_and_ci_workflow(tmp_path):
                        capture_output=True, text=True, timeout=60)
     assert p.returncode == 0
     assert "also blocks unowned tests and docs" in p.stdout
+    fast = " ".join(p.stdout.split("--fast", 2)[2].split("--all")[0].split())
+    assert "lenses, dead refs, budgets" in fast, fast
 
 
 def test_init_subcommand_smoke(tmp_path):
