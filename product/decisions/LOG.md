@@ -898,3 +898,11 @@
   budgets line, the docs/checks.md row, this line); the /af:done commit still TIGHTENS the cap
   to the measured build total rounded up to the next multiple of 10, so neither provisional
   number survives the PR.
+- 2026-10-19 [decision] Custom LOC budget tightened 3620 → 3610 at F-006's /af:done — the
+  tightening both 2026-10-18 provisional lines promised: the build total measured 3608 at
+  fc54ef3 (`af_lib.checks.total_loc`, the counter the wall runs), rounded up to the next
+  multiple of 10, so no estimation margin survives the PR; room left is 2 lines. Same governed
+  path (`MAX_LOC`, the CLAUDE.md budgets line, the docs/checks.md row, this line). The route
+  itself is the F-012 2026-09-26 follow-up shape, run by hand: F-006 stays `shipped`, the
+  verifier re-reviews R1–R12 at the head that includes this commit and rewrites the acceptance
+  review, no flip — the gate's reviewed-sha freshness then holds for the evolved spec.
