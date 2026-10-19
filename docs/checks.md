@@ -40,7 +40,7 @@ which checks run, never how a check judges.
 | `--fast` (default) | schema, duplicate_id, refs, lenses, dead_refs, budgets — no test execution, <2s |
 | `--all` | fast set + requirement tests of `shipped` AND `in-progress` features |
 | `--changed` | modifier on either mode: per-feature work (schema of feature files, refs, test execution) restricted to features whose feature file or `owns` globs intersect the changed set (`git diff --name-only origin/main...HEAD`, fallback `HEAD` diff, ∪ staged ∪ untracked). Repo-global checks always run |
-| `--gate BASE...HEAD` | modifier on either mode: additionally runs the diff gate checks (co-change, reverse ownership, shipped protection, status-flip/wip rules, shipped-flip freshness) on the committed range. Gate semantics live in [gates](gates.md). In the discovery phase it runs the `trace` check instead (table above). A malformed or unresolvable range is a fail-closed exit 1 |
+| `--gate BASE...HEAD` | modifier on either mode: additionally runs the diff gate checks (co-change, reverse ownership, shipped protection, status-flip/wip rules, shipped-flip freshness, budget-raise co-change — a `MAX_*` change or a ci.yml edit needs a LOG entry, [gates](gates.md)) on the committed range. Gate semantics live in [gates](gates.md). In the discovery phase it runs the `trace` check instead (table above). A malformed or unresolvable range is a fail-closed exit 1 |
 | `--strict` | modifier: with `--gate` it also blocks unowned tests and docs; without a range it adds no checks |
 
 **In-progress tests run on every `--all` run** — hence on every CI run. Main is the

@@ -647,3 +647,95 @@ def test_graduation_harvest_round_trip(tmp_path):
     snap(root, "ship")
     fnds = gated(root, "grad-norev", strict=True)
     assert [f.check for f in fnds] == ["shipped_flip"]
+
+
+def test_budget_raise_co_change(tmp_path):
+    # F-002 R8. Section 1, on strings: the MAX_* value diff
+    bc = gate.budget_changes
+    assert bc("MAX_LOC = 100\n", "MAX_LOC = 120\n") == [("MAX_LOC", "100", "120")]
+    assert bc("MAX_LOC = 100  # note\n", "MAX_LOC = 100\n") == []
+    assert bc("MAX_LOC = 1\n", "MAX_LOC = 1\nMAX_SKILLS = 8\n") == [("MAX_SKILLS", None, "8")]
+    assert bc("MAX_HOOKS = 2\nMAX_LOC = 1\n", "MAX_LOC = 1\n") == [("MAX_HOOKS", "2", None)]
+    # the named accepted threat, pinned so a widening of _MAX_RE is deliberate
+    assert bc("MAX_LOC = 1\n", "MAX_LOC = 1\n    MAX_LOC = 9\nMAX_LOC: int = 9\n") == []
+    assert bc("", "MAX_A = x" + " " * 20000 + "y") == [("MAX_A", None, "x" + " " * 20000 + "y")]
+    assert bc("", "MAX_LOC=100\n") == [("MAX_LOC", None, "100")]
+    assert bc("", "MAX_LOC = 1\nMAX_HOOKS = 2\n") == [("MAX_HOOKS", None, "2"),
+                                                     ("MAX_LOC", None, "1")]
+
+    # Section 2, on a repo: base is the merge-base, evidence is LOG growth alone
+    checks_py, ci, log = "af_lib/checks.py", ".github/workflows/ci.yml", "product/decisions/LOG.md"
+    notes = feature("F-100", "backlog") + "## Notes / decisions\n- a\n"
+    root = grepo(tmp_path, {checks_py: "MAX_LOC = 100\nMAX_HOOKS = 2\nX = 1\n",
+                            ci: "name: ci\n", log: "- 2026-10-19 seed\n", FEAT: notes})
+    raise_msg = ("MAX_LOC changed (100 -> 120) without a product/decisions/LOG.md "
+                 "addition in the same range")
+    wall = (ci, "the CI wall changed without a product/decisions/LOG.md addition "
+                "in the same range")
+
+    def raises(rng):
+        return [(f.path, f.message) for f in gate.run_gate(root, rng)
+                if f.check == "budget_raise"]
+
+    def scenario(name, *edits):
+        branch(root, name)
+        for rel, text in edits:
+            write(root, rel, text)
+        snap(root)
+        return raises(f"base...{name}")
+
+    raised = (checks_py, "MAX_LOC = 120\nMAX_HOOKS = 2\nX = 1\n")
+    assert scenario("bare", raised) == [(checks_py, raise_msg)]
+    assert scenario("logged", raised, (log, "- 2026-10-19 seed\n- raised\n")) == []
+    assert scenario("notes", raised, (FEAT, notes + "- raised\n")) == [(checks_py, raise_msg)]
+    assert scenario("ws", raised, (log, "- 2026-10-19 seed\n\n\n")) == [(checks_py, raise_msg)]
+    assert scenario("other", (checks_py, "MAX_LOC = 100\nMAX_HOOKS = 2\nX = 2\n")) == []
+    assert scenario("ci-edit", (ci, "name: wall\n")) == [wall]
+    # changed and changed back inside the range compares equal
+    branch(root, "revert")
+    write(root, *raised)
+    snap(root)
+    write(root, checks_py, "MAX_LOC = 100\nMAX_HOOKS = 2\nX = 1\n")
+    snap(root)
+    assert raises("base...revert") == []
+    # deleted and pure-renamed walls are touched walls (-M100% would hide the rename)
+    branch(root, "ci-del")
+    git(root, "rm", "-q", ci)
+    snap(root)
+    assert raises("base...ci-del") == [wall]
+    branch(root, "ci-mv")
+    git(root, "mv", ci, ".github/workflows/off.yml")
+    snap(root)
+    assert raises("base...ci-mv") == [wall]
+    # main moving its own budget after the fork never leaks into the branch's range
+    git(root, "checkout", "-q", "-b", "trunk", "base")
+    write(root, checks_py, "MAX_LOC = 999\nMAX_HOOKS = 2\nX = 1\n")
+    snap(root)
+    assert scenario("feat", ("src/x.py", "x = 1\n")) == []
+    assert raises("trunk...feat") == []
+    # the CLI path
+    branch(root, "cli")
+    write(root, *raised)
+    snap(root)
+    p = subprocess.run([sys.executable, str(REPO / "bin" / "af"), "check", "--gate",
+                        "base...cli"], cwd=root, capture_output=True, text=True, timeout=120)
+    assert p.returncode == 1
+    assert f"budget_raise: {checks_py}: {raise_msg}" in p.stdout.splitlines()
+
+    # a baseline introduced by the range itself never stands the MAX_* leg down
+    selfadopt = scenario("self-adopt", raised, ("product/baseline.json",
+                         json.dumps({"commit": out(root, "rev-parse", "base")})))
+    assert (checks_py, raise_msg) in selfadopt
+
+    # adopter (a valid baseline already at base): the MAX_* leg stands down, the wall's does not
+    git(root, "checkout", "-q", "base")
+    write(root, "product/baseline.json", json.dumps({"commit": out(root, "rev-parse", "HEAD")}))
+    snap(root, "baseline")
+    git(root, "tag", "-f", "base")
+    assert scenario("adopt-raise", raised) == []
+    assert scenario("adopt-ci", raised, (ci, "name: wall\n")) == [wall]
+
+    # discovery phase: the gate is trace alone, R8 does not run
+    assert scenario("disc", raised, (ci, "name: wall\n"),
+                    ("product/af.json", '{"phase": "discovery"}\n')) == []
+    assert [f.check for f in gate.run_gate(root, "base...disc")] == []
