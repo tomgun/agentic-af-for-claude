@@ -12,7 +12,7 @@ import time
 from collections import namedtuple
 from pathlib import Path
 
-from af_lib import backlog, checks, init, spec
+from af_lib import backlog, checks, cli, init, spec
 
 GH_TIMEOUT = 3
 SCAN_BUDGET = GH_TIMEOUT  # the bound gh already earned for the same hang risk
@@ -472,7 +472,7 @@ def _discovery_derive(root, head, now, push) -> Discovery:
     test_gap = ("marker missing — see docs/adoption.md" if test_cmd is None
                 else "unset → ./bin/af init --discovery --test CMD"
                 if test_cmd == init.PLACEHOLDER_TEST else None)
-    findings, _ = checks.run_checks(root, mode="fast")
+    findings, _ = checks.run_checks(root, mode="fast", verbs=cli.subcommands())
     ideas = len(backlog.parse(root).ideas)
     ci = ("no test command", f"CI      test command {test_gap}") if test_gap else _ci(root)
     return Discovery(phase="discovery", root=root, now=now, head=head, push=push, plans=plans, wip=wip, task=task, ledger=ledger,
@@ -568,7 +568,7 @@ def derive(root):
     records, removable, note, plan_at_ref = _refs(root)
     doc = backlog.parse(root)
     kinds = backlog.classify(doc, features)
-    findings, _ = checks.run_checks(root, mode="fast")
+    findings, _ = checks.run_checks(root, mode="fast", verbs=cli.subcommands())
     return Formal(phase=phase, root=root, now=now, head=head, push=push, features=features, errors=errors, gh=gh, prs=prs,
                   positions=positions, hardened=hardened, records=records, removable=removable,
                   note=note, plan_at_ref=plan_at_ref, doc=doc, kinds=kinds,

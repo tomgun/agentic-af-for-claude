@@ -300,7 +300,7 @@ is F-013's boundary pinned in advance: a headless session cannot flip a
 feature that carries manual requirements.
 A feature whose `owns.tests` is empty gets one more line in its review —
 `- unwatched: owns.tests empty — co-change is silent for this feature` — a
-fact, not a verdict input; it is the same condition `af retro` lists under
+fact, not a verdict input; it is the same condition `/af:retro` lists under
 `unwatched` ([retro](retro.md)), so the review and the retro agree. On the
 harvest route such a feature is skipped before the verifier (the row above); the
 finish refuses while any shipped feature is unwatched ([adoption](adoption.md),

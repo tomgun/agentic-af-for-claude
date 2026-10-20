@@ -28,12 +28,12 @@ adopter exists — `product/BACKLOG.md` Ideas).
 
 ## What the plugin bundles
 
-| Surface | As of F-023 (2026-10-03) |
+| Surface | Roster (pinned to the repo by tests/test_plugin.py::test_bundle_roster_derived) |
 |---|---|
-| Commands | 9, at budget (≤12): `/af:init`, `/af:spec`, `/af:plan`, `/af:build`, `/af:done`, `/af:groom`, `/af:auto`, `/af:retro`, `/af:kickoff` |
-| Agents | 5: `critic`, `advocate`, `verifier`, `auto-reviewer`, `specialist` (F-013 and F-023 added the last two — no cap exists on this roster, none invented) |
-| Skills | 5, at budget (≤8): `spec-writing`, `planning`, `implementing`, `completing`, `kickoff` — thin routers |
-| Hooks | the 2 (SessionStart, PreToolUse) — budget is exactly 2 |
+| Commands | `/af:auto`, `/af:build`, `/af:done`, `/af:groom`, `/af:init`, `/af:kickoff`, `/af:plan`, `/af:retro`, `/af:spec` |
+| Agents | `advocate`, `auto-reviewer`, `critic`, `specialist`, `verifier` |
+| Skills | `completing`, `implementing`, `kickoff`, `planning`, `spec-writing` |
+| Hooks | `SessionStart` → `session_start.sh`, `PreToolUse` → `pretool_guard.sh` |
 
 Only commands whose backend exists ship (dead references are forbidden):
 `/af:init` wraps the F-005 `af init`, run from the installed plugin as
@@ -42,7 +42,8 @@ and init vendors them into the adopting repo. `/af:spec` wraps the F-008
 `af spec` backend via the adopting repo's vendored `bin/af`. `/af:plan` is
 pure orchestration knowledge — zero backend by design (F-009's zero-backend
 decision; see docs/workflow.md — the loop commands' user-facing doc). Budgets
-are CI-enforced by `af check` (commands ≤12, skills ≤8, hook entries ≤2);
+are CI-enforced by `af check`; the limits live in `af_lib/checks.py`'s `MAX_*`
+constants and are restated only on CLAUDE.md's pinned Budgets line;
 agents are census-reported only — no agents cap exists in CI (census lives in
 tests; a cap was deliberately never invented — F-007 C7 precedent).
 
@@ -72,7 +73,7 @@ uses the local-directory marketplace source
 (`{"source": {"source": "directory", "path": "./"}}` — the source value must be
 an object; a bare path string is rejected by the settings schema and the
 marketplace silently skipped) and enables `af@agentic-af`.
-Plugin-file edits are picked up with `/reload-plugins`. The 2 hooks are
+Plugin-file edits are picked up with `/reload-plugins`. The hooks are
 registered ONLY through the plugin (`hooks/hooks.json`,
 `"${CLAUDE_PLUGIN_ROOT}"/hooks/<script>`) — see docs/hooks.md for the
 single-registration invariant, and docs/status.md for what the `hooks:`
@@ -91,7 +92,7 @@ public marketplace listing.
 |---|---|
 | `tech-lead` | default — human reviews plans and merges; agent builds |
 | `visionary` | human sets direction and accepts; agent plans/builds within the loop |
-| `autonomous` | /af:auto-driven queue work; human merges (shipped ≠ accepted always holds) |
+| `autonomous` | `/af:auto`-driven queue work; human merges (shipped ≠ accepted always holds) |
 
 ## Context economics (R3)
 

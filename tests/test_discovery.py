@@ -228,6 +228,7 @@ def test_check_discovery_phase(tmp_path):
     # formal repo, no key: the classic fail-closed zero-features finding stands
     empty = tmp_path / "formal"
     write(empty, "CLAUDE.md", "# x\n")
+    git(empty, "init", "-q")  # dead_refs reads the index fail-closed (F-002 R7)
     fnds, n = checks.run_checks(empty)
     assert n == 0 and any("no features found" in f.message for f in fnds)
     # INVALID af.json: loud in every phase, then the formal checks

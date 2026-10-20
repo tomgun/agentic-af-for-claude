@@ -49,8 +49,9 @@ def feat(fid, st, blocked=None, **kw):
 
 
 def repo(tmp_path, files, branch="main"):
+    tmp_path.mkdir(parents=True, exist_ok=True)
+    git(tmp_path, "init", "-q", "-b", branch)  # before mini_repo: a re-init ignores -b
     root = mini_repo(tmp_path, files)
-    git(root, "init", "-q", "-b", branch)
     git(root, "add", "-A")
     commit(root, "init")
     return root

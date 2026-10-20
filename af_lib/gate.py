@@ -13,7 +13,7 @@ from pathlib import Path
 
 from af_lib import spec
 from af_lib.checks import ACTIVE, LOG_PATH, Finding, glob_hits, untraced
-from af_lib.init import DOC_FOOTPRINT, MODES, PHASES, phase_valid, read_phase
+from af_lib.init import CI_PATH, DOC_FOOTPRINT, MODES, PHASES, phase_valid, read_phase
 
 DEFAULT_WIP = 2
 FEATURES_DIR = "product/features/"
@@ -26,9 +26,13 @@ EXEMPT_FILES = (".gitignore",)
 # infrastructure, like product/**; the framework repo itself has no baseline
 # and keeps full strictness (F-005 amendment 3a)
 FRAMEWORK_FOOTPRINT = ("bin/af", "af_lib/", ".githooks/",
-                       ".github/workflows/ci.yml", "CLAUDE.md") + DOC_FOOTPRINT
+                       CI_PATH, "CLAUDE.md") + DOC_FOOTPRINT
 DOCISH_DIRS = ("tests/", "docs/")
 OWNS_KEYS = ("code", "tests", "docs")
+CHECKS_PY = "af_lib/checks.py"
+# the value stops at a "#" (a comment edit is no raise); callers strip its
+# trailing whitespace — no lazy quantifier, so matching stays linear per line
+_MAX_RE = re.compile(r"^(MAX_[A-Z_]+)[ \t]*=([^#\n]*)", re.M)
 _WAIVER_RE = re.compile(
     r"^Sync-Waived:\s+(?:((?:F|NFR)-\d{3})\s+(tests|docs|all)|refactor):\s*\S.*$")
 _NOTES_T = r"Notes\s*/\s*decisions"
@@ -161,6 +165,31 @@ def _log_grew(root, base, head) -> bool:
         return _git(root, "show", f"{rev}:{LOG_PATH}") \
             if _exists_at(root, rev, LOG_PATH) else ""
     return len(_squash(at(head))) > len(_squash(at(base)))
+
+
+def budget_changes(base_text, head_text) -> list:
+    """(name, old, new) per MAX_* constant whose value differs; None = absent side."""
+    def values(text):
+        return {name: value.strip() for name, value in _MAX_RE.findall(text)}
+    base, head = values(base_text), values(head_text)
+    return [(n, base.get(n), head.get(n)) for n in sorted(base.keys() | head.keys())
+            if base.get(n) != head.get(n)]
+
+
+def _budget_raise(base_text, head_text, wall_touched, log_grew, adopter) -> list:
+    """Budgets and the wall are repo-level decisions: LOG growth only, never Notes.
+    An adopter's vendored MAX_* values enforce nothing, but the wall is every repo's."""
+    if log_grew:
+        return []
+    tail = f"without a {LOG_PATH} addition in the same range"
+    findings = [] if adopter else [
+        Finding("budget_raise", CHECKS_PY,
+                f"{name} changed ({'absent' if old is None else old} -> "
+                f"{'absent' if new is None else new}) {tail}")
+        for name, old, new in budget_changes(base_text, head_text)]
+    if wall_touched:
+        findings.append(Finding("budget_raise", CI_PATH, f"the CI wall changed {tail}"))
+    return findings
 
 
 def _review(text):
@@ -359,7 +388,8 @@ def run_gate(root, range_spec, strict=False) -> list:
                 if hf.status == "retired"
                 and (fid not in base_by_id or base_by_id[fid][0].status != "retired")}
     # decisions evidence = non-whitespace growth of LOG.md or any feature's Notes
-    decisions = _log_grew(root, base, head) or any(
+    log_grew = _log_grew(root, base, head)
+    decisions = log_grew or any(
         _notes_grew(base_by_id[fid][1] if fid in base_by_id else None, text)
         for fid, (_, text) in head_by_id.items())
 
@@ -431,6 +461,13 @@ def run_gate(root, range_spec, strict=False) -> list:
                                 f"unowned {'tests/docs (--strict)' if docish else 'code'}: "
                                 f"no in-progress/shipped feature owns this path"))
 
+    # 2b. budget_raise (F-002 R8): base is the merge-base, so main's own later
+    #     budget moves never leak into a branch's range
+    texts = [_git(root, "show", f"{rev}:{CHECKS_PY}")
+             if _exists_at(root, rev, CHECKS_PY) else "" for rev in (base, head)]
+    wall_touched = CI_PATH in touched | set(renames) | set(renames.values())
+    findings += _budget_raise(*texts, wall_touched, log_grew, adopter)
+
     # 3. shipped_requirements: parsed base-vs-head comparison, not hunks (C16);
     #    owns changes of a shipped feature need the same ceremony (D6 — widened
     #    owns would launder arbitrary code into cheap ownership)
@@ -481,8 +518,7 @@ def run_gate(root, range_spec, strict=False) -> list:
     for fid, (hf, htext) in sorted(head_by_id.items()):
         b = base_by_id.get(fid)
         if fid in retiring:
-            if not (_notes_grew(b[1] if b else None, htext)
-                    or _log_grew(root, base, head)):
+            if not (_notes_grew(b[1] if b else None, htext) or log_grew):
                 findings.append(Finding("shipped_flip", hf.path,
                                         f"{fid}: retiring requires a decisions entry "
                                         f"in the same diff"))

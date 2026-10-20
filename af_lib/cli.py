@@ -55,7 +55,8 @@ def build_parser() -> argparse.ArgumentParser:
     chk = sub.add_parser("check", help="run the deterministic checks (from repo root)")
     grp = chk.add_mutually_exclusive_group()
     grp.add_argument("--fast", action="store_true",
-                     help="schema, duplicate-id, status-scoped refs, budgets; "
+                     help="schema, duplicate-id, status-scoped refs, lenses, dead refs, "
+                          "budgets; "
                           "no test execution (default)")
     grp.add_argument("--all", action="store_true",
                      help="fast set + execute requirement tests of shipped "
@@ -162,11 +163,22 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def subcommands(parser=None) -> dict:
+    """The registered subcommand tree read from the built parser — R7's registry, never a
+    hand list: {name: subcommands-of-name}, an empty dict where nothing nests. Reads
+    argparse's private `_actions`: the alternative is naming every subparser twice."""
+    if parser is None:
+        parser = build_parser()
+    return {name: subcommands(p) for a in parser._actions
+            if isinstance(a, argparse._SubParsersAction) for name, p in a.choices.items()}
+
+
 def cmd_check(args) -> int:
     root = Path.cwd()
     mode = "all" if args.all else "fast"
     changed = changed_set(root) if args.changed else None
-    findings, n_features = checks.run_checks(root, mode=mode, changed=changed)
+    findings, n_features = checks.run_checks(root, mode=mode, changed=changed,
+                                             verbs=subcommands())
     if args.gate:
         from af_lib import gate
         findings += gate.run_gate(root, args.gate, strict=args.strict)

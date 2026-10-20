@@ -78,7 +78,7 @@ must show firing evidence, not files on disk.
 - unwatched: when the feature's `owns.tests` is empty, add the note
   `- unwatched: owns.tests empty — co-change is silent for this feature` —
   a fact about the spec, not a verdict input (an empty list is legal); it is
-  general, not harvest-specific, so `af retro`'s unwatched list and the
+  general, not harvest-specific, so `/af:retro`'s unwatched list and the
   feature's own review agree.
 
 You Edit EXACTLY ONE target: the named feature file's `## Acceptance review`

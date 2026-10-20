@@ -1,6 +1,10 @@
 """F-002 R1-R4: af_lib.checks. Fixtures are tmp_path mini-repos; real-repo
 assertions are library-level only (never subprocess `af check --all` at root)."""
+import os
+import re
+import subprocess
 import sys
+from collections import Counter
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
@@ -31,7 +35,11 @@ def feature(fid, status, code="[]", tests="[]", docs="[]", reqs=None):
 
 
 def mini_repo(tmp_path, files):
+    """A git repository, unborn and unstaged unless the caller stages: dead_refs (F-002
+    R7) reads the index fail-closed, so a fixture that runs the checks must be a repo."""
     write(tmp_path, "CLAUDE.md", GREEN_CLAUDE)
+    if not (tmp_path / ".git").exists():
+        subprocess.run(["git", "init", "-q", "-b", "main"], cwd=tmp_path, check=True)
     (tmp_path / "product" / "features").mkdir(parents=True, exist_ok=True)
     for rel, text in files.items():
         write(tmp_path, rel, text)
@@ -319,3 +327,140 @@ def test_phase_aware_pipeline(tmp_path):
     assert (fnds[0].check, fnds[0].path) == ("phase", "product/af.json")
     assert "unparseable or unknown phase" in fnds[0].message
     assert any("no features found" in f.message for f in fnds[1:])
+
+
+DEAD_CMDS = {"plan", "spec"}
+DEAD_VERBS = {"check": {}, "status": {}, "spec": {"new": {}, "lenses": {}}}
+NOPE = "line 1: /af:nope names no commands/nope.md"
+
+
+def stage(root, *paths):
+    subprocess.run(["git", "add", "--", *paths], cwd=root, check=True, capture_output=True)
+
+
+def test_dead_refs(tmp_path):
+    # pure grammar over one file's bytes: each row is (text, expected messages)
+    for text, want in [
+            ("/af:nope", [NOPE]), ("/af:plan", []),
+            ("ok\n/af:nope", ["line 2: /af:nope names no commands/nope.md"]),
+            ("<!-- /af:framework -->", []),
+            ('re.compile(r"^<!-- af:framework -->\\n.*?^<!-- /af:framework -->\\n")', []),
+            ("<!--  /af:framework -->",  # the literal is exempt, never a pattern near it
+             ["line 1: /af:framework names no commands/framework.md"]),
+            ("`af retro`", ["line 1: `af retro` is not a registered subcommand"]),
+            ("`af spec nope`", ["line 1: `af spec nope` is not a registered `af spec` subcommand"]),
+            ("`af spec` backend", []), ("bin/af status manually", []), ("`af spec, then`", []),
+            ('"af check"', []), ("./bin/af spec new", []), ("`af spec lenses F-001`", []),
+            ("naf check", []), ("- af check", []), ("naf nope", []), ("- af nope", [])]:
+        got = [f.message for f in checks.scan_file("d.md", text.encode(), DEAD_CMDS, DEAD_VERBS)]
+        assert got == want, text
+    assert all(f.check == "dead_refs" and f.path == "d.md"
+               for f in checks.scan_file("d.md", b"/af:nope `af retro`", DEAD_CMDS, DEAD_VERBS))
+    # not UTF-8 is exactly one finding, nothing else from the file
+    got = checks.scan_file("b.bin", b"/af:nope\n\xff\xfe", DEAD_CMDS, DEAD_VERBS)
+    assert [f.message for f in got] == ["not UTF-8 (invalid start byte at byte 9)"]
+    # nothing registered is loud, never a silent skip
+    assert [f.message for f in checks.scan_file("d.md", b"`af check`", DEAD_CMDS, {})] == [
+        "line 1: `af check` is not a registered subcommand"]
+    # hostile input is bounded by count: one finding per token
+    assert len(checks.scan_file("d.md", b"/af:nope " * 10000, DEAD_CMDS, DEAD_VERBS)) == 10000
+
+    # the index, never a walk: product/ and tests/ exempt, unstaged unread, a tracked path
+    # deleted from the working tree skipped, a symlink never followed, a control-character
+    # name a finding (repr'd) whose file is never read
+    evil = "docs/evil\x1b[2J.md"
+    root = mini_repo(tmp_path / "r", {
+        "product/plans/p.md": "/af:nope\n", "tests/t.py": "# /af:nope\n",
+        "docs/real.md": "/af:nope\n`af retro`\n/af:plan\n", "docs/gone.md": "/af:nope\n",
+        "docs/unstaged.md": "/af:nope\n", "commands/plan.md": "x\n", evil: "/af:nope\n"})
+    write(tmp_path, "outside.md", "/af:nope\n")
+    (root / "docs" / "link.md").symlink_to(tmp_path / "outside.md")
+    stage(root, "product", "tests", "commands", "docs/real.md", "docs/gone.md",
+          "docs/link.md", evil)
+    (root / "docs" / "gone.md").unlink()
+    want = [(repr(evil), "path contains control characters"), ("docs/real.md", NOPE),
+            ("docs/real.md", "line 2: `af retro` is not a registered subcommand")]
+
+    def found(fnds):
+        return sorted((f.path, f.message) for f in fnds if f.check == "dead_refs")
+    assert found(checks.check_dead_refs(root, DEAD_VERBS)) == want
+    # adopter mode stands down; a garbage baseline never does (fail-closed)
+    write(root, "product/baseline.json", '{"commit": "abc"}')
+    assert checks.check_dead_refs(root, DEAD_VERBS) == []
+    write(root, "product/baseline.json", '{"commit": 1}')
+    assert found(checks.check_dead_refs(root, DEAD_VERBS)) == want
+    # wiring: the --fast pipeline surfaces it and --changed scoping never hides it
+    assert found(checks.run_checks(root, mode="fast", verbs=DEAD_VERBS)[0]) == want
+    assert found(checks.run_checks(root, changed={"elsewhere.md"}, verbs=DEAD_VERBS)[0]) == want
+    # discovery phase: the framework's own reference wall stands down with budgets
+    disc = mini_repo(tmp_path / "disc", {"product/af.json": '{"phase": "discovery"}\n',
+                                         "docs/x.md": "/af:nope\n"})
+    stage(disc, "docs/x.md")
+    assert found(checks.check_dead_refs(disc, DEAD_VERBS)) == [("docs/x.md", NOPE)]
+    assert found(checks.run_checks(disc, mode="fast", verbs=DEAD_VERBS)[0]) == []
+    # empty index: a fresh repository with nothing staged has nothing to scan
+    fresh = mini_repo(tmp_path / "fresh", {"docs/x.md": "/af:nope\n"})
+    assert checks.check_dead_refs(fresh, DEAD_VERBS) == []
+    # no repository at all: fail-closed exit 1 naming the git call, never an empty scan
+    plain = tmp_path / "plain"
+    write(plain, "CLAUDE.md", GREEN_CLAUDE)
+    p = subprocess.run([sys.executable, str(REPO / "bin" / "af"), "check"], cwd=plain,
+                       capture_output=True, text=True, timeout=60,
+                       env=dict(os.environ, GIT_CEILING_DIRECTORIES=str(tmp_path)))
+    assert p.returncode == 1 and "af: internal error: git ls-files: " in p.stderr, p.stderr
+    # the registry is the built parser's tree, never a hand list
+    assert cli.subcommands() == {
+        "check": {}, "init": {}, "status": {},
+        "spec": {"next-id": {}, "new": {}, "evolve": {}, "lenses": {}},
+        "backlog": {"sweep": {}, "idea": {}, "next": {}, "queue": {}}}
+
+
+BUDGET_PAIRS = (
+    ("CLAUDE.md lines", r"CLAUDE\.md ≤(\d+) lines", checks.MAX_CLAUDE_LINES),
+    ("CLAUDE.md KB", r"≤(\d+)KB", checks.MAX_CLAUDE_BYTES // 1024),
+    ("hooks", r"hooks = (\d+)", checks.MAX_HOOKS),
+    ("skills", r"skills ≤(\d+)", checks.MAX_SKILLS),
+    ("commands", r"commands ≤(\d+)", checks.MAX_COMMANDS),
+    ("custom LOC", r"custom LOC ≤(\d+)", checks.MAX_LOC),
+    ("features", r"features ≤(\d+)", checks.MAX_FEATURES))
+
+
+def budgets_drift(heading, body):
+    """CLAUDE.md's Budgets heading and its two body lines against the MAX_* constants:
+    each pair matched exactly once at its value, no other number on the body, and the
+    heading stating R8's raise rule. One message per drift, led by what drifted."""
+    out = [f"{label}: {re.findall(rx, body)} != [{want}]" for label, rx, want in BUDGET_PAIRS
+           if re.findall(rx, body) != [str(want)]]
+    numbers = Counter(re.findall(r"\d+", body))
+    expected = Counter(str(want) for _, _, want in BUDGET_PAIRS)
+    if numbers != expected:
+        out.append(f"numbers: {sorted((numbers - expected).elements())} not a budget, "
+                   f"{sorted((expected - numbers).elements())} missing")
+    out += [f"heading: no {word}" for word in ("MAX_*", "ci.yml", "LOG") if word not in heading]
+    return out
+
+
+def test_claude_budgets_line_pinned():
+    # R9: CLAUDE.md restates every budget by hand; each number is pinned to the
+    # constant it restates, and the heading to R8's raise rule
+    lines = (REPO / "CLAUDE.md").read_text(encoding="utf-8").splitlines()
+    at = [i for i, line in enumerate(lines) if line.startswith("## Budgets")]
+    assert len(at) == 1, "CLAUDE.md carries exactly one ## Budgets heading"
+    heading, body = lines[at[0]], "\n".join(lines[at[0] + 1:at[0] + 3])
+    assert checks.MAX_CLAUDE_BYTES % 1024 == 0, "the KB spelling is true only at a multiple"
+    assert budgets_drift(heading, body) == []
+    # a drifted number names its pair (and leaves the multiset short of the constant)
+    drift = budgets_drift(heading, body.replace(f"≤{checks.MAX_LOC}", "≤3610"))
+    assert [d.split(":")[0] for d in drift] == ["custom LOC", "numbers"], drift
+    # two numbers swapped keep the multiset but fail both pairs, by value
+    swapped = budgets_drift(heading, body.replace(
+        f"skills ≤{checks.MAX_SKILLS}", "skills ≤@").replace(
+        f"commands ≤{checks.MAX_COMMANDS}", f"commands ≤{checks.MAX_SKILLS}").replace(
+        "skills ≤@", f"skills ≤{checks.MAX_COMMANDS}"))
+    assert [d.split(":")[0] for d in swapped] == ["skills", "commands"], swapped
+    # a stray historical number fails the multiset alone
+    stray = budgets_drift(heading, body.replace(
+        f"features ≤{checks.MAX_FEATURES}", f"features ≤{checks.MAX_FEATURES} (20 at v1.0)"))
+    assert stray == ["numbers: ['0', '1', '20'] not a budget, [] missing"], stray
+    # the heading tripwire: R8's rule names both triggers and the LOG
+    assert budgets_drift(heading.replace("ci.yml", "workflow"), body) == ["heading: no ci.yml"]

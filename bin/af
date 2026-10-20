@@ -3,7 +3,7 @@
 import os
 import sys
 
-# bin/af lives in <repo>/bin; <repo> contains af_lib
+# this file sits in <repo>/bin; <repo> holds af_lib
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from af_lib import cli

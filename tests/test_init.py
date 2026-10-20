@@ -207,7 +207,7 @@ def test_self_verified_activation(tmp_path, capsys, monkeypatch):
 
     (root / "bin" / "af").chmod(0o644)
     assert init.self_verify(root) == 1
-    assert "bin/af not executable" in capsys.readouterr().out
+    assert "not executable: bin/af" in capsys.readouterr().out
     (root / "bin" / "af").chmod(0o755)
 
     # R4 (2026-10-11): every managed doc, the seeded ANTIPATTERNS and EVERY lens starter are
