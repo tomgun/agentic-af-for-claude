@@ -80,39 +80,132 @@ Phase 1's proof is that CI goes red when F-001's own spec lies.
 ## Acceptance review
 
 - verdict: match
-- reviewed-sha: f2a60d4 (history rewritten 2026-08-23 to scrub attribution trailers;
-  tree byte-identical to the originally reviewed 9d890e2)
-- date: 2026-08-23
-- R1: test node passed; genuine — real-repo clean, bogus status → finding naming path +
-  `status` field, ParseError and zero-features-vacuous-pass are findings, run_checks wiring
-  asserted; finding→exit-1 mapping asserted in test_cli.
-- R2: test node passed; genuine — backlog/retired stay green with dead refs AND failing
-  test commands; shipped/in-progress tests execute (fail → finding with req id + command);
-  manual skipped; empty-owns finding; trailing-`/` subtree vs bare-dir; `--fast` never
-  executes tests; timeout = failure. The "every CI run" half is closed by ci.yml running
-  `--all` (asserted under R5).
-- R3: test node passed; genuine — duplicate ID across a subdirectory reaches run_checks;
-  fail-closed truly tested (run_checks monkeypatched to raise → cli.main returns 1,
-  error on stderr, never 0).
-- R4: test node passed; genuine and boundary-exact — 61 lines, 6144 vs 6145 bytes,
-  3000 vs 3001 LOC, counter semantics, hooks 3>2 + unparseable JSON, skills 9>8,
-  commands 13>12, features 21>20; green mini-repo clean.
-- R5: test node passed; genuine — four flag combos green; red fixture: `--fast` 0 /
-  `--all` 1; `--changed` scopes in and out while unscoped `--all` still fails; ci.yml
-  asserted to contain `af check --all --strict`, `fetch-depth: 0`, job `wall`;
-  `./bin/af check --all --strict` at repo root: ok (14 features), exit 0.
-- R6: verified (manual, amended 2026-08-23) — the wall demonstrably runs on PRs and
-  main pushes (PR #2 green: actions/runs/32637753629; lying-spec PR #3 red with
-  duplicate_id + ghost-file refs + dead pytest node, `af check: 3 finding(s)`:
-  actions/runs/32637820105, closed unmerged; post-merge main push green:
-  actions/runs/32641976646). Branch protection returned 403 on the private free plan;
-  the human resolved blocked: by accepting an unprotected main (decision in Notes),
-  and R6 was amended to match — the human decision IS the manual verification.
-- docs: docs/checks.md truthful — scoping, modes, `--changed` set, exact budget
-  definitions, exit semantics, honest-limit all match the implementation; only
-  unverified claim is the cosmetic "<2s" for `--fast`.
-- notes: verdict `match` covers R1–R5 content truth; R6 (manual) verified per its
-  amended text after the human resolved blocked:. Reviewed the working tree at the
-  implementation head (f2a60d4, identical tree to 9d890e2) with the review/flip commits
-  on top per the C13 convention. R5's test proves workflow content; the "required"
-  designation is deferred with R6's protection half (named re-entry path).
+- reviewed-sha: 60d4dd4
+- date: 2026-10-20
+- scope: evolution re-verification R1–R9 at the R7–R9 head (status stays `shipped`, the
+  F-006 precedent). Working tree clean, HEAD = 60d4dd4; full suite 231 passed;
+  `./bin/af check --all --strict` ok (25 features); `./bin/af check --gate
+  origin/main...HEAD --strict` ok — the 60d4dd4 `MAX_LOC` tighten is R8's first live
+  firing over a real change, satisfied by its own LOG line (2026-10-20). Mutation probes
+  ran on a scratch clone of this head (never the worktree); every probe below was red
+  with the node green unmutated beside it. Effective lenses (`af spec lenses F-002`):
+  code-quality, security, simplicity, testing — all four docs present and loaded;
+  `platforms:` unset, no domain doc applies. No attribution trailers in the ten commits.
+- R1: test_schema_validation_all_files genuinely asserts the must — probe: check_schema
+  dropping the validate loop → red (path + `status` field, ParseError, vacuous-zero all
+  asserted); behavior and docs match; untested essentials: none
+- R2: test_status_scoped_refs genuine — probes: check_refs losing the ACTIVE scoping →
+  red; check_tests skipping every feature → red; the "every CI run" half is ci.yml's
+  `--all` (R5); untested essentials: none
+- R3: test_duplicate_id_and_fail_closed genuine — probes: check_duplicate_id returning []
+  → red; cli.main's handler returning 0 (fail-open) → red; untested essentials: none
+- R4: test_budget_checks genuine and boundary-exact against the constants (not values) —
+  probes: `loc > MAX_LOC + 1` → red; `MAX_CLAUDE_BYTES + 1` → red; hooks/ dropped from
+  LOC_DIRS → red. Live: total_loc = 3707 ≤ MAX_LOC 3710 at this head, the one home;
+  CLAUDE.md restates it under R9's pin and the raise path is R8-gated (both verified
+  below). Untested essentials: a `MAX_*` rebinding in a shape R8's line regex does not
+  read (`MAX_LOC: int = …`, indented reassignment) — named accepted threat, pinned as a
+  string case in R8's node, the merging human reads the diff
+- R5: test_modes_and_ci_workflow genuine — probes: `fetch-depth: 0` removed → red; `--fast`
+  help without `dead refs` → red; `--strict` dropped from both ci.yml steps → red. Named
+  weakness (not a mismatch — the must as written is still asserted): dropping `--strict`
+  from the PR step ALONE stays green, because the push step's line still satisfies the
+  `af check --all --strict` substring; the node pins the PR step by its `--gate "origin/…"`
+  fragment, not by its `--strict`. Untested essentials: PR-step `--strict` specifically;
+  the push step's `HEAD^` fallback is pinned as text only
+- R6 (manual): human confirmed — "Confirmed — holds as stated" (2026-10-20): the 2026-08-23
+  evidence stands (PR #2 green run actions/runs/32637753629; lying-spec PR #3 red with
+  duplicate_id + ghost-file refs + dead pytest node, `af check: 3 finding(s)`, run
+  actions/runs/32637820105, closed unmerged; post-merge main push green run
+  actions/runs/32641976646); every merged PR since has run the wall; merge-blocking
+  branch protection remains deferred by decision (private free-plan repo; named
+  re-entry: repo public or plan upgrade). This branch is not yet pushed, so it has no CI
+  run of its own yet — R7–R9 add no session-loaded surface; their CI activation is the
+  `--all --strict --gate` steps R5's node pins, exercised by this PR's run once pushed
+- R7: test_dead_refs genuinely asserts the must — ten probes, all red: span exemption
+  dropped; product//tests/ exemption dropped; symlink followed; second-word test
+  inverted; decode error swallowed; control-character name read and echoed; adopter
+  stand-down dropped; run_checks wiring dropped; tracked() returning [] on a git error
+  (fail-open); cli.subcommands replaced by a stale hand list. Live (existence ≠
+  activation): on the scratch clone `/af:nope`, `` `af retro` `` and `` `af spec nope` ``
+  staged in README.md turn `./bin/af check --fast` red, exit 1, with exactly the three
+  pinned texts (`line 42: /af:nope names no commands/nope.md`, `` `af retro` is not a
+  registered subcommand``, `` `af spec nope` is not a registered `af spec` subcommand``),
+  and `./bin/af status` surfaces the same three under `checks: 3 finding(s)` (the
+  verbs pass-through is wired); the real tree is clean; .githooks/pre-commit and
+  pre-push run `af check --fast --changed`, so the check runs at every commit and push.
+  Code quality (docs/CODE_QUALITY.md): Functional core, imperative shell holds —
+  scan_file is pure over bytes, tracked() the one git read, check_dead_refs a ~12-line
+  shell; One source of truth: `SPAN_CLOSE` is a second home for F-005's marker literal
+  (init.py's FRAMEWORK_SPAN regex) — named in the plan's self-report, deferred to the
+  F-005 evolution Ideas line; Fail fast and loud: `verbs=None → {}` is a default, but a
+  loud one (every `af <word>` token becomes a finding, never a silent pass) — noted, not a
+  violation; `cli.subcommands` reads argparse's private `_actions` — named tactical
+  tradeoff over the hand list R7 forbids. Security (docs/SECURITY_PRINCIPLES.md,
+  Trust-boundary validation): symlinks never followed, argument-array git call, strict
+  decode, C0/DEL names repr'd — but the class stops there: probe on a fresh repo showed a
+  tracked name carrying U+202E prints the bidi override raw on the `af check` terminal
+  line, and a non-UTF-8 name printed with a replacement character under this sandbox's
+  stdout handler (exit 1 both; under a strict stdout the latter is the `af: internal
+  error: utf-8 codec…` exit the 2026-10-19 Notes line describes) — fail-closed either way,
+  observations for the human as Notes already record. Untested essentials:
+  status.derive's `verbs=cli.subcommands()` pass-through has no test (Notes 2026-10-19,
+  F-004 follow-up — dropping it keeps the suite green while the real tree's `af status`
+  would list every registered `af <word>` as dead); the SessionStart route's rendering of
+  a dead_refs line is F-006's `status._line`, not probed here
+- R8: tests/test_gate.py::test_budget_raise_co_change genuinely asserts the must — five
+  probes, all red: `decisions` (Notes growth) substituted for `log_grew`; adopter guard
+  applied to the wall leg; renames dropped from wall_touched; a removed constant
+  ignored; the comment stop removed from `_MAX_RE`. Live on the scratch clone: a commit
+  raising `MAX_LOC` 3710 → 3800 without a LOG line → `./bin/af check --gate HEAD~1...HEAD`
+  exit 1 with `budget_raise: af_lib/checks.py: MAX_LOC changed (3710 -> 3800) without a
+  product/decisions/LOG.md addition in the same range`; the same range plus one LOG
+  line → zero `budget_raise` lines; a ci.yml comment touch without LOG →
+  `budget_raise: .github/workflows/ci.yml: the CI wall changed without a
+  product/decisions/LOG.md addition in the same range`. Code quality: Functional core
+  holds (budget_changes and _budget_raise pure over texts and booleans; run_gate does
+  the two `git show` reads); One source of truth: the wall's path is `init.CI_PATH` for
+  both the footprint and the leg (the build removed a second literal, Notes 2026-10-19).
+  Security: `_MAX_RE` is linear (20 000-space case pinned); the head's raw `MAX_*` value
+  text is echoed unbounded into the finding (terminal/CI log only — Notes 2026-10-19).
+  CLAUDE.md's heading states the rule in one clause with both triggers (tripwire in R9's
+  node). Untested essentials: a `MAX_*` rebinding outside the line regex's shape (named
+  accepted threat, string-pinned); checks.py absent at base in a non-adoption range is
+  covered only by the string case `budget_changes("", …)`, not a repo case
+- R9: test_bundle_roster_derived and test_claude_budgets_line_pinned genuinely assert the
+  must — seven probes, all red: `/af:groom` dropped from the roster; a `5, at budget
+  (≤8)` literal reintroduced; a hook event swapped; CLAUDE.md `≤3710` → `≤3610`;
+  `hooks = 2` → `= 3`; the heading losing `ci.yml`; `MAX_SKILLS` raised in checks.py
+  with CLAUDE.md unchanged. docs/plugin.md's four rows match the repo census today
+  (9 commands, 5 agents, 5 skills, 2 hook entries) and carry no count literal; every
+  number on CLAUDE.md's Budgets body is one of the seven constants (multiset-exact).
+  Untested essentials: none
+- docs: docs/checks.md claims match behavior as implemented — the dead_refs row (five
+  finding texts, index source, symlink and control-character rules, non-repo exit 1, the
+  one literal exemption, adopter and discovery stand-down), the `--fast` and `--gate`
+  rows, the budgets lead sentence, the `Limit` column naming constants, the custom LOC
+  history (3707 measured by `af_lib.checks.total_loc`; LOG 2026-10-19 and 2026-10-20
+  lines present), the lenses row's rewritten clause (init.py seeds every starter:
+  `_lens_starters`, self-verify names them), the honest limit; `<2s` for `--fast`
+  measured 0.27 s. docs/gates.md's `budget_raise` row and docs/plugin.md's roster (F-003
+  and F-007 co-changes) match the code and the repo
+- plan: `## Review` round 1 — critic `shippable-once-fixed`, advocate `qualified yes`,
+  code-quality/security/simplicity/testing `shippable-once-fixed`, 0 blockers, ends
+  `outcome: converged (round 1)`. Accepted dispositions spot-checked present in their
+  named sections and in the build (C2 merge-base + moved-base case, C3 both halves, C5
+  ci.yml steps quoted, C6/C7 heading tripwire and seven pairs, C9 Kind column, C10
+  GIT_CEILING_DIRECTORIES, A2 adopter MAX_* leg only, A5 Limit column, code-quality-1..5,
+  security-1/-6, testing-2/-3/-4/-6). One letter-vs-spirit note: C11 accepted "the
+  custom LOC history prose carries date and reason, no number" — held at Commits 1–5
+  (2f2d25e, e5d05ec rows are number-free for this raise), but the /af:done tighten commit
+  60d4dd4 wrote the final numbers (3720 / 3710 / 3707) into docs/checks.md's row as
+  history, the row's pre-existing style; nothing provisional is left to go stale (the
+  disposition's reason), the "no number" letter is not held
+- notes: unwatched — not applicable (owns.tests non-empty). Verdict `match` covers R1–R5
+  and R7–R9 by test, probe and reading; R6 by the human's relayed outcome. Named items
+  for the human at the PR, none breaking a must: R5's PR-step `--strict` not individually
+  pinned; R7's control-character class (C0/DEL only; C1 and bidi overrides print raw on
+  the terminal line) and the non-UTF-8 name path (fail-closed, text varies with the
+  stdout handler); R7's status.derive verbs pass-through untested (F-004 follow-up); R8's
+  unbounded value echo; the SPAN_CLOSE second home (F-005 Ideas line); C11's letter in
+  docs/checks.md's history prose; no CI run of this branch yet (unpushed)
