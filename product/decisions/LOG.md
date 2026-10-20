@@ -978,3 +978,15 @@
   includes this commit and rewrites the acceptance review, no flip. The LOG line rides the
   tighten commit itself this time (F-006's landed as a third commit); the review commit carries
   the feature file alone, as the completing skill's freshness guard admits.
+- 2026-10-20 [decision] 1.0.1 tagged — the adopter-ready milestone (2026-10-10) closes.
+  `.claude-plugin/plugin.json` 1.0.0 → 1.0.1, the patch number the human chose; the tag
+  `v1.0.1` sits on this commit once merged (the v1.0.0 precedent, 2026-08-31). Both closing
+  conditions met: F-005's evolution checkpoint leg (a) passed from a GitHub-source install in a
+  fresh repo (F-005 Notes 2026-10-11, PRs #80/#81), and the five items landed in order — F-023
+  (PR #78), ADR-001 · F-005 (PRs #80, #81), the worktree-per-session route = F-012 R6 (PR #83),
+  the F-006 mini-dashboard (PR #85), the F-002 dead-reference check with the budget-raise gate
+  and derived counts (PR #87, cdc75c7). No behaviour changes ride this commit — a milestone
+  marker; from here the standing rule of 2026-10-10 applies: a shipped feature that changes
+  plugin-visible behaviour bumps plugin.json in its own PR. Still deferred past the milestone,
+  unchanged: /af:auto parallel mode, PyPI packaging, the app-store workflow, track-shaped plans,
+  the playbook comparison, screenshot evidence. Next: /af:groom (post-F-002 hand-offs).
