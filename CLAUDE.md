@@ -33,7 +33,7 @@ feature runs the same loop (`/af:spec F-NNN` evolve first; LOG 2026-09-26, 2026-
 
 ## Budgets (CI-enforced; a `MAX_*` change in af_lib/checks.py or a ci.yml edit without a LOG entry in the same range fails the gate)
 CLAUDE.md ≤60 lines & ≤6KB · Claude Code hooks = 2 · skills ≤8 · commands ≤12 ·
-custom LOC ≤3720 (af's built-in counter over bin/ af_lib/ .githooks/ hooks/, excl. tests) · features ≤25.
+custom LOC ≤3710 (af's built-in counter over bin/ af_lib/ .githooks/ hooks/, excl. tests) · features ≤25.
 
 ## Old repo
 `/Users/tomas/code/agentic-framework` (multitool predecessor) is PAUSED, not archived — its

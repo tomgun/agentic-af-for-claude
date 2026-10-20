@@ -967,3 +967,14 @@
   counts ("Exactly 2 hooks", "8 commands, ≤8 skills, 3 agents"; lines ~92 and ~106) and
   docs/spec-format.md's stale lenses clause ("`/af:plan` generates a missing doc JIT"). The
   human approves the number at the PR.
+- 2026-10-20 [decision] Custom LOC budget tightened 3720 → 3710 at F-002's /af:done — the
+  tightening the 2026-10-19 provisional line promised: the build total measured 3707 at
+  e5d05ec (`af_lib.checks.total_loc`, the counter the wall runs), rounded up to the next
+  multiple of 10; room left is 3 lines, 13 of the raise's 28-line margin unused. Same governed
+  path (`MAX_LOC`, the CLAUDE.md Budgets line — now pinned to the constant by R9's
+  `test_claude_budgets_line_pinned` — the docs/checks.md row, this line); this commit is the
+  first `MAX_*` change R8's budget_raise leg gates live, satisfied by this line's growth. Route
+  as F-006 (2026-10-19): F-002 stays `shipped`, the verifier re-reviews R1–R9 at the head that
+  includes this commit and rewrites the acceptance review, no flip. The LOG line rides the
+  tighten commit itself this time (F-006's landed as a third commit); the review commit carries
+  the feature file alone, as the completing skill's freshness guard admits.
