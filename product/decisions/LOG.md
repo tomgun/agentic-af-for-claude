@@ -1019,3 +1019,12 @@
   this PR and moves to `## Follow-ups` by judgment at the migration groom; this PR deletes
   none of them, and the build's simplicity pass pays LOC back inside af_lib/backlog.py where
   it can (measured in the build commit). The human approves the number at the PR.
+- 2026-10-20 [decision] Custom LOC budget stays 3780 at F-010's /af:done — the tightening the
+  2026-10-20 provisional line promised resolves to no change: the build total measured 3774 at
+  41e4d4a (`af_lib.checks.total_loc`, the counter the wall runs; +67 against the plan's ≈+55,
+  the implementer having already shortened its docstrings), and 3774 rounded up to the next
+  multiple of 10 is the provisional 3780 itself; room left is 6 lines. `MAX_LOC`, CLAUDE.md's
+  Budgets line and docs/checks.md's row are therefore untouched here and R8's budget_raise leg
+  has nothing to fire on; this line is the record the promise asked for. Route as F-002
+  (2026-10-20): F-010 stays `shipped`, the verifier re-reviews R1–R7 at the head that includes
+  this line and rewrites the acceptance review, no flip, the migration groom recorded PENDING.
