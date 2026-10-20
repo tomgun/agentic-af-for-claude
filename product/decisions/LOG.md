@@ -990,3 +990,19 @@
   plugin-visible behaviour bumps plugin.json in its own PR. Still deferred past the milestone,
   unchanged: /af:auto parallel mode, PyPI packaging, the app-store workflow, track-shaped plans,
   the playbook comparison, screenshot evidence. Next: /af:groom (post-F-002 hand-offs).
+- 2026-10-20 [decision] Groom after F-002 (PR #87, the R7–R9 evolution re-verified `shipped` at
+  60d4dd4, merged cdc75c7) and the 1.0.1 bump (PR #88): milestone item (5) struck from ## Ideas
+  as delivered, with it the docs/checks.md lenses-row feedback line PR #87 fixed. Intake of six
+  lines from the /af:done hand-offs, placed by the human (2026-10-20) in the slot the post-F-006
+  groom used — after the deletion-candidates line, before F-011's full-suite line: the two
+  stale-docs hand-offs the 2026-10-19 LOG line named (docs/CAPABILITIES.md's counts → NFR-001,
+  docs/spec-format.md's JIT clause → F-001); the F-004 status test for the verbs pass-through;
+  the F-002 fix follow-up (shared control-character class, surrogate names, the budget_raise
+  value echo, SPAN_CLOSE as a fourth marker home); the F-002 tests feedback (R5's substring
+  pin, two packed test functions). The sixth sits under the wiring-probe line it answers: the
+  rewriter is named — Claude Code's EnterWorktree sets the hooks-path config key to the main
+  checkout's absolute .githooks, reproduced twice this session (the plugin-1-0-1 and
+  groom-post-f-002 worktrees), hooks running throughout; F-006 R5's probe is what reads it as
+  'not wired'. The model map (F-023 follow-up) heads the list. Nothing queued: the queue holds
+  backlog-status features only and none exist; the next feature enters through /af:spec from
+  the Ideas head, the human's pick.
