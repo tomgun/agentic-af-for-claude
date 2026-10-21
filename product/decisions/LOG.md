@@ -1073,3 +1073,10 @@
   by this line — a spawn site reads `models` and passes it, absent = the session model, a
   refused model is a stop, never a retry without it. The human amends the values at the PR;
   a later change is an af.json edit with its own decisions line (the gate's rule).
+- 2026-10-21 [decision] Custom LOC budget stays 3810 at F-023's /af:done — the tightening the
+  2026-10-21 provisional line promised resolves to no change: the build total measured 3807 at
+  1ae4f66 (`af_lib.checks.total_loc`, the counter the wall runs), next multiple of 10 = 3810,
+  the provisional itself; room left is 3 lines. `MAX_LOC`, CLAUDE.md's Budgets line and
+  docs/checks.md's row untouched; this line is the record. Route: the evolve shape (the
+  F-002/F-006/F-010 precedent) — F-023 stays `shipped`, the verifier re-reviews R1–R12 at the
+  head that includes this commit and rewrites the acceptance review, no flip.
