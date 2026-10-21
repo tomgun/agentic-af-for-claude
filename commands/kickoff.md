@@ -44,6 +44,7 @@ line; every other git-visible write goes through `af init`, `af spec new`,
    never a separate one (the human must not have to ask whether they are being
    asked something). Max ONE round — a vision is the human's; standing
    disagreement is reported to the human, never a round 2.
+   Model: `models.critic` / `models.advocate` in `product/af.json`, absent = the session model — passed on the spawn; a refused model is a stop naming the entry, never a retry without it.
 4. Recommend the exit with the skill's exit rule and ONE reason; the human
    chooses through a structured question whose text carries the disposition
    summary: formal / discovery / stop — posted in step 3's disposition message.

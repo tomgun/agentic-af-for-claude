@@ -45,6 +45,7 @@ guess a window.
    every finding VERBATIM in the report; `/af:retro` never edits anything
    itself — a human, or a follow-up `af spec evolve` after this session,
    addresses a drift finding.
+   Model: `models.retro` in `product/af.json`, absent = the session model — passed on the spawn; a refused model is a stop naming the entry, never a retry without it.
 4. Print the run's summary — counts, promotion/demotion candidates,
    deletion candidates, unwatched features, drift findings — THEN propose ONE commit for human
    approval (never an auto-commit — the same "propose to the human"

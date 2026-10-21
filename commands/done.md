@@ -22,6 +22,7 @@ Worktree rule: before any write — `git fetch origin` first (a failed fetch: st
    spawn; a missing verdict counts as `reject`; any `reject` → relay the
    findings VERBATIM and STOP — fix by hand or record the override/deferral
    line (the skill names both), then re-run `/af:done`.
+   Model: `models.specialist.<slug>`, then `models.specialist` in `product/af.json`, absent = the session model — passed on the spawn; a refused model is a stop naming the entry, never a retry without it.
 2. Re-verify each `manual: true` requirement with the human NOW and collect
    the outcomes verbatim. No human answer = unconfirmed — never invented,
    never skipped, never auto-confirmed.
@@ -29,6 +30,7 @@ Worktree rule: before any write — `git fetch origin` first (a failed fetch: st
    (fresh context) with a prompt naming: the feature file, its plan file (if
    `product/plans/<ID>-plan.md` exists), the feature's `owns` globs, the
    head SHA, and the manual-requirement outcomes verbatim.
+   Model: `models.verifier` in `product/af.json`, absent = the session model — passed on the spawn; a refused model is a stop naming the entry, never a retry without it.
 4. Verifier ABORTED → relay its reason verbatim, no flip, re-run from step 1
    with a fresh head. `verdict: mismatch` → relay the per-requirement notes
    verbatim, commit the review as evidence (`chore(F-NNN): acceptance review

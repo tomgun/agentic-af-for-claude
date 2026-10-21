@@ -790,7 +790,10 @@ def test_model_map_validates(tmp_path):
             ({"critic": sentence}, "critic: " + repr(sentence)[:40] + "…"),
             ({"critic": 3}, "critic: 3"), ({"critic": None}, "critic: None"),
             ({"critic": True}, "critic: True"),
-            ({"critic": "opus", "judge": "x"}, "'judge'")):
+            ({"critic": "opus", "judge": "x"}, "'judge'"),
+            ({"judge": "x", "critic": ""}, "'judge'"),
+            ({"critic": "a" * 64}, None),
+            ({"critic": "a" * 65}, "critic: " + repr("a" * 65)[:40] + "…")):
         assert spec.validate_model_map(value) == (got and models_msg(got)), value
     assert spec.validate_model_map({"judge": "x"}).startswith(
         "models: must be an object of <role> or specialist.<slug> → model name (roles: critic, ")
@@ -806,3 +809,97 @@ def test_model_map_validates(tmp_path):
         checks.Finding("models", "product/af.json", models_msg("'judge'"))]
     assert [f.check for f in fast("{not json")] == ["phase"]
     assert [f.check for f in fast("[]")] == ["phase"]
+    assert [f for f in fast('{"phase": "discovery", "models": {"judge": "x"}}')
+            if f.check == "models"] == [
+        checks.Finding("models", "product/af.json", models_msg("'judge'"))]
+
+
+SITE = r"`models\.[a-z-]+(?:\.<slug>)?`"
+MODEL_LINE_RE = re.compile(
+    rf"Model: ({SITE}(?: / {SITE})*)(?:, then `models\.specialist`)? in `product/af\.json`, "
+    r"absent = the session model — passed on the spawn; a refused model is a stop naming the "
+    r"entry, never a retry without it\.")
+ITEM_START = re.compile(r"^\s*(\d+[a-z]?\.|-)\s")
+# plan § 4's table, the one authority: file, an anchor that is a substring of exactly one
+# line of the spawn's list item or paragraph, and the keys its Model line names
+MODEL_SITES = (
+    ("commands/plan.md", "Spawn the critic and advocate subagents IN PARALLEL",
+     ("critic", "advocate", "specialist")),
+    ("skills/planning/SKILL.md", "Spawn EVERY reviewer fresh, IN PARALLEL",
+     ("critic", "advocate", "specialist")),
+    ("skills/planning/SKILL.md", "a single fresh subagent whose only write is", ("research",)),
+    ("commands/build.md", "Spawn ONE fresh implementer subagent with the pinned template",
+     ("implementer",)),
+    ("commands/build.md", "before step 4: spawn ONE fresh", ("auto-reviewer",)),
+    ("commands/build.md",
+     "Implementer spawn (R1+R2): spawn ONE fresh implementer subagent per unit",
+     ("implementer",)),
+    ("commands/build.md", "Fix loop (R3): on red, spawn a fresh fix subagent", ("fix",)),
+    ("skills/implementing/SKILL.md",
+     "Per unfinished plan batch: spawn ONE fresh implementer subagent", ("implementer", "fix")),
+    ("skills/implementing/SKILL.md", "Spawn them IN PARALLEL,", ("specialist",)),
+    ("commands/done.md", "one `specialist` subagent", ("specialist",)),
+    ("commands/done.md", "then spawn the `verifier` subagent", ("verifier",)),
+    ("skills/completing/SKILL.md", "Spawn one `specialist` subagent per effective lens",
+     ("specialist",)),
+    ("skills/completing/SKILL.md", "spawn the `verifier`", ("verifier",)),
+    ("commands/auto.md", "instead spawns the `auto-reviewer`", ("auto-reviewer",)),
+    ("commands/spec.md", "Spawn ONE fresh subagent whose ONLY write is", ("harvest",)),
+    ("commands/retro.md", "spawn ONE fresh-context subagent per feature", ("retro",)),
+    ("commands/kickoff.md", "then spawn the", ("critic", "advocate")),
+    ("skills/kickoff/SKILL.md", "Spawn `critic` and `advocate` in parallel", ("critic", "advocate")),
+)
+
+
+def model_line_after(lines, anchor):
+    """The Model line closing the anchor's list item or paragraph, or None."""
+    hits = [n for n, line in enumerate(lines) if anchor in line]
+    assert len(hits) == 1, (anchor, hits)
+    for line in lines[hits[0] + 1:]:
+        if not line.strip() or ITEM_START.match(line):
+            return None
+        if line.lstrip().startswith("Model:"):
+            return line.lstrip()
+    return None
+
+
+def test_model_map_routes_and_seed():
+    """R11. Genuinely asserts: every spawn site of plan § 4's table closes its list item
+    or paragraph with one Model line fullmatching the template and naming exactly the
+    row's keys; the keys over all sites equal spec.MODEL_ROLES both ways; no file carries
+    a stray or stacked Model line; docs/checks.md's models row states the fallback chain,
+    `absent = the session model`, the refusal clause and every role; docs/gates.md names
+    "models"; this repo's seeded map validates over vocabulary roles. Labeled: instruction
+    TEXT — that a session reads the map and passes the model is R12 and the human's. Seen
+    red against the untouched routes (eighteen sites, no Model line); breaks seen red: an
+    anchor duplicated, the line indented as a `- ` item, a wrong key, a role added to
+    MODEL_ROLES without a site, a stacked second line, a role missing from the docs row,
+    the seed naming `judge`."""
+    missing, wrong = [], []
+    for rel, anchor, keys in MODEL_SITES:
+        line = model_line_after(surface(rel).split("\n"), anchor)
+        m = line and MODEL_LINE_RE.fullmatch(line)
+        if not m:
+            missing.append((rel, anchor, line))
+        elif tuple(re.findall(r"`models\.([a-z-]+)", m.group(1))) != keys:
+            wrong.append((rel, anchor, line))
+    assert missing == [] and wrong == []
+    assert {k for *_, keys in MODEL_SITES for k in keys} == set(spec.MODEL_ROLES)
+    for rel in sorted({rel for rel, *_ in MODEL_SITES}):
+        stray = [ln for ln in surface(rel).split("\n") if ln.lstrip().startswith("Model:")]
+        assert len(stray) == sum(r == rel for r, *_ in MODEL_SITES), (rel, stray)
+
+    row = next(ln for ln in surface("docs", "checks.md").split("\n")
+               if ln.startswith("| `models` |"))
+    for needle in ("`specialist.<slug>` → `specialist` → the session model",
+                   "absent = the session model",
+                   "a refused model is a stop naming the entry, never a retry without it"):
+        assert needle in row, needle
+    assert [r for r in spec.MODEL_ROLES if f"`{r}`" not in row] == []
+    gates = next(ln for ln in surface("docs", "gates.md").split("\n")
+                 if ln.startswith("| `wip_limit` |"))
+    assert '`"models"`' in gates
+
+    seed = json.loads(surface("product", "af.json"))["models"]
+    assert spec.validate_model_map(seed) is None
+    assert {k.split(".")[0] for k in seed} <= set(spec.MODEL_ROLES)
