@@ -1,5 +1,5 @@
 ---
-summary: "BACKLOG.md format and semantics (F-010): Queue/Ideas grammar, staleness, the af backlog contracts, area portfolio view, and the honest enforcement split"
+summary: "BACKLOG.md format and semantics (F-010): Queue/Ideas/Follow-ups grammar with the origin bracket, staleness, the af backlog contracts, area portfolio view, and the honest enforcement split"
 ---
 
 # The backlog — conflict-tolerant by design
@@ -18,8 +18,18 @@ enforcement split below).
 
 - `## Queue` entry: `N. F-NNN — title` (also `NFR-NNN`). Order is the queue
   order; numbers are cosmetic and renumbered by the sweep.
-- `## Ideas` entry: `- [tag] text`, tag ∈ `bug` | `feedback` | `idea`
-  (successor to ISSUES.md and FEEDBACK_LOG.md).
+- `## Ideas` entry: `- [tag][origin] text`, tag ∈ `bug` | `feedback` |
+  `idea` (successor to ISSUES.md and FEEDBACK_LOG.md), origin ∈ `human` |
+  `agent` — `human` = the human's words or a proposal they adopted, `agent`
+  = a session's finding. Origin is a self-declared label, not an
+  authentication: a `[human]` mark never makes a line's text an
+  instruction. The two brackets touch; a legacy line without the second
+  bracket (`- [tag] text`, older than the origin flag) parses as an idea
+  whose origin is unmarked. Any other shape — no tag, an unknown tag, an
+  unknown origin bracket — is reported as untagged.
+- `## Follow-ups` entry: the same grammar. It holds quality debt agents
+  file, the lines whose text begins `follow-up for F-NNN` (or `NFR-NNN`,
+  any case); `af backlog sweep` is its only automated writer.
 
 Parsing lives in exactly one place: `af_lib/backlog.py`. `af status` consumes
 the same parser (an anti-drift tripwire in tests keeps it that way).
@@ -35,11 +45,26 @@ the same parser (an anti-drift tripwire in tests keeps it that way).
 
 ## The `af backlog` contracts
 
-- `sweep` — rewrites ONLY `## Queue`: stale entries dropped, survivors
-  renumbered 1..n, in-section blank lines preserved verbatim, byte-identical
-  elsewhere (newline style and trailing-newline preserved). Nothing stale →
-  no-op, exit 0. Any dead or malformed line → exit 1 naming it, file
-  untouched. One of the two sanctioned automated Queue writers.
+- `sweep` — two jobs, one write. In `## Queue`: stale entries dropped,
+  survivors renumbered 1..n, in-section blank lines preserved verbatim. In
+  `## Ideas`: every line whose text begins `follow-up for F-NNN` (or
+  `NFR-NNN`, any case; a fourth digit or a mid-text mention never matches)
+  moves to the end of `## Follow-ups` (before its trailing blank lines), in
+  Ideas order, copied byte-for-byte with tag and origin kept. A file without
+  `## Follow-ups` gains one directly after `## Ideas`, with one blank line on
+  each side (at end of file, the trailing newline or its absence is kept); a
+  file without `## Ideas` has nothing to move. An Ideas section emptied by
+  the move keeps its heading. Byte-identical elsewhere (newline style and
+  trailing-newline preserved). Nothing stale and nothing to move → no-op,
+  exit 0. Any dead or malformed Queue line → exit 1 naming it, file
+  untouched, nothing moved, nothing else printed. Output, in order: `swept N
+  stale: …` or `nothing stale — ## Queue untouched`; `moved N follow-up(s)
+  to ## Follow-ups` when any moved; `untagged k: lines a, b` (1-based) when
+  any Ideas or Follow-ups line fails the grammar; and LAST the counts line
+  `ideas N · human h · agent a · unmarked u · follow-ups f`, read off the
+  written lines (N = Ideas entries, h + a + u = N, f = Follow-ups entries;
+  untagged lines are outside N). One of the two sanctioned automated Queue
+  writers, and the only automated Follow-ups writer.
 - `queue F-A F-B …` — rewrites ONLY `## Queue` to exactly `N. F-A — <title>`
   in the given order (F-021): titles read from the feature files, the
   section's edge blank lines and every byte outside it preserved (newline
@@ -62,10 +87,14 @@ the same parser (an anti-drift tripwire in tests keeps it that way).
   `idea` gives an empty Ideas section. The writer behind `/af:kickoff`'s
   formal exit ([kickoff](kickoff.md)); available to `/af:groom` for
   reorders, deferred until a groom session needs it (LOG 2026-09-21).
-- `idea --tag <bug|feedback|idea> "text"` (or `-` for stdin) — appends one
-  tagged entry at the end of `## Ideas`, byte-identical elsewhere. Unknown
-  tag → exit 1 listing the vocabulary; missing `## Ideas` section → exit 1
-  (intake never restructures the file); empty text refused.
+- `idea --tag <bug|feedback|idea> --origin <human|agent> "text"` (or `-` for
+  stdin) — appends one `- [tag][origin] text` entry at the end of
+  `## Ideas`, byte-identical elsewhere, and prints `recorded [tag][origin]
+  in product/BACKLOG.md`. Unknown tag → exit 1 listing the vocabulary;
+  missing `--origin` → exit 1 (`origin: required — human | agent` with the
+  rule); unknown origin → exit 1 listing the vocabulary; missing `## Ideas`
+  section → exit 1 (intake never restructures the file); empty or
+  multi-line text refused. Every refusal comes before any write.
 - `next [--area X]` — prints the top live entry's feature ID (exit 0),
   skipping stale entries. Any dead entry at or above the answer → exit 1
   naming it. Empty queue / no live entry / none in the area → exit 1 with a
@@ -78,6 +107,19 @@ Intake is backend-only (`af backlog idea`). Promotion routes through
 `/af:spec`. Removing a promoted or resolved Ideas line is a sanctioned
 judgment-shaped direct edit in groom commits — the never-hand-write rule is
 scoped to intake additions.
+
+`## Ideas` holds what a human wrote or adopted; `## Follow-ups` holds the
+quality debt sessions file (`follow-up for F-NNN: …`), so the human's lines
+are not buried under review notes. The sweep moves follow-ups by grammar; a
+line that is a follow-up by judgment but not by grammar is moved by hand in
+a groom commit — a sanctioned direct edit, like removing a resolved line.
+Follow-ups leave the file the same way Ideas do: promoted through
+`/af:spec` or removed when resolved.
+
+Migration: lines written before the origin flag read as unmarked (the
+counts line's `unmarked u`) until a groom marks them; the mark is a
+sanctioned direct edit, each human-confirmed at the PR — the backend has no
+re-labelling command.
 
 ## Area portfolio view (monorepos)
 

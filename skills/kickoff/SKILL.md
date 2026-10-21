@@ -160,7 +160,7 @@ The formal exit runs `af init` FIRST (baseline before any mint), then:
 - Queue order: the human's order after your proposal, leaves only —
   `af backlog queue` refuses a parent (`not a leaf`) and the starter `F-001`
   stays unqueued.
-- Everything else: Ideas via `af backlog idea --tag idea`. Never a spec for
+- Everything else: Ideas via `af backlog idea --tag idea --origin human`. Never a spec for
   what the human cannot yet describe — that is what Ideas are for.
 
 ## Discovery exit content bar
@@ -168,8 +168,8 @@ The formal exit runs `af init` FIRST (baseline before any mint), then:
 The discovery exit runs `af init --discovery`, which keeps the sparred
 vision (`skip: product/VISION.md (exists)`), then:
 
-- Open questions verbatim as Ideas: `af backlog idea --tag idea "<question>"`.
-- Each agreed first task as `first task: <task>` via `af backlog idea`; the
+- Open questions verbatim as Ideas: `af backlog idea --tag idea --origin human "<question>"`.
+- Each agreed first task as `first task: <task>` via `af backlog idea --tag idea --origin human`; the
   first one is printed back as `next: /af:build "<task>"`.
 - `--test` / `--setup` only when the human names them; init's placeholders
   otherwise, relayed verbatim.

@@ -1006,3 +1006,25 @@
   'not wired'. The model map (F-023 follow-up) heads the list. Nothing queued: the queue holds
   backlog-status features only and none exist; the next feature enters through /af:spec from
   the Ideas head, the human's pick.
+- 2026-10-20 [decision] F-010 evolution (R6–R7, the Ideas split and origin on intake): custom
+  LOC budget raised 3710 → 3780 (`MAX_LOC` in af_lib/checks.py, CLAUDE.md's Budgets line,
+  docs/checks.md's row), provisional. Measured 3707 at 3e94cae; the plan's estimate for the
+  origin flag, the `## Follow-ups` writer and the counts line is ≈+55 (≈3762), with 18 lines
+  of margin for the build's measured shape (F-010 v1 overshot its estimate by 22%).
+  Tightening promise: at `/af:done` the limit drops to the measured build total rounded up
+  to the next multiple of 10, with its own LOG line (the F-002 route, 2026-10-19 → 2026-10-20).
+  Tracking anchor for the deletion list (ANTIPATTERNS 12): the BACKLOG Ideas line "Tracked
+  deletion candidates (ANTIPATTERNS 12)…" — F-004 R6's `--verbose` per-record block (+8) →
+  `/af:spec F-004`; `hooks/pretool_guard.sh` category (e) → an F-006 fix follow-up — survives
+  this PR and moves to `## Follow-ups` by judgment at the migration groom; this PR deletes
+  none of them, and the build's simplicity pass pays LOC back inside af_lib/backlog.py where
+  it can (measured in the build commit). The human approves the number at the PR.
+- 2026-10-20 [decision] Custom LOC budget stays 3780 at F-010's /af:done — the tightening the
+  2026-10-20 provisional line promised resolves to no change: the build total measured 3774 at
+  41e4d4a (`af_lib.checks.total_loc`, the counter the wall runs; +67 against the plan's ≈+55,
+  the implementer having already shortened its docstrings), and 3774 rounded up to the next
+  multiple of 10 is the provisional 3780 itself; room left is 6 lines. `MAX_LOC`, CLAUDE.md's
+  Budgets line and docs/checks.md's row are therefore untouched here and R8's budget_raise leg
+  has nothing to fire on; this line is the record the promise asked for. Route as F-002
+  (2026-10-20): F-010 stays `shipped`, the verifier re-reviews R1–R7 at the head that includes
+  this line and rewrites the acceptance review, no flip, the migration groom recorded PENDING.

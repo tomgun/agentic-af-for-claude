@@ -59,8 +59,8 @@ line; every other git-visible write goes through `af init`, `af spec new`,
      (init's placeholders otherwise, relayed). Expected line:
      `skip: product/VISION.md (exists)` — the sparred vision is kept. Append
      the LOG line; propose commit A `kickoff: vision + discovery scaffold`.
-     Then each open question → `./bin/af backlog idea --tag idea "<question>"`;
-     each agreed first task → `./bin/af backlog idea --tag idea "first task:
+     Then each open question → `./bin/af backlog idea --tag idea --origin human "<question>"`;
+     each agreed first task → `./bin/af backlog idea --tag idea --origin human "first task:
      <task>"`; propose commit B `groom: kickoff — open questions, first tasks`;
      print `next: /af:build "<first task>"` as the exact resume command
      (`/af:build` writes the proto-plan itself — never a stub here).
@@ -74,7 +74,7 @@ line; every other git-visible write goes through `af init`, `af spec new`,
      verbatim); leaf features via `./bin/af spec new --json -` (the skill's LEAF
      payload with `parent:` set, 2–3 bullets each — `manual: true` unless a real
      test command exists, never a fabricated node); everything else →
-     `./bin/af backlog idea --tag idea "<text>"`; the order → `./bin/af backlog
+     `./bin/af backlog idea --tag idea --origin human "<text>"`; the order → `./bin/af backlog
      queue <leaf ids in order>` (parents are refused by the writer; the starter
      F-001 stays unqueued — init's adoption feature, the human keeps or retires
      it later); `./bin/af check --fast --changed`; propose commit B `groom:

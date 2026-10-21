@@ -136,18 +136,21 @@ def build_parser() -> argparse.ArgumentParser:
                                          "added` per lens and `off: <slug> — <reason>` per drop")
     lns.add_argument("id", nargs="?", metavar="F-NNN", help="existing feature id")
     sp.set_defaults(func=cmd_spec)
+    from af_lib.backlog import ORIGIN_RULE, ORIGINS, TAGS
     bl = sub.add_parser("backlog", help="deterministic BACKLOG.md backend "
                                         "(F-010): sweep stale Queue entries, "
                                         "Ideas intake, next live entry, queue order")
     bsub = bl.add_subparsers(dest="backlog_command", required=True)
-    bsub.add_parser("sweep", help="drop stale ## Queue entries and renumber — "
-                                  "byte-identical outside ## Queue; any dead "
-                                  "or malformed line refused, file untouched")
-    ide = bsub.add_parser("idea", help="append one '- [tag] text' line at the "
+    bsub.add_parser("sweep", help="drop stale ## Queue entries and renumber, move "
+                                  "'follow-up for F-NNN' Ideas lines to ## Follow-ups, "
+                                  "print the counts line — byte-identical elsewhere; any "
+                                  "dead or malformed Queue line refused, file untouched")
+    ide = bsub.add_parser("idea", help="append one '- [tag][origin] text' line at the "
                                        "end of ## Ideas — byte-identical "
                                        "elsewhere, never restructures")
-    ide.add_argument("--tag", required=True, metavar="bug|feedback|idea",
+    ide.add_argument("--tag", required=True, metavar="|".join(TAGS),
                      help="intake tag (unknown tags refused)")
+    ide.add_argument("--origin", metavar="|".join(ORIGINS), help=ORIGIN_RULE)
     ide.add_argument("text", metavar="TEXT|-",
                      help="one-line idea text ('-' = stdin)")
     nxt = bsub.add_parser("next", help="print the top live ## Queue entry's "

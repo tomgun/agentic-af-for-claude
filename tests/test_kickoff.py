@@ -266,8 +266,8 @@ def test_router_invocations_parse():
               "--mode", "tech-lead"]),
             (("/bin/af init`",), ["init", "--mode", "tech-lead"]),
             (("af spec new --json -",), ["spec", "new", "--json", "-"]),
-            (('af backlog idea --tag idea "',),
-             ["backlog", "idea", "--tag", "idea", "x"]),
+            (('af backlog idea --tag idea --origin human "',),
+             ["backlog", "idea", "--tag", "idea", "--origin", "human", "x"]),
             (("af backlog queue",), ["backlog", "queue", "F-001"]),
             (("af check --fast --changed",), ["check", "--fast", "--changed"])):
         for needle in needles:

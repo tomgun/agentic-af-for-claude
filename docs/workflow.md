@@ -199,7 +199,7 @@ feature PR). Format and semantics truth lives in docs/backlog.md.
 | Step | Owner |
 |---|---|
 | Stale-entry sweep | `af backlog sweep` (deterministic; dead/malformed block exit 1) |
-| Idea intake | `af backlog idea --tag <bug\|feedback\|idea>` (backend-only additions) |
+| Idea intake | `af backlog idea --tag <bug\|feedback\|idea> --origin <human\|agent>` (backend-only additions) |
 | Ordering, epic breakdown, promoted/resolved-Ideas removal | groom-session judgment, direct edits, human-approved |
 | Promotion of an idea to a feature | routed to /af:spec |
 
