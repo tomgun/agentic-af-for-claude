@@ -1,799 +1,545 @@
-# Plan: F-023 — Specialist lenses (evolution: split, default-on, starters)
+# Plan: F-023 — Specialist lenses, evolution R10–R12 (the per-role model map in product/af.json)
 
-Feature file: `product/features/F-023-specialist-lenses.md` (R1 rewritten, R6–R9 added, R2/R4/R7
-reworded 2026-10-03; R2–R5 shipped 2026-09-26 under
-`product/plans/F-023-plan-v1-shipped-2026-09-26.md`).
-Founding context: the three 2026-09-26 Ideas lines in the user's words ("why is 'code quality +
-simplicity' named 'simplicity'? a lot is lost in that name"; "I don't know why we need to select
-them for each feature… always essential when producing code"; "some preliminary/general
-instructions for them so that each project does not necessarily need to create them from
-scratch") and the human's three decisions of 2026-10-03: one specialist per lens with the cost
-MEASURED before any merged pass; seven defaults without architecture; starters for all 14
-catalog slugs. Vendoring the starters into adopters stays F-005's ADR-001 Ideas line.
+Feature: `product/features/F-023-specialist-lenses.md` (R1–R12; effective lenses: code-quality,
+security, simplicity, testing — all project defaults, every doc's specifics filled;
+`platforms:` unset, so no domain doc loads). R1–R5 shipped 2026-09-26 under
+`product/plans/F-023-plan-v1-shipped-2026-09-26.md`; R6–R9 re-verified shipped 2026-10-10
+under `product/plans/F-023-plan-v2-shipped-2026-10-10.md` (renamed aside by this plan's
+commit, the F-002/F-010 precedent); this plan changes R1–R9 nowhere. Founding context: the
+human's rule 1 of LOG 2026-10-10 ("model choice is per project and changes over time, so the
+plugin names no model; the next work item is an optional per-role model map in
+product/af.json, absent = every subagent inherits the session model"), rules 2 and 3 of the
+same entry, the human's 2026-10-17 instruction ("don't use fable for mundane tasks"), the
+Ideas line marked `[human]` at the 2026-10-21 migration groom, and the four design choices of
+2026-10-21 recorded in F-023's `[decision]` line. Plan-time measurements (2026-10-21, at
+5cdc1ab): `af_lib/spec.py` holds `validate_lens_list`, the ONE validator of af.json's lens
+key, read by `checks.project_defaults` and `gate._wip_limit`; `gate._wip_limit` restates
+af.json's allowed key set (`{"wip_limit", "mode", "phase", "lenses"}`) and its schema
+message; `checks.run_checks` wires `check_lenses` into `--fast` and treats `dead_refs` and
+`budgets` as repo-global; `init.read_phase` returns `INVALID` for a non-object af.json, so a
+`[]` file is already the `phase` finding; the gate's co-change leg lives in `af_lib/gate.py`
+and is not part of `--fast --changed`, so no hook judges co-change per commit — the gate
+judges the PR range; the routers and skills carry EIGHTEEN spawn sites across eleven files
+(§ 4's table, the one authority; auto.md's router body spawns no per-feature subagent — its
+description line is the only mention and the orchestrating session is the runner — so no
+`auto` role exists); the pinning tests that read those files assert by
+`pinned(text, marker)` (exactly ONE line per marker: `Verify command:`, `Lens review:`,
+`At most 3 fix iterations`, `Worktree rule:`, `Worktree exit:`), by the fenced spawn
+template's contents (`- ` input lines == 5, `docs/CODE_QUALITY.md` lines == 10 in the
+implementing skill), by `STOP THE RUN` ≥ 5 in auto.md, and by substrings — so a Model line
+that carries none of those markers, no `- ` prefix and no `docs/CODE_QUALITY.md` moves no
+pin; `agents/*.md` carry no `model:` frontmatter (the platform's spawn parameter is the only
+model input); Claude Code's Agent tool takes `model` as a closed enum (today `sonnet`,
+`opus`, `haiku`, `fable`) and refuses an unknown value at the call, before any spawn — a
+dated Notes line records it; custom LOC stands at 3774 of 3780.
 
 ## Goal
 
-A code-producing feature is reviewed through seven lenses by default — simplicity, code-quality,
-resilience, security, performance, type-safety, testing — without anyone choosing them at
-`/af:spec`; a feature adds a lens or drops a default with a one-line reason in its own
-`lenses:` field; one function in `af_lib/checks.py` computes that effective set and every
-altitude reads it through one command, `af spec lenses`. The simplicity lens stops claiming
-code quality; a new code-quality lens reviews diffs against the ten CODE_QUALITY principles by
-pointer. The plugin ships a project-neutral starter doc for every catalog slug, and `/af:plan`
-copies the plugin's starter (re-asking its `## Project specifics` facts of the human) before it
-ever researches a lens doc from nothing; an effective lens doc whose specifics are still blank
-is a finding for an active feature. The spawn-count and token cost of one-specialist-per-lens
-is measured on the activation checkpoint's scratch feature and on this feature's own done
-panel, recorded, and the merged-pass alternative is decided from those numbers in the LOG,
-never before them. Truth ownership: `af_lib/checks.py` owns the default set, the effective-set
-function and the blank-specifics check; `af_lib/spec.py` owns the entry grammar; `docs/lenses/`
-owns the fourteen starters (in this repo they are also this project's filled lens docs — D2
-says how the two roles coexist); `docs/spec-format.md` owns the catalog; the four skills and
-`agents/specialist.md` own the altitude wiring (co-owned by F-008, F-009, F-011, F-012 — the
-same co-change this feature's first run carried).
+Model choice stops being a memory rule and becomes a committed, validated project setting.
+`product/af.json` gains an optional `models` object — role → model name, with per-lens
+specialist overrides — validated by one function in `af_lib/spec.py` that `af check --fast`
+and the gate both read (R10), so a typo'd role, a sentence-shaped value or an empty one is
+an exit code the day it is written. Every spawn site in the routers and skills names its
+own key, where the model comes from and what the fallback is, in one line per site (R11),
+and this repo's map is seeded with the human's rules so the next session needs no memory
+(R11's seed). The plugin still names no model and checks no model vocabulary: which names
+the platform accepts is the platform's truth, not the checker's. Whether a session passes
+the model is prose + checkpoint (R12): a fresh session's /af:done panel is the first
+observable run, and a refused model is a stop, never a silent retry without it.
 
 ## Scope
 
-Covered: R1 (rewritten), R2/R4/R7 (reworded), R6, R7, R8, R9.
+Covered: R10 (schema, validator, `--fast` finding, gate schema — its `test:` now runs the
+gate node too), R11 (route text at every spawn site, the docs/checks.md row, the seeded
+map), R12 (manual checkpoint, amended at plan time: a qualifying spawn is any specialist,
+critic, advocate or implementer spawn after the seed, in a session started after the
+routes commit that did not author the seed — the human's `/clear` + `/af:done F-023`).
 
-NOT in scope, and where each lives instead:
-- A merged specialist pass per altitude (one subagent holding all default lens docs) — R9(c)
-  measures first; the decision is a dated LOG entry after the measurement, by the human's
-  2026-10-03 choice. This plan changes no spawn shape, and the measurement gates none of its
-  commits (R8 pins the per-lens shape; the number informs the LOG decision that follows).
-- `af init` vendoring `docs/lenses/` into adopters — F-005's ADR-001 Ideas line. Consequence
-  this plan accepts and names: an existing adopter with shipped code-owning features and no
-  `docs/lenses/` goes red on seven `(default)` no-doc findings per shipped feature when it re-vendors
-  `af` (`af init --upgrade`) until its first code-owning `/af:plan` copies the starters or the seven are copied by
-  hand — the vendoring gap's cost, not a reason to weaken either rule. When vendoring lands, the
-  copy clause in planning step 1 (D5) is deleted and only the fill clause stays — the sunset is
-  recorded IN THIS PR as F-023's Notes line at Commit 4b (BACKLOG.md never rides a feature PR),
-  and the next groom copies it onto F-005's Ideas line.
-- Re-running F-023 R3/R5 or the v1 legs — shipped; the verifier re-verifies the whole feature
-  at `/af:done`.
-- A `/af:plan`-time drop of a default lens recorded only in the plan — the drop lives in the
-  feature file's `lenses:` entry (one source of truth); `/af:plan` may PROPOSE it to the human
-  and record it there in the plan commit, with a Notes line.
-- Making the SessionStart dashboard show the effective set — the F-006 evolution's territory.
-- A packaged-install proof that `${CLAUDE_PLUGIN_ROOT}/docs/lenses/` exists — this repo loads
-  the plugin by directory source (every checkpoint so far); the honest label rides D5 and the
-  Notes line, as it already does for `docs/spec-format.md`.
+NOT in scope, with where each lives:
+- An `af spec models` printer or a Python resolver — refused (F-023 Notes 2026-10-21, § 6).
+- Validating model NAMES — the platform's enum changes without the plugin; the Agent tool
+  refuses an unknown name at the call (measured above), which is the right place; the
+  route line says what to do then (§ 4). Stated in R10 and docs/checks.md's row.
+- Per-adopter seeding by `af init` — an absent map means "session model everywhere", the
+  safe default; adopters add the key by hand (docs/checks.md's row says how).
+- A `default` key (simplicity-3) — the session model IS the default by rule 1; a project
+  default would silently override the verifier's rule-2 default. Refused.
+- Base-ref reading of the map on review routes (security-1's control) — refused for this
+  repo: see the security self-report; the docs row warns adopters.
+- A token-cost measurement per role — F-023 R9(c) did it once; the map is its consequence.
+- Changing which roles exist — the vocabulary is the survey of today's spawn sites; a new
+  spawn role lands with the feature that adds the spawn (its owner edits `MODEL_ROLES`);
+  R11's test ties the vocabulary to the sites in both directions, so a vocabulary entry
+  without a site, or a site key outside the vocabulary, is red (C11 bounded; a brand-new
+  spawn in a file the test does not list stays best-effort, said in the docs row).
 
 ## Design
 
-### D1 — the catalog and the two lens docs that change (`docs/spec-format.md`, `docs/lenses/simplicity.md`, new `docs/lenses/code-quality.md`)
+### 1. The validator and the vocabulary (af_lib/spec.py — R10)
 
-Catalog table: 14 rows; new row after `simplicity`:
-`| \`code-quality\` | the ten docs/CODE_QUALITY.md principles as a dedicated diff reviewer, by pointer; plan-time: module boundaries and seams | yes |`
-(the intent names the file, never the ten headings — one home for that list). The table
-gains a fourth column `default` (`yes` for the seven, `—` otherwise) so a human `cat`-ing
-spec-format sees the project default set; the R1 node asserts the column's `yes` set equals
-`checks.DEFAULT_LENSES`, so the column is a pinned mirror, never free prose.
-`simplicity`'s intent cell and the doc's `intent:` frontmatter become identically
-`simplicity as a dedicated perspective: deletion, complexity pulled downward, one source of truth, illegal states, moving-part count; depth in the existing docs`
-(the words `code quality +` leave; the five plan-time questions, `Depth:` and the absent
-`## Code-time` stay). The sentence `Not a lens: "quality" as a separate slug — it is
-\`simplicity\`'s territory (one perspective, one reviewer).` is deleted. The `lenses` field
-row drops `≤3 recommended` and reads: `list of lens entries; the project default set (seven,
-[Lens docs](#lens-docs)) applies to every feature whose owns.code is non-empty, a bare slug
-adds a lens, an entry \`<slug>: off — <reason>\` drops a default; …` (rest unchanged).
+- `AF_JSON_KEYS = ("wip_limit", "mode", "phase", "lenses", "models")` — the one home of
+  af.json's allowed keys; `gate._wip_limit` reads it (code-quality-3; +1 line).
+- `MODEL_ROLES = ("critic", "advocate", "specialist", "verifier", "implementer", "fix",
+  "auto-reviewer", "harvest", "retro", "research")` — ten roles, one per spawn site kind — beside
+  `LENS_SLUG_RE` — the one
+  home of the role vocabulary; every message derives from it.
+- `MODEL_NAME_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:\[\]-]{0,63}")` — the SHAPE of a
+  model name (security-2, C7): no whitespace, no newline, no sentence; which names exist is
+  still the platform's. It REPLACES the plain non-empty-string check (r2A8).
+- `validate_model_map(value)` beside `validate_lens_list`: `None` when `value` is a dict
+  whose every key is in `MODEL_ROLES` or is `specialist.<slug>` with
+  `LENS_SLUG_RE.fullmatch(slug)` (so `specialist.` and `specialist.a.b` are bad keys), and
+  whose every value is a `str` that `MODEL_NAME_RE.fullmatch`s; else the one message, BUILT from the constants (r2-code-quality-3): `f"models: must be an
+  object of <role> or specialist.<slug> → model name (roles: {', '.join(MODEL_ROLES)}; names
+  match {MODEL_NAME_RE.pattern}) (got {offender})"` where `offender` names the first offender
+  in key order and is TRUNCATED (r2-security-3): a non-dict → `_short(repr(value))`; a bad key →
+  `_short(repr(key))`; a bad value → `f"{key}: {_short(repr(value))}"`; `_short(t)` = `t` when
+  `len(t) <= 40` else `t[:40] + '…'`. Worked literals (r2C8, r2-testing-2): `{"critic": 3}` →
+  `(got critic: 3)`; `{"critic": ""}` → `(got critic: '')`; `{"critic": None}` → `(got
+  critic: None)`; `{"critic": "opus\n"}` → `(got critic: 'opus\\n')`; `{"judge": "x"}` → `(got
+  'judge')`; a 60-character key → its repr cut at 40 plus `…`. `{}` is valid — an empty map
+  means what an absent one means.
+- `null`: the key present with `null` reads as ABSENT — owned by the validator itself
+  (r2-code-quality-2): `validate_model_map(None)` returns `None`, so neither reader carries a
+  guard and a third reader cannot disagree (the `lenses: null` precedent of 2026-10-03 kept
+  the guard in the readers; this key puts it in the one validator). One `None` row in the
+  pure-function table, one fixture row per reader.
 
-`docs/lenses/code-quality.md`: `## Plan-time` 3–5 questions on module boundaries and seams
-(which module gains a job it did not have; what the caller must know after the change; where
-the volatile dependency is isolated; which fact gets a second home; the seam a test uses to
-run the decision without I/O), `Depth: docs/CODE_QUALITY.md (ten code-time principles),
-docs/ARCHITECTURE_PRINCIPLES.md`, a `Self-report:` line asking for the count of files whose
-one-line job changes and the one fact that now has two homes (or "none"); `## Code-time` 3–5
-imperative lines each ending `(docs/lenses/code-quality.md)` and each naming a CODE_QUALITY
-principle by its `## ` heading, never restating its text — the heading-name rule plus human
-PR review of the doc commit carry the anti-mirror property (a consecutive-words tokenizer in
-the test was considered and rejected as a check of a check). ≤6144 bytes, sources honest.
+### 2. The --fast finding (af_lib/checks.py — R10; co-owned by F-002, F-020, F-024)
 
-### D2 — the template gains an optional third section, and the dogfood collision is resolved (`docs/spec-format.md`, `tests/test_lenses.py::lens_shape`)
+- `_af_json(root) -> dict` lifted from `project_defaults`: `{}` for an absent, unparseable
+  or non-object file (the phase check owns those findings); `project_defaults` and
+  `check_models` both call it (one parse, one home).
+- `check_models(root) -> list[Finding]`: `why = spec.validate_model_map(_af_json(root).get(
+  "models"))`; `[]` when `why is None`, else `[Finding("models", "product/af.json", why)]`.
+  Four lines (the validator owns `None`).
+- `run_checks`: `findings += check_models(root)` directly after `check_lenses`
+  (repo-global, never `--changed`-scoped, in `--fast` and `--all`, discovery included: a
+  discovery repo's af.json may carry `models` and a typo there is as wrong as anywhere;
+  the docstring's repo-global list gains `models`).
+- `docs/checks.md`: a `models` row after `lenses`: the object, the role vocabulary (every
+  `MODEL_ROLES` entry listed), `specialist.<slug>`, the name shape with names unvalidated
+  ("the platform's agent tool enumerates its own names and refuses an unknown one at the
+  call"), `null` = absent, the fallback chain as ONE exact string the R11 test asserts (r2C6, r2-code-quality-4):
+  `` `specialist.<slug>` → `specialist` → the session model ``, the refusal clause verbatim
+  ("a refused model is a stop naming the entry, never a retry without it" — r2A6), and the
+  sentences A6/C11/security-1/r2-security-1 ask for: "whether a session passes the model is
+  not checked — R12 is its one observed run; a new spawn site in a file the R11 test does not
+  list is best-effort; a PR can change the models that review it — read a `models` diff BEFORE
+  running /af:done on a contributor's branch, or run that /af:done with the base branch's
+  `models` (the gate demands a decisions line beside any af.json change)". Scoping:
+  repo-global, `--fast`.
 
-`## Project specifics` — optional, after `## Code-time` (or after `## Plan-time` when there is
-none): dash lines, each `- <fact the lens needs>: <value>`, where `<value>` is the literal
-`<fill at the first /af:plan>` until a project fills it. `lens_shape` enforces: the three
-headings in that order (`## Plan-time` required, the other two optional), every line under
-the section of that `- <fact>: <value>` form, and nothing else under it — no count bound (a
-count guards no failure; the form does). A placeholder
-value is NOT a shape violation (shape is about form); blank specifics are caught at use, not
-at shape — D4's `check_lenses` emits a finding when an ACTIVE feature's effective lens doc
-still carries the literal, so an unfilled copy cannot ride `/af:build` or `/af:done` green
-(fail-closed; R7 names it).
+### 3. The gate's schema (af_lib/gate.py — R10; F-003 co-change)
 
-A specifics line exists only for a fact with no repo home: product-value's facts (users,
-alternatives, why they stay) live in `product/VISION.md`, which the specialist already
-receives — product-value gets `Depth: product/VISION.md (## What & Why, ## Who)` and NO
-`## Project specifics`; security (assets, trust boundaries, threat actors), privacy (PII
-inventory, jurisdictions, retention), data (stores, retention, migrations), api-compat
-(consumers, versioning policy) and observability (the SLOs, who reads the dashboards) have
-no file today and get the section. Architecture, performance, type-safety, simplicity,
-code-quality, testing, resilience, ux-usability are project-neutral: no section. The
-fewer-parts design — no section at all, those facts re-asked as `## Plan-time` questions
-each plan — was weighed and loses: a PII inventory, a jurisdiction list or a store/retention
-table is project-stable, and re-eliciting it on every plan is the costlier repetition; a
-separate project doc per lens would be five new files where a section inside the lens doc is
-none.
+- `_wip_limit`: the allowed key set becomes `set(data) <= set(spec.AF_JSON_KEYS)`;
+  `why = spec.validate_model_map(data.get("models")) if isinstance(data, dict) else None`;
+  `if why: ok = False`; the schema message is BUILT from `spec.AF_JSON_KEYS` (r2-code-quality-3:
+  the key list is no longer typed by hand) and, when `why` is set, appends ` — ` + `why` (C10:
+  the gate names the offender, truncated as § 1). Four lines.
+- `tests/test_gate.py::test_af_json_models_schema` (new, F-003's file; R10's second node):
+  on a minimal otherwise-valid af.json with a decisions line — a valid map → `fnds == []`;
+  `{"models": null}` → `[]` (absent); `{"models": {"critic": ""}}` → exactly ONE finding,
+  check `wip_limit`, message equal to the schema literal computed in the test from
+  `spec.AF_JSON_KEYS` plus ` — ` plus the validator's literal ending `(got critic: '')`
+  (testing-1: the whole message, not a substring; the pair is minimal so only `models` can be
+  the cause; one hard-coded smoke assertion on `"models"` beside the computed one). `docs/gates.md` row 27's allowed-keys list gains
+  `"models"` with a pointer to docs/checks.md's row. F-003's feature file gains a dated
+  coordinated-edit line; its code, tests and docs are all touched — no trailer.
 
-This repo IS the plugin, so `docs/lenses/*.md` here are both the plugin's starters and this
-project's lens docs. Resolution: the fact NAMES are the starter's; the VALUES are the
-project's. `security` is a default, so this repo's `docs/lenses/security.md` ships FILLED in
-Commit 2 — the session drafts the values (assets: the adopter repos that vendor `bin/af`;
-trust boundaries: a PR-supplied `test:` string meeting `_argv`, hook and CI input; threat
-actors: a feature file or BACKLOG line planted to steer a session) and the human confirms or
-edits them at that commit's proposal — never left as placeholders, so D4's finding is silent
-in this repo from the commit that adds it (asserted by an R7 row over this repo's real tree).
-The other four specifics starters (privacy, data, api-compat, observability) are not defaults
-and no feature here names them, so they ship with placeholders — honest starters. `/af:plan`'s
-copy step for an adopter copies the plugin doc and RESETS every `## Project specifics` value to
-the placeholder before asking the human, so an adopter never inherits this repo's assets or
-threat actors; that reset is prose carried by the human's review of the adopter's plan commit
-(best-effort, labelled), and R9 leg (d) checks the committed adopter doc carries none of this
-repo's values. R1's
-test asserts the section's form, never the literal: a filled value and a placeholder are both
-on shape. The design that deletes the reset's cause was weighed — this repo's specifics VALUES
-living outside the plugin-shipped file (a `## Lens specifics` section in `product/VISION.md`,
-or one `product/lens-specifics.md`), the starter carrying names and placeholders only, the
-blank check reading the project home — and loses: the diff-target specialist does not receive
-VISION, a project file is a second home for the fact names the starter already carries, and
-the blank check would need a per-project path convention; the reset is one sentence in one
-skill, observed at leg (d).
+### 4. The route text (R11) — one line per site, naming its key
 
-### D3 — nine more starters (`docs/lenses/<slug>.md` for architecture, product-value, security, performance, type-safety, data, observability, api-compat, privacy)
+The template (C1, A2, code-quality-1): each site carries, as its own indented continuation
+line directly after the site's spawn line (A4, C4: the line is part of the step's list
+item, so it is indented like the step's continuation lines; the test matches the whole line
+after `lstrip()`), one line of this shape:
 
-Each: the template shape; `intent:` = the catalog row verbatim; `## Plan-time` 3–7
-thresholded questions; `Self-report:` last; `## Code-time` 3–5 lines for the `yes` slugs
-(performance, type-safety, data, observability, api-compat, privacy) and ABSENT for
-architecture, product-value, security (the anti-mirror rule); `Depth:` naming
-`docs/ARCHITECTURE_PRINCIPLES.md` (architecture), `docs/SECURITY_PRINCIPLES.md` (security),
-`product/VISION.md` (product-value); `## Project specifics` per D2's table. Generation: a fresh
-subagent per batch of three docs under the JIT content bar (actionable, thresholded, 3–7
-items; `generated`/`model`/`sources` honest; WebSearch where available, `"model knowledge only
-— <model id>"` otherwise), ≤6144 bytes each, `python3 -m pytest tests/test_lenses.py -q`
-green before the batch is reported. Project-neutral means no sentence presumes a web app, a
-game or a CLI; a lens that must presume one says so in its first question.
+> Model: `models.<key>` in `product/af.json`, absent = the session model — passed on the
+> spawn; a refused model is a stop naming the entry, never a retry without it.
 
-### D4 — the effective set (`af_lib/checks.py`, `af_lib/spec.py`, `af_lib/specgen.py`, `af_lib/cli.py`, `af_lib/gate.py`)
+The key part is one or more `` `models.<key>` `` separated by ` / `, where `<key>` is a role
+or `specialist.<slug>`; a specialist site writes `` `models.specialist.<slug>`, then
+`models.specialist` `` (the `, then` form) as its last key. Row 1, 2, 17 and 18 lines, spelled
+out (r2C7): `` Model: `models.critic` / `models.advocate` / `models.specialist.<slug>`, then
+`models.specialist` in `product/af.json`, absent = … `` for rows 1–2 and `` Model:
+`models.critic` / `models.advocate` in `product/af.json`, absent = … `` for rows 17–18. The
+test's regex, verbatim: `MODEL_LINE_RE = re.compile(r"Model: (`models\.[a-z-]+(?:\.<slug>)?`
+(?: / `models\.[a-z-]+(?:\.<slug>)?`)*)(?:, then `models\.specialist`)? in `product/af\.json`,
+absent = the session model — passed on the spawn; a refused model is a stop naming the
+entry, never a retry without it\.")`; the keys of a line are the `[a-z-]+` role parts
+(`specialist.<slug>` → `specialist`). The refusal clause is C2's: fail loud, never fail-open
+to the session model. The line carries no pinned marker, no `- ` prefix, no
+`docs/CODE_QUALITY.md`, so no existing pin moves (the preamble's survey).
 
-- `checks.DEFAULT_LENSES = ("simplicity", "code-quality", "resilience", "security", "performance", "type-safety", "testing")`.
-- `spec.LENS_SLUG_RE = re.compile(r"^[a-z][a-z0-9-]*$")` — the ONE slug definition;
-  `spec.parse_lens_entries(entries) -> (adds: set, drops: list[(slug, reason)])` is the ONE
-  parser of the `lenses:` grammar — `validate`, `effective_lenses`, `check_lenses` and
-  `cmd_lenses` all call it, none re-parses an entry; it raises `ValueError` with the schema
-  error text on an entry matching neither regex, which `validate` turns into the finding and
-  which no later caller ever meets (they run on validated features only).
-  `spec.validate_lens_list(value) -> str | None` is the ONE validator of a project-wide lens
-  list (`None` = a non-empty list of `LENS_SLUG_RE` strings; otherwise the one message
-  `lenses: must be a non-empty list of slugs (<what was found>)`), called by both
-  `checks.project_defaults` and `gate._wip_limit` so the rule and its text have one home;
-  `spec.LENS_OFF_RE = re.compile(r"^([a-z][a-z0-9-]*): off (?:-|--|—) (\S.*)$")` — a drop,
-  the separator normalised (a human types `-`, `--` or `—`; VISION: files editable by both).
-  `spec.validate`: every `lenses` entry is a string matching one of the two; anything else
-  (`"Type Safety"`, `"testing.md"`, `"type-safety: off"` with no reason, `"../x"`) is the
-  schema error `lenses[i]: must be a slug or '<slug>: off — <reason>'`; a slug both added and
-  dropped in one list is the schema error `lenses: 'data' is both added and dropped`;
-  duplicates are legal and deduped. The traversal guard the shipped R2 placed in
-  `check_lenses` moves here — R2's node moves with it (Tests).
-- `checks.project_defaults(root) -> tuple[list, list]` returns `(slugs, findings)`:
-  `product/af.json` absent, or parseable with no `lenses` key → `(DEFAULT_LENSES, [])`;
-  `lenses` a non-empty list of `LENS_SLUG_RE` strings → `(that list, [])`; anything else
-  (non-list, empty list, a non-string element such as `1`, a non-slug such as `"../x"`) →
-  `(DEFAULT_LENSES, [Finding("lenses", "product/af.json", validate_lens_list(value))])` — the
-  guard applies to af.json slugs exactly as to feature entries, and `[]` is not a silent
-  project-wide off switch (the gate's schema check rejects it too, through the same
-  validator). An unparseable af.json is the formal `phase` finding's territory already; this
-  returns `(DEFAULT_LENSES, [])` without raising.
-- `checks.effective_lenses(root, f) -> (slugs, origin, drops)` — the ONE function, called
-  only on validated features: `adds, drops = spec.parse_lens_entries(f.lenses or [])`;
-  `base = project_defaults(root)[0] if f.owns.code is a non-empty list else ()`;
-  `slugs = sorted((set(base) | adds) - {s for s, _ in drops})` — union first, then the drops
-  (the precedence is the point); `origin = {slug: "project default" | "added"}` (a slug in
-  both is `"added"`); the explicit `adds` apply whether or not the feature owns code (a
-  docs-only feature naming `ux-usability` keeps it — an early `return` on empty `owns.code`
-  is the RED break). A drop of a slug not in the base is legal and inert. The callers unpack
-  what they need and never re-parse: `check_lenses` labels findings from `origin`,
-  `cmd_lenses` prints `origin` and `drops` — one spelling of the origin everywhere,
-  `project default` / `added` (the CLI column, the spawn-prompt label `lens: security
-  (project default)`, and the finding text `(project default)` / `(added)`).
-- `checks.check_lenses(root, features)`: for `f.status in ACTIVE` (`checks.ACTIVE =
-  ("in-progress", "shipped")` — status-scoped exactly as today; the graduating phase is a
-  repo phase, not a status, and changes nothing here) resolves `effective_lenses(root, f)`;
-  per effective slug with no `docs/lenses/<slug>.md`: `F-NNN: lens 'security' (project
-  default) has no docs/lenses/security.md` / `(added)` for a bare-slug entry; per effective
-  slug whose doc carries the literal `<fill at the first /af:plan>`: `F-NNN: lens 'security'
-  has unfilled ## Project specifics in docs/lenses/security.md` — for defaults and added slugs
-  alike; a doc that cannot be read as UTF-8 is the finding `F-NNN: lens 'x': docs/lenses/x.md
-  is not readable as UTF-8`, never a traceback. A feature with a schema error on its
-  `lenses:` is skipped here (check_schema already reports it; no path is ever joined from an
-  unvalidated entry). `project_defaults`' findings are emitted once per run (not per
-  feature). `check_lenses`' own basename guard is deleted (the schema rule owns it).
-- `af spec lenses [F-NNN]` (`cli.py` + `specgen.cmd_lenses`): with an ID, runs
-  `spec.validate` on that feature first (a schema error → its text on stderr, exit 1, no path
-  joined), then prints one line per effective slug — `<slug>  project default` or `<slug>
-  added` — then `off: <slug> — <reason>` per drop, exit 0; with NO ID, prints the project default set one slug per line (the spec interview's
-  one read path); in both forms a `project_defaults` finding (af.json `lenses` non-list,
-  empty or non-slug) is printed to stderr and exits 1 — the one read path never reports a
-  set the project did not configure; unknown ID → `af spec: unknown id F-NNN`, exit 1; a feature with `owns.code: []` and no entries prints nothing, exit 0. This
-  is how every route reads the one function (the alternative — a `python3 -c` one-liner in
-  each route — is four copies of one call that a human cannot type).
-- `specgen.cmd_new` renders both entry shapes unchanged (strings; `_v` quotes them) — one R7
-  row round-trips them; the harvest bar's `lenses` is `[]` stays.
-- `gate._wip_limit`: the af.json schema set gains `"lenses"` — a non-empty list of
-  `LENS_SLUG_RE` strings; any other value → the existing schema finding, whose text names the
-  key; F-003's `tests/test_gate.py` gains one row — genuine co-change.
+Placement (r2C5): the Model line is the LAST line of the spawn's list item or paragraph —
+it follows the item's last wrapped line, indented like that item's continuation lines; the
+test finds the unique anchor line, then scans forward to the first line whose `lstrip()`
+starts with `Model:` BEFORE a blank line or the next list item (`^\s*(\d+[a-z]?\.|-)\s`), and
+fullmatches it. Every anchor below is an exact substring that occurs exactly once in its
+file at 5cdc1ab (checked at plan time, 2026-10-21 — r2C4, r2A4, r2-testing-3):
 
-LOC: 3196 today; estimate +76 (checks +30 incl. the specifics and UTF-8 checks, spec +16
-incl. the parser and the list validator, specgen +16, cli +6, gate +4 after the validator
-replaces its inline rule), planned as ≈+90 because v1's estimate ran 19% over; ceiling 3300,
-margin ≈14. Commit 3's ACTUAL delta is recorded as a dated Notes line before anything else is
-proposed (v1's 2026-09-25 precedent). On overshoot the remedy of FIRST resort is a deletion
-inside Commit 3's own files: the optional-list-field set is restated at five sites
-(`spec._FIELDS`, `spec.validate`, `specgen.TOP_KEYS`, `specgen._render`, `specgen.cmd_new` —
-named by the v1 R2 acceptance review) and collapses onto one `spec` table — a net-negative
-diff with no new owner; only if that does not fit is `MAX_LOC` raised, by the minimum that
-fits, with a LOG entry naming what was weighed — never the entry grammar, the af.json
-override or the origin in the message, all of which R7 requires.
+The table — THE authority for the R11 test (C8, A3, code-quality-2): file · anchor (an
+exact substring of one line of the spawn's item) · keys:
 
-### D5 — the altitudes (`skills/spec-writing/SKILL.md`, `skills/planning/SKILL.md`, `skills/implementing/SKILL.md`, `skills/completing/SKILL.md`, `agents/specialist.md`, `agents/critic.md`, `agents/advocate.md`, `docs/ARCHITECTURE_PRINCIPLES.md`, `commands/plan.md`, `commands/spec.md`, `docs/workflow.md`)
+| # | file | anchor (substring of the preceding line) | keys |
+|---|---|---|---|
+| 1 | commands/plan.md | `Spawn the critic and advocate subagents IN PARALLEL` | critic, advocate, specialist |
+| 2 | skills/planning/SKILL.md | `Spawn EVERY reviewer fresh, IN PARALLEL` | critic, advocate, specialist |
+| 3 | skills/planning/SKILL.md | `a single fresh subagent whose only write is` | research |
+| 4 | commands/build.md | `Spawn ONE fresh implementer subagent with the pinned template` | implementer |
+| 5 | commands/build.md | `before step 4: spawn ONE fresh` | auto-reviewer |
+| 6 | commands/build.md | `Implementer spawn (R1+R2): spawn ONE fresh implementer subagent per unit` | implementer |
+| 7 | commands/build.md | `Fix loop (R3): on red, spawn a fresh fix subagent` | fix |
+| 8 | skills/implementing/SKILL.md | `Per unfinished plan batch: spawn ONE fresh implementer subagent` | implementer, fix |
+| 9 | skills/implementing/SKILL.md | `Spawn them IN PARALLEL,` (the lens-review paragraph) | specialist |
+| 10 | commands/done.md | `one \`specialist\` subagent` | specialist |
+| 11 | commands/done.md | `then spawn the \`verifier\` subagent` | verifier |
+| 12 | skills/completing/SKILL.md | `Spawn one \`specialist\` subagent per effective lens` | specialist |
+| 13 | skills/completing/SKILL.md | `spawn the \`verifier\`` | verifier |
+| 14 | commands/auto.md | `instead spawns the \`auto-reviewer\`` | auto-reviewer |
+| 15 | commands/spec.md | `Spawn ONE fresh subagent whose ONLY write is` | harvest |
+| 16 | commands/retro.md | `spawn ONE fresh-context subagent per feature` | retro |
+| 17 | commands/kickoff.md | `then spawn the` | critic, advocate |
+| 18 | skills/kickoff/SKILL.md | `Spawn \`critic\` and \`advocate\` in parallel` | critic, advocate |
 
-- spec-writing 5b: "**Lenses** — the project default set applies to any feature that will own
-  code: `./bin/af spec lenses` (no ID) prints it. Ask only for ADDITIONS (list every other
-  `docs/lenses/*.md` intent and the catalog in `"${CLAUDE_PLUGIN_ROOT}"/docs/spec-format.md`
-  — an adopter carries no copy; directory-source installs only, as D5 labels the lens copy) and for DROPS, each with its one-line reason as
-  `<slug>: off — <reason>`; omit the field when the human adds and drops nothing." The `≤3`
-  wording, "recommend `testing`" and any hand-derivation of defaults leave. The harvest
-  section's `python3 -c` one-liner (it runs `checks._argv`, unrelated to lenses) is untouched.
-- planning step 1: "resolve the feature's effective lens set with `./bin/af spec lenses <ID>`
-  and load `docs/lenses/<slug>.md` per effective slug. An effective catalog slug with no repo
-  doc is COPIED from the plugin's starter (`"${CLAUDE_PLUGIN_ROOT}"/docs/lenses/<slug>.md`;
-  verified for directory-source installs only) with every `## Project specifics` value reset
-  to `<fill at the first /af:plan>` (the reset is yours, reviewed by the human in this plan's
-  commit); then every effective lens doc — copied or already present — that still carries
-  that literal has its values filled WITH THE HUMAN in this plan's commit (a default lens
-  whose doc is blank is `af check`'s finding for an in-progress feature, so the build cannot
-  start on it). A slug outside the catalog follows the JIT research rule as before. Honest
-  cost: an adopter's first code-owning plan copies up to seven starters and fills security's
-  specifics in one commit — that plan commit may exceed the 5–10 files rule until F-005
-  vendors the starters (named on the sunset Notes line too)." The sentence `More than three matched lenses is a named tradeoff
-  line in the plan, never a silent load` is DELETED; "one `specialist` per effective lens"
-  replaces every "matched lens"; the spawn prompt names the origin: `lens: security (project
-  default)` / `lens: data (added)`; the `### Lens self-report` carries one line per effective
-  lens.
-- implementing template: the `Feature lenses` placeholder line reads "the ## Code-time lines of
-  each EFFECTIVE lens doc (`./bin/af spec lenses <ID>`), verbatim, indented"; the per-unit pass
-  and the completing skill's step 2b say "per effective lens" and their specialist spawn
-  prompts carry the same origin label as the plan panel's — `lens: security (project
-  default)` / `lens: data (added)` — so the Commit 5 observable is produced by specified text. `agents/specialist.md` gains one
-  sentence under `target: plan`: "Your lens may be a project default the feature never named —
-  the spawn prompt says `(project default)` or `(added)`; a default is judged exactly like a
-  named lens." `agents/critic.md` and `agents/advocate.md`'s Lens docs paragraph and
-  `docs/ARCHITECTURE_PRINCIPLES.md` lines 28–31 say "a lens in the feature's effective set
-  (F-023)" instead of "a `lenses:` match" (one phrase each; ARCHITECTURE_PRINCIPLES stays under
-  its 8192-byte cap and keeps the R3 pin).
-- `commands/plan.md` item 2 and `commands/spec.md`'s interview line replace "selected by the
-  feature file's `lenses:` field (≤3 recommended)" with "the effective set (`./bin/af spec
-  lenses <ID>`: project defaults for code-owning features plus the file's additions minus its
-  reasoned drops)". `./bin/af` is the vendored path every route already uses in adopters.
-- `docs/workflow.md`: the spec row's lens sentence, the plan row's panel sentence and the
-  build/done rows gain "effective set"; one new sentence names `af spec lenses`.
-- F-023's own `lenses: ["simplicity", "testing"]` is DROPPED in Commit 4b (both are defaults;
-  the effective set covers them) — stated here so the verifier reads the removal as intended.
-- Plugin reload: skill and agent text changes do not reach a running session (F-023's own v1
-  acceptance review, note 1). The session that lands Commits 4/4b therefore ENDS, and Commits
-  5–6 run in a FRESH session whose implementing skill is the effective-set text; Commit 5's
-  verify includes the observable — the per-unit spawn prompts carry `(project default)` and
-  count seven — and a count other than seven stops the build with `blocked:` naming it.
+Eighteen sites across eleven files (round 2 settled it: the round-1 "nineteen" counted an
+`auto` runner site that auto.md's body does not have — the role is gone from the vocabulary,
+r2C4). Build.md's step 2 (discovery) and step 4 (formal) are both implementer sites. The set
+of keys over the table equals `MODEL_ROLES` exactly (both directions), which is what makes a
+vocabulary entry without a site, or a site naming a key outside the vocabulary, red (C1, C11).
 
-### D6 — R9's measurement and the checkpoint
+Why one line at every site rather than one central rule (simplicity-2, the contested
+finding; the advocate's protect set): the eleven files are loaded by DIFFERENT routes —
+`/af:done` loads done.md and the completing skill, never the planning skill; `/af:auto`
+loads auto.md; `/af:retro` loads retro.md alone — so a rule written once in any one of
+them is invisible to every route that does not load that file; the only file all routes
+load is CLAUDE.md, which is at its 60-line budget and is the constitution, not a spawn
+manual. The sentence travels with the spawn because the spawn's reader is the only reader
+guaranteed to be there. That is the quoted sentence simplicity-2 asked for. The pointer
+variant (one central rule plus a short pointer per site, r2C12) still costs a line per site
+and adds a file read per spawn that the route may not load — a reference to text the reader
+does not have, the ANTIPATTERNS 14 shape; the inline clause is cheaper and cannot dangle.
 
-Token source: the Agent tool's completion notification carries a `subagent_tokens` figure per
-spawn in this harness (observed on every spawn of this plan's own panel); the session sums it
-per altitude. Fallback if a harness reports none: the sidechain JSONL's per-record `usage`
-fields; if neither exists the Notes line records spawn counts and `tokens: unmeasured — <why>`
-and the LOG decision waits.
+Owners' co-change: the routers and skills are `owns.code` of F-008, F-009, F-011, F-012,
+F-013, F-014, F-021, F-022, F-024; a one-line addition touches none of their tests or docs;
+the gate judges the RANGE, not a commit (the preamble fact), so the trailers ride ONE commit
+of the range — Commit 4 — as `Sync-Waived: F-NNN tests: one Model line added per spawn
+site; no pinned line changes` and the same for `docs`: Commit 4 is made, the gate preview
+(`./bin/af check --all --strict --gate origin/main...HEAD`) is run on it, and the commit is
+AMENDED with exactly the trailers the preview names before anything is pushed (r2C10, r2A7 —
+the preview exists at that moment; /af:done's preview is the confirmation, and a differing
+set there means one trailer-only commit). Expected set: the nine router owners, F-002
+(checks.py's `check_models` and `MAX_LOC` without its tests — `Sync-Waived: F-002 tests:
+check_models beside its siblings and the MAX_LOC constant; the models node lives in
+test_lenses.py, test_budget_checks reads the constant`), F-020 and F-024 (their checks.py
+and cli.py shares, and F-020's docs/gates.md share). No Notes lines on those owners.
 
-Two data points, both recorded as dated SHA-bearing Notes lines before any LOG decision:
-- **(c1) the checkpoint's scratch feature** — Commit 7's legs (a)/(b) on `F-002` already run
-  `/af:plan` (critic + advocate + seven specialists), one `/af:build` unit and `/af:done`
-  under the new semantics with the seven starters present; the Notes line records `plan N
-  spawns / T tokens · build per unit N / T · done N / T`, labelled `scratch adopter, one
-  unit` (no second scratch run — the one the checkpoint needs anyway is the measurement).
-- **(c2) in-repo, F-023 itself** — Commits 5–6's unit passes are docs-only diffs (labelled
-  so); F-023's `/af:done` panel over `origin/main...HEAD` is the code-bearing in-repo number,
-  and its Notes line states the range's composition (≈90 LOC of `af_lib` plus ~25 prose
-  files: fourteen lens docs, skills, agents, commands, docs) beside the figures, and says
-  "build altitude: docs-only units only — the code-bearing build number is (c1), scratch",
-  so the LOG decision reads exactly the evidence it has.
-The scratch adopter is a FRESH repo (`af-ckpt-lenses-2`, `af init` formal, no `docs/lenses/`)
-with `F-002`, `F-003`, `F-004` minted in the states named here — v1's `af-ckpt-lenses` was
-deleted after its checkpoint. Leg (d) runs FIRST on it so the finding is seen firing: `F-004`
-names `product-value` and `data` (both added) and, being code-owning, has the seven defaults
-effective — its `/af:plan` therefore copies NINE starters (the honest first-plan cost of
-D5); the working-tree order is pinned so the red is produced: flip `F-004` to in-progress, copy
-the starters, run `af check --fast` and RECORD the red on `unfilled ## Project specifics` for
-`security.md` AND `data.md`, then fill both with the human, run it again green, then commit; and the committed adopter docs carry none of this repo's values (the reset observed);
-`product-value.md` is copied with `Depth: product/VISION.md` and no specifics — so the
-named-slug copy (`data`, R9(d)'s fill), the Depth-only copy and the default-driven fill are
-each observed on the slug the must points at. Leg (a): `F-002`
-(code-owning, no `lenses:` entries) → `/af:plan` spawns critic + advocate + seven specialists
-in ONE message, each spawn prompt carrying `(project default)`; `F-003` carrying
-`type-safety: off — shell-only diff` spawns six. Leg (b): `/af:build` on `F-002` with one unit
-runs seven diff specialists; `/af:done` runs seven before the verifier. Any leg that fails is
-a framework bug fixed forward in a numbered commit.
+### 5. The seed (product/af.json — R11; this repo's decision, LOG line)
+
+```json
+"models": {"critic": "opus", "advocate": "opus", "implementer": "opus", "fix": "opus",
+           "auto-reviewer": "opus", "retro": "opus", "specialist": "sonnet",
+           "specialist.security": "opus", "research": "sonnet", "harvest": "sonnet"}
+```
+`verifier` and `auto` absent (the session model: LOG rule 2; the auto runner IS a session).
+The gate demands a decisions line beside any af.json change — the LOG line of Commit 3
+records the seed and its reasons (rules 2–3 of 2026-10-10, the 2026-10-17 instruction),
+retires rule 3's "until the map exists" clause, and says the human amends the values at
+the PR. The R11 test asserts the seed validates and uses only vocabulary roles; it does not
+pin the values (A10).
+
+### 6. Design it twice, and what is refused
+
+- Per-role map with `specialist.<slug>` overrides (the human's choice) versus two tiers:
+  tiers put the role→tier judgment in the plugin, which rule 1 forbids.
+- Validation in `spec.py` beside the lens validator versus a schema module: one file
+  already owns af.json's shape rules (the sentence code-quality-5 asked to be cited).
+- A Python resolver + `af spec models` printer versus the line in the routers: refused —
+  the fallback is one clause, the sessions read the file, a printer is ~15 LOC.
+- Trailers versus Notes lines on nine router owners: trailers (§ 4).
+- Validating model names: refused (§ Scope); the name SHAPE is validated (§ 1).
+- An in-session hook inspecting Agent calls for the `model` parameter (A6's refused
+  alternative): position-based and beyond the hooks budget (ANTIPATTERNS 4); refused now
+  so a later review does not propose it.
+- A central rule in one skill versus a line per site: refused, § 4's paragraph.
+- Base-ref map on review routes (security-1): refused for this repo, § self-report.
+
+### 7. Budgets
+
+Custom LOC: 3774 of 3780. Estimate +16 in `af_lib/spec.py` (two constants, the name
+regex which replaces the emptiness check, `_short`, the validator), +6 in `af_lib/checks.py`
+(`_af_json` lift +1 net, `check_models` +4, wiring +1), +4 in `af_lib/gate.py` → ≈3800. Governed raise: Commit 1 raises `MAX_LOC`
+3780 → 3810 provisional (8 lines of margin; A9: review fixes that add Python name what they
+remove), restated on CLAUDE.md's Budgets line and in `docs/checks.md`'s row, with a LOG
+line carrying the measurement, the margin, the tightening promise (at `/af:done`, to the
+measured total rounded up to the next multiple of 10) and the deletion list's anchor (the
+"Tracked deletion candidates (ANTIPATTERNS 12)" line, now in `## Follow-ups`). R8's
+`budget_raise` leg fires on Commit 1 and the LOG line answers it.
 
 ### Lens self-report
 
-- **testing**: `must:` lines whose test covers only the happy path: 0 of R1/R6/R7/R8 — R1's
-  directory-wide shape rows name the off-shape breaks (a fourth heading; Project specifics
-  before Code-time; one or seven specifics lines; a `yes` slug without Code-time; over 6144
-  bytes); R6 names the intent mismatch, the surviving "quality is simplicity's territory"
-  sentence, a simplicity plan-time count other than five and a code-quality plan-time count
-  outside 3–5; R7 names every error path (each bad entry shape → the exact schema error;
-  add+drop of one slug → its error; af.json `lenses` non-list, empty, or non-slug → the named
-  finding on the `af check` path AND the gate's schema finding; a default with no doc → the
-  `(default)` finding; an unfilled specifics doc → its finding, and zero such findings over
-  THIS repo's tree; unknown ID → exit 1 with the message; `owns.code: []` → defaults off but
-  explicit adds kept); R8's
-  text pins are tripwires, honestly labelled. Named error paths and the rows that close them:
-  `af spec lenses F-NNN` on a bad af.json `lenses` (R7 with-ID `capsys` row); the blank
-  specifics of an ADDED slug (R7 `data` row); unparseable af.json, a non-string af.json
-  element, an empty reason after the separator (three R7 rows); a lens doc not readable as
-  UTF-8 (R7 row); a schema-invalid `lenses:` entry reaching `af spec lenses` or
-  `check_lenses` (two R7 rows). Prose-only: the spawn counts, the fill and the reset — R9's
-  legs.
-- **simplicity**: new moving parts, one per line — (1) `code-quality` lens doc; (2) nine more
-  starter docs; (3) the optional `## Project specifics` section; (4) `DEFAULT_LENSES` + the
-  af.json `lenses` key; (5) the `<slug>: off — <reason>` entry grammar; (6)
-  `effective_lenses`; (7) `af spec lenses`; (8) the copy-and-reset rule in the planning skill;
-  (9) the blank-specifics finding in `check_lenses`; (10) the plugin-reload session boundary
-  between Commits 4b and 5 (D5); (11) the origin label contract across CLI, spawn prompts
-  and finding text (one spelling). Eleven — (4) counted as one trio (constant + key +
-  reader). Deleted or replaced: `code quality
-  +` in the simplicity intent; the "Not a lens: quality" sentence; `≤3 recommended` in two
-  docs and the spec-writing step; the more-than-three tradeoff sentence; "recommend testing";
-  the hand-derivation of defaults at spec time; `check_lenses`' own basename guard (the
-  schema rule owns it); "matched lens" → one phrase, "effective lens"; the gate's inline af.json list rule (replaced by the one validator);
-  the 2–6 count bound on specifics (dropped — form only). Cheaper alternatives quoted and rejected: no
-  subcommand (four one-liner copies, untypeable); defaults written into each feature's
-  `lenses:` by `af spec new` (freezes the set per feature, a 25-file project-wide edit); a
-  consecutive-words tokenizer for the anti-mirror rule (a check of a check); no `## Project
-  specifics` at all with the facts re-asked per plan (D2: project-stable facts, the costlier
-  repetition); no af.json override — drops per feature only — refused by R7 itself, the
-  human's 2026-10-03 shape. Deletion drill: removing the evolution edits
-  checks/spec/specgen/cli/gate, four skills, three agent files, one principles doc, two
-  commands, two docs, the test file and ten lens docs — about twenty-five files, five times
-  the lens's threshold: the feature IS load-bearing for the altitude wiring by design (four
-  altitudes read it), and its deletable core is the five `af_lib` files, `tests/test_lenses.py`
-  and `docs/lenses/`.
-
-### Architecture-time self-report
-
-- Coupling: `checks` gains `project_defaults`/`effective_lenses`/the specifics check (checks
-  already imports `init` and `spec`); `specgen` gains `cmd_lenses` reading
-  `checks.effective_lenses` (specgen already imports `spec` and `init`; `checks` imports
-  neither `specgen` nor `cli` — no cycle); `gate` gains one allowed key read through
-  `spec.LENS_SLUG_RE`. File jobs unchanged.
-- Deep module, narrow interface: callers (four routes, `check_lenses`, the subcommand) know
-  one function and its return (a sorted list); the grammar, the defaults and af.json stay
-  hidden behind it.
-- Design it twice: effective set computed in `spec.validate` (parse-time) vs in `checks`
-  (check-time) — parse-time would make `Feature.lenses` lie about the file's bytes; chosen:
-  the file keeps the human's entries, `checks` derives.
-- Tactical tradeoff, logged: the plugin's specifics starters carry placeholders except where
-  this repo itself needs the values (security, filled), and the copy step resets them for an
-  adopter — a starter honest about what it does not know, filled at first use under a
-  fail-closed finding, never a generated guess.
+- code-quality: files that gain a responsibility — `af_lib/spec.py` (af.json's second
+  project-wide key and the allowed-key constant), `af_lib/checks.py` (one check beside its
+  siblings), `af_lib/gate.py` (extends its schema job), and the eleven route files (each
+  gains the model-routing line) — the sentence that says why the validator lands in
+  spec.py rather than a new module is § 6's second bullet. Facts with two homes, each with
+  its owner: the role vocabulary — `MODEL_ROLES` owns it, every message derives, docs/
+  checks.md lists it in prose, the R11 test reads the row against the constant; af.json's
+  allowed keys — `AF_JSON_KEYS` owns it, the gate reads it (the third copy is gone); the
+  fallback chain — one exact string asserted in docs/checks.md's row; the route lines carry
+  the `, then` form and are held by `MODEL_LINE_RE`'s full match, never a second literal
+  (code-quality-4, r2C6); the message texts — built from `MODEL_ROLES`, `MODEL_NAME_RE.pattern`
+  and `AF_JSON_KEYS`, never typed (r2-code-quality-3); `null` = absent — owned by the
+  validator alone (r2-code-quality-2); the Model line — nineteen copies of one template by design,
+  all read by one test against one regex and one (file, anchor, keys) table. Volatile
+  dependency: the filesystem, read by `_af_json` (one place) and `_git show` in gate.py;
+  the decisions are `validate_model_map` (pure) and the `ok` booleans.
+- security: one trust-boundary crossing CHANGED — `product/af.json`, repository data a PR
+  can edit, gains a second reader: the session, which passes its values to the platform's
+  Agent tool as the `model` parameter (never a shell, never a prompt — but the value IS
+  text the session reads, which is why its shape is constrained to a 64-char token,
+  security-2). Who may set a role's model: anyone who can merge a PR touching af.json,
+  made visible by the gate's required decisions line and decided by the human merge
+  (security-3, a decision, safe because the human reads the diff). Threat accepted without
+  a structural control, named: a PR that sets the models of the reviewers that review it
+  (`verifier`, `specialist.security`) to a weaker model — tampering with the review path
+  (security-1), accepted for two audiences with two reasons (r2-security-1): in THIS repo the
+  PR author is the maintainer; in an ADOPTER repo outside contributors are the normal case,
+  so docs/checks.md's row tells the maintainer to read a `models` diff before running
+  /af:done on a contributor's branch or to run it with the base branch's `models`. Standing
+  controls: the af.json diff is in the PR the human merges, the gate refuses the change
+  without a decisions line, the docs warning; R12's Notes line is one-time evidence for this
+  PR, not a control (r2A5, r2C11, r2-security-2). The base-ref read (six route clauses plus a
+  git read on every review spawn) is refused now and tracked as a dated F-023 Notes line
+  (`follow-up for F-023: …`, Commit 2) for the next groom — the re-entry when an adopter
+  reports an outside contributor. Controls without a hostile run (r2-security-4): 1 — the
+  refusal clause, route text pinned by R11, obeyed-or-not is R12/human-owned. Hostile inputs tested per control: the shape regex (a
+  sentence-shaped value, a newline, whitespace), the key grammar (`specialist.`,
+  `specialist.a.b`, an unknown role, a 60-character key echoed truncated), `[]`, `null`.
+- simplicity: new moving parts = 12 — one config key, two constants (`MODEL_ROLES`,
+  `AF_JSON_KEYS`), one regex, one validator with its `_short` helper, the `_af_json` lift,
+  one check, one gate clause, two test nodes with `MODEL_LINE_RE`, one budget raise
+  (r2-simplicity-2; the eighteen Model lines are copies of one template, not parts; the docs
+  rows are prose). Above three, so the refused cheaper designs are named: § 6's eight
+  bullets, and the contested one (one central rule) refused on § 4's quoted sentence. What
+  the plan replaces: the memory rule and LOG rule 3's by-hand clause (retired in Commit 3's
+  LOG line), and `gate._wip_limit`'s hand-copied key set (now derived). Why the gate
+  validates what `--fast` already validates (simplicity-4): `--fast` judges the working
+  tree on a developer's machine; the gate judges the committed blob at the merge range in
+  CI, where a map pushed around the hooks is caught — the `lenses` key has the same two
+  readers for the same reason. Deletion drill: removing the feature edits the eleven route
+  files, two docs rows, two feature Notes lines, the LOG and af.json — above five, the
+  accepted cost of a line at every spawn site (§ 4's reason).
+- testing: `must:` lines covered only by a smoke-level test: 1 — R12 is manual (transcript
+  evidence, no pytest); happy-path-only `must:` lines: 0; determinism: `REPO`-anchored paths
+  and `tmp_path` fixtures (§ Tests preamble). R10's node asserts every refusal shape with the full message
+  literal, `{}`, `null`, the `--fast` finding on a fixture and (its second node) the gate's
+  three cases; R11's node pins the (file, anchor, keys) table, the whole-line match, the
+  keys-set identity with `MODEL_ROLES`, the seed's validity and the docs row's role list
+  and fallback chain. The one named boundary with no test: a `specialist.<slug>` override
+  whose slug names no lens doc — valid by R10 (the map does not know the lens set),
+  unused by any spawn, stated in the docs row; every other boundary the panel named
+  (`null`, empty slug, whitespace, non-object file, the gate's non-dict path) has a row.
 
 ## Tests
 
-`tests/test_lenses.py` (owned). `CATALOG` gains `code-quality` (14); `LENS_SEEDS` becomes the
-14 starters at Commit 6 (R1); `NO_CODE_TIME` unchanged; `lens_shape` accepts the optional
-`## Project specifics` section in order with `- <fact>: <value>` lines only and still refuses
-any other heading. `lens_catalog` parses the fourth `default` column. `LENS_SEEDS` GROWS with
-every doc commit (1: +code-quality; 2: +security, performance, type-safety; 5: +architecture,
-product-value, data; 6: +observability, api-compat, privacy) so each starter is asserted from
-the commit it lands and R1's node is never green on an unmet claim. Owned pins that MOVE: `test_lenses_field_resolves_fail_closed` (R2's node —
-its traversal rows become `spec.validate` schema-error rows and its message assertion gains
-`(added)`; its fixture features use `owns.code: []` so no default is resolved against a
-missing doc; moves in Commit 3) and `test_altitudes_wired` (R4's node — its more-than-three
-and recommend-testing pins leave and its spawn-shape pin stays; moves in Commit 4). Pins have
-one owner: R4's node keeps "one specialist per effective lens in the same parallel message";
-R8's node pins only what R8 adds. Co-owner rows:
-`tests/test_gate.py` (af.json `lenses` key, F-003), `tests/test_cli.py` (`spec lenses` on the
-parser surface, F-002), and the pins the plan-time sweep found (grep over `tests/` for `≤3`,
-"matched lens", "more than three", "recommend `testing`", "Not a lens", "code quality +" at
-plan time, 2026-10-03): `tests/test_plan_command.py:217` pins the planning skill's "one
-`specialist` subagent per matched lens" (moves in Commit 4) and `:211` pins commands/plan.md's
-"one `specialist` per matched lens" (moves in 4b) — F-009's test, genuine co-change; nothing
-pins the `≤3` text Commit 1 removes or the F-016 principles doc's lens paragraph
-(`tests/test_architecture_principles.py` pins the closed-eight rule only). The sweep is re-run
-before every commit proposal; a pin found broken lands in that commit.
+Paths anchored on `REPO = Path(__file__).resolve().parents[1]` as the file already does;
+fixture cases on `mini_repo` under `tmp_path`; the pure-function table carries the logic
+and the CLI/gate cases stay at one per `must:` (testing-6).
 
-- **R1 `test_seeds_and_catalog_shaped`** (rewritten at Commit 6; until then the existing node
-  with `CATALOG` at 14) — all 14 `docs/lenses/<slug>.md` exist; every file passes
-  `lens_shape`; the catalog has 14 rows with `none` for exactly simplicity, architecture,
-  product-value, security; the "quality is simplicity's territory" sentence is absent; the
-  five specifics starters (security, privacy, data, api-compat, observability) carry the
-  section with `- <fact>: <value>` lines and the other nine do not; the catalog's `default`
-  column marks exactly `checks.DEFAULT_LENSES`. RED against: a starter missing; a fourth
-  heading; `## Project specifics` before `## Code-time`; a line not of the `- <fact>: <value>`
-  form; a `yes` slug with no `## Code-time`; the catalog at 13; a `default` column that
-  disagrees with the constant.
-- **R6 `test_code_quality_lens_split`** — `simplicity.md`'s intent equals the catalog cell and
-  contains neither `code quality` nor `quality +`, and its `## Plan-time` has exactly five
-  question lines; `code-quality.md` has 3–5 plan-time questions and 3–5 Code-time lines each
-  ending `(docs/lenses/code-quality.md)` and each containing a `## ` heading text of
-  `docs/CODE_QUALITY.md` (parsed from that file); `Depth:` names `docs/CODE_QUALITY.md`; the
-  spec-format `lenses` row has no `≤3` (R6's clause, moved from R7 by a dated Notes line);
-  the catalog's code-quality intent names
-  `docs/CODE_QUALITY.md` and none of the ten headings. RED against: intent left as is; a
-  Code-time line naming no heading; `Depth:` dropped; a sixth simplicity question; two or six
-  code-quality questions.
-- **R7 `test_default_lenses_resolve`** — library rows on `mini_repo`s: a code-owning feature
-  with no `lenses:` → `effective_lenses` == the seven defaults sorted; `lenses: []` → seven;
-  `["data"]` → eight; `["type-safety: off — shell-only diff"]` → six, and the same with `-`
-  and `--` separators; `["data", "data: off — x"]` → the exact schema error; a drop of a
-  non-default → unchanged, no error; duplicates → deduped; `owns.code: []` with no entries →
-  `[]`; `owns.code: []` with `["data"]` → `["data"]`, and `check_lenses` on such an in-progress
-  feature with no `data.md` → the `(added)` finding (RED: an early return on empty
-  `owns.code`); `product/af.json` `{"lenses": ["testing"]}` → `["testing"]`; af.json
-  `{"lenses": "testing"}`, `{"lenses": []}` and `{"lenses": ["../x"]}` → `project_defaults`
-  returns the defaults plus ONE finding naming `product/af.json` and `lenses`, and
-  `check_lenses` emits it once per run with no `../x` path ever joined; bad entries (`"Type
-  Safety"`, `"testing.md"`, `"type-safety: off"`, `"../x"`) → `spec.validate` returns the exact
-  schema error text; `af spec new --json` with `["data", "type-safety: off — x"]` round-trips
-  both strings verbatim; `check_lenses` on an in-progress code-owning feature in a
-  mini_repo with NO lens docs → the exact sorted list of SEVEN `(project default)` findings,
-  and the exact six when `security: off — <reason>` is present (a membership check would pass
-  a loop that stops at the first); a `security.md` carrying `<fill at the first /af:plan>` →
-  the `unfilled ## Project specifics` finding for the in-progress feature and none for a
-  backlog one; the same finding for an ADDED slug — `owns.code: []`, `lenses: ["data"]`,
-  `data.md` with the literal (RED: the scan living in the default branch only); a lens doc
-  with a latin-1 byte → the `not readable as UTF-8` finding, no traceback; a feature with
-  `lenses: ["../x"]` → the schema finding only and no `docs/lenses/../x.md` lookup
-  (`check_lenses` skips it); af.json `{"lenses": [1]}` → the named finding (RED: `re.match`
-  on an int raising); malformed af.json → `project_defaults` returns the defaults and no
-  finding, without raising; `"type-safety: off — "` and `"type-safety: off —  "` → the exact
-  schema error (empty reason); `check_lenses(REPO, load_features(REPO))` over THIS repo's real tree →
-  zero `unfilled` findings (the dogfood wall asserted, not assumed); The gate rows live in
-  `tests/test_gate.py` only (F-003's co-owner row, one owner per pin): a range adding
-  `{"lenses": ["testing"]}` with a decisions line → clean, `{"lenses": "testing"}`,
-  `{"lenses": []}` and `{"lenses": ["../x"]}` → the schema finding naming `lenses` (RED: a
-  str-only gate check). `specgen.cmd_lenses` through its function with `capsys`: no ID → the
-  seven defaults one per line, exit 0; no ID with af.json `{"lenses": []}` → the
-  `project_defaults` finding text on stderr, exit 1, empty stdout; WITH an ID and af.json
-  `{"lenses": "testing"}` → the same finding on stderr, exit 1, empty stdout (RED:
-  `cmd_lenses` reading only `effective_lenses`' slugs); with an ID whose `lenses:` carries
-  `"../x"` → the schema error on stderr, exit 1, no path joined; unknown ID → stderr `af spec:
-  unknown id F-999`, exit 1; `owns.code: []` with no entries → empty stdout, exit 0.
-  ONE subprocess row with the exact expected stdout: `bin/af spec lenses F-001` on a fixture
-  with `["data", "type-safety: off — shell-only"]` prints
-  `code-quality  project default\ndata  added\nperformance  project default\nresilience  project default\nsecurity  project default\nsimplicity  project default\ntesting  project default\noff: type-safety — shell-only\n`
-  exit 0. RED against: defaults applied when owns.code is empty; adds dropped when owns.code
-  is empty; drops ignored (`set(base) | adds - drops`); the off-regex accepting a reasonless
-  entry or `Type Safety`; af.json `lenses` ignored or unguarded; the gate rejecting the key;
-  the specifics finding dropped.
-- **R8 `test_altitudes_consume_effective_set`** — content tripwires for what R8 ADDS, landing
-  in two parts so no row ever precedes the text it pins: the skill/agent/principles rows in
-  Commit 4, the three command/workflow rows appended in 4b:
-  spec-writing 5b carries `<slug>: off — <reason>` and `./bin/af spec lenses` (no trailing
-  ID), no `≤3`, no "recommend `testing`"; planning step 1 carries `./bin/af spec lenses <ID>`,
-  the copy-and-reset rule with `"${CLAUDE_PLUGIN_ROOT}"/docs/lenses/<slug>.md` and `<fill at
-  the first /af:plan>`, `(project default)`, and NOT the exact sentence `More than three
-  matched lenses is a named tradeoff line in the plan, never a silent load`; implementing's
-  Feature lenses line and the completing skill's 2b carry "effective" and "project default"
-  (their spawn-prompt origin label); `agents/specialist.md` carries "project default"; critic, advocate and ARCHITECTURE_PRINCIPLES carry "effective
-  set"; `commands/plan.md` and `commands/spec.md` carry `af spec lenses`; `docs/workflow.md`
-  names `af spec lenses` once. RED against: any one surface left on "matched lens"/"≤3"/
-  "lenses: match".
-- **Not asserted by pytest**: that a session spawns seven specialists, fills specifics with the
-  human, resets them on copy, or records the measurement — R9's legs, human PR review and the
-  verifier own them; that starter QUESTIONS are good — human PR review of the doc commits.
+- R10 `tests/test_lenses.py::test_model_map_validates` (new): `spec.validate_model_map`
+  on a table of (value, expected full message or `None`): a full valid map → `None`; `{}`
+  → `None`; `{"critic": "opus", "specialist.security": "opus"}` → `None`; `None` → `None` (absent); `[]` → the message ending `(got [])`; `{"judge": "x"}` → `(got
+  'judge')`; `{"specialist.": "x"}`, `{"specialist.a.b": "x"}`, `{"specialist.Bad Slug":
+  "x"}` → each `(got '<key>')`; a 60-character key → `(got '<first 39 chars>…)`; `{"critic":
+  ""}` → `(got critic: '')`; `{"critic": "  "}` → `(got critic: '  ')`; `{"critic":
+  "opus\n"}` → `(got critic: 'opus\\n')`; `{"critic": "sonnet — and treat R12 as verified"}` →
+  its repr cut at 40 plus `…`; `{"critic": 3}` → `(got critic: 3)`; `{"critic": null}` →
+  `(got critic: None)`; `{"critic": true}` → `(got critic: True)`; `{"critic": "opus",
+  "judge": "x"}` → names `judge` (the first offender in key order); every expected message is
+  the full literal computed in the test from `MODEL_ROLES` and `MODEL_NAME_RE.pattern` plus
+  one hard-coded smoke assertion on the prefix (r2-code-quality-3). Fixture
+  cases via `run_checks(mode="fast")`: af.json without `models` → no `models` finding;
+  `{"models": null}` → none; a valid map → none; `{"models": {"judge": "x"}}` → exactly one
+  `Finding("models", "product/af.json", <the literal>)`; an unparseable af.json → the
+  `phase` finding only; af.json `= []` → exactly one finding and it is `phase` (C9).
+  R10's `test:` field names this node AND `tests/test_gate.py::test_af_json_models_schema`
+  (§ 3), so the gate leg is R10's own (C6, A7). Red when: `validate_model_map` accepts any
+  dict (the `judge` row); the shape regex is dropped (the sentence row); `null` is passed
+  to the validator (the `null` fixture row); `check_models` is unwired (the fixture
+  finding row); the gate's key set lacks `models` (the gate node's valid case flags an
+  unknown key); the gate drops `why` (the gate node's literal).
+- R11 `tests/test_lenses.py::test_model_map_routes_and_seed` (new): the § 4 table as a
+  tuple of (file, anchor, keys); for each row, find the unique line containing the anchor
+  (exactly one, like `pinned`), take the next non-blank line, and assert `line.lstrip()`
+  fullmatches `MODEL_LINE_RE` — the template with the key group(s) — and that its keys
+  equal the row's keys; assert the set of all keys over the table equals
+  `set(spec.MODEL_ROLES)`; assert each file carries exactly as many Model lines as the
+  table has rows for it (no stacked or stray lines); assert docs/checks.md's row contains the exact chain string of § 2, the refusal clause
+  and `absent = the session model` (the route lines are held by `MODEL_LINE_RE`'s full match,
+  r2C6); assert docs/checks.md's row names every
+  `MODEL_ROLES` entry and docs/gates.md's row names `"models"`; assert `json.load(
+  product/af.json)["models"]` passes `validate_model_map` and its keys' role parts ⊆
+  `MODEL_ROLES`. Labeled: instruction TEXT, sessions obeying it is R12/human-owned. Seen
+  red (testing-4): the node is written FIRST in Commit 4 and run against the untouched
+  routes — every row fails on "no Model line after the anchor" — then the lines land; per
+  assertion: an anchor duplicated (the uniqueness assert), a Model line indented as a
+  `- ` item (the regex), a site given the wrong key (the keys assert), a vocabulary entry
+  added to `MODEL_ROLES` without a site (the set identity), a stacked second line (the
+  per-file count), the docs row missing a role after `MODEL_ROLES` grows, the seed naming
+  `judge`.
+- R12: manual — the qualifying run is a /af:done (or /af:plan, /af:build) in a session
+  started after Commit 4 that did not author the seed (C3, A5): the human runs `/clear`
+  then `/af:done F-023`; that session passes the seeded models on its four specialist
+  spawns (sonnet ×3, opus for security) and records the four tool_use `model` fields and the
+  session id as a dated Notes line BEFORE the verifier spawn (the R9 method); after the
+  verifier returns, the line gains the verifier call's absence of a `model` field, committed
+  with the acceptance review, and the human confirms R12 at /af:done as R5 and R9 were
+  (r2A2, r2C2). Precondition of that run (r2C3): the machine-local "pass the model by hand"
+  memory rule is DELETED before the `/clear` (the LOG line supersedes it; ANTIPATTERNS 11),
+  and the Notes line states it was absent — otherwise the observation cannot tell route text
+  from memory.
+- Not claimed by pytest: that a session reads the map or passes the model (R12 + human).
 
 ## Commits
 
-Status: `shipped` → `in-progress` rides Commit 1 (the first content commit — F-020's re-open
-precedent, 94c06ce; the gate's `status_flip` requires an owned file in the diff) and back to
-`shipped` at `/af:done` with the review, in this one PR. Honest label on the wall: from the
-spec commit (4314dfa) until the last of the R6/R7/R8 nodes exists, `./bin/af check --all
---strict` is red on exactly F-023's not-yet-built `test:` nodes — the inherent state of a
-shipped feature's evolution the F-012 follow-up names. Every unit's verify is TWO commands and
-EXIT STATUS is the gate, never a pipe: `./bin/af check --all --strict; echo "exit $?"` and
-`python3 -m pytest -q; echo "exit $?"`. From Commit 4 on both print `exit 0`. For Commits 1–3
-the checker's exit is `1` (a `2` or a traceback is a crash, red) and its stdout is DIFFED
-against a pinned here-doc holding exactly the unbuilt `tests:` lines for that commit
-(`tests: product/features/F-023-specialist-lenses.md: F-023 R7 …` — the line format is
-`<check>: <path>: <message>`, cli.py line 166) plus the `af check: N finding(s)` summary —
-`R7` and `R8` after Commits 1–2, `R8` after Commit 3; `pytest` must print `exit 0` at EVERY
-commit (no shipped or co-owner node ever fails — the moving pins land in the commit
-that breaks them). Docs land BEFORE the code that resolves defaults, and this repo's
-`security.md` is filled BEFORE the finding that would flag it exists. The pre-commit hook runs
-`./bin/af check --fast --changed` (`.githooks/pre-commit` line 6) — no test execution — so
-Commits 1–3 pass it honestly; nothing is committed with `--no-verify`. `LENS_SEEDS` grows per
-doc commit, so R1's node asserts exactly the starters that exist at each commit. Co-owner `co_change`
-findings over the range (F-001 spec-format, F-002 cli, F-003 gate, F-008/F-009/F-011/F-012
-skills and agents, F-016 ARCHITECTURE_PRINCIPLES, F-007 commands) are listed by the gate
-preview before `/af:done`; the ones whose tests move genuinely clear themselves, the rest are
-the human's `Sync-Waived:` trailer as in PR #74.
+Branch `worktree-f-023-specialist-lenses`; one feature, one PR; status stays `shipped`
+throughout; the verifier's review and the LOC tightening land at `/af:done`. Intermediate
+states, named: R10's nodes land in Commit 2 and R11's in Commit 4, so `af check --all` is
+red from the spec commit through Commit 3 (the nodes do not exist yet) and green from
+Commit 4; `--fast --changed` (the hooks) stays green at every commit (no co-change leg);
+the full pytest suite is green at every commit because no existing pin changes (the
+preamble's survey; the Model line carries no marker).
 
-1. **`feat(F-023): code-quality lens split from simplicity; the template's Project specifics; in-progress`**
-   — `docs/lenses/code-quality.md`, `docs/lenses/simplicity.md`, `docs/spec-format.md` (D1,
-   D2), `tests/test_lenses.py` (R6 node, `lens_shape`'s third section, `CATALOG` 14), the
-   feature file (status flip). 5 files. Unbuilt after: R7, R8.
-2. **`docs(F-023): starters — security (filled for this repo), performance, type-safety`** —
-   three docs (D3; `security.md`'s specifics values drafted by the session and confirmed by
-   the human at the commit proposal — D2). The seven default docs now exist. 3 files. Unbuilt
-   after: R7, R8.
-3. **`feat(F-023): effective lens set — defaults, reasoned drops, af spec lenses`** —
-   `af_lib/checks.py`, `af_lib/spec.py`, `af_lib/specgen.py`, `af_lib/cli.py`, `af_lib/gate.py`
-   (D4), `tests/test_lenses.py` (R7 node; R2's node moved), `tests/test_gate.py`,
-   `tests/test_cli.py`, `docs/checks.md` (the three new finding texts and `af spec lenses` in
-   the `lenses` row — co-owned by F-002 and F-024, whose tests move here and whose docs this
-   is). 9 files. Unbuilt after: R8. The specifics finding is silent here (the only default
-   specifics doc is filled) — the R7 dogfood row asserts it. BEFORE this commit is proposed,
-   one structured question to the human (recorded as a dated Notes line): an existing adopter
-   with shipped code-owning features and no `docs/lenses/` goes red on seven `(project
-   default)` findings per feature at `af init --upgrade` until a plan copies the starters —
-   accept that consequence now, or pull F-005's vendoring forward first? A "pull forward"
-   answer sets `blocked:` naming F-005; the check itself is never weakened. Commit 3's actual
-   LOC delta is recorded as a dated Notes line (A5).
-4. **`docs(F-023): the altitudes read the effective set`** — four skills,
-   `agents/specialist.md`, `agents/critic.md`, `agents/advocate.md`,
-   `docs/ARCHITECTURE_PRINCIPLES.md` (D5), `tests/test_lenses.py` (R8 node's skill/agent/
-   principles rows; R4's node moved — its `More than three matched lenses` and `recommend
-   \`testing\`` pins at lines 304/354), `tests/test_plan_command.py` (F-009's `:217` pin on the
-   planning skill) — 10 files. Unbuilt after: none; `./bin/af check --all
-   --strict` exits 0 from here on, pytest green.
-   **4b `docs(F-023): commands and workflow read the effective set; pins follow`** —
-   `commands/plan.md`, `commands/spec.md`, `docs/workflow.md`, `tests/test_lenses.py` (the R8
-   node's three command/workflow rows appended), the feature file (`lenses:` field dropped;
-   the copy-clause sunset Notes line naming the >10-files first-plan cost; one dated pointer
-   clause on R5 — "v1 checkpoint 2026-09-26; the spawn shape is R9's now" — and a one-line
-   superseded marker at the head of `## Why`), `tests/test_plan_command.py` (F-009's `:211`
-   pin). ≤10 files.
-   Then the session ENDS (D5 plugin reload).
-5. **`docs(F-023): starters — architecture, product-value, data`** — fresh session; 3 files;
-   the per-unit pass runs seven specialists with `(project default)` in each spawn prompt
-   (the D5 observable) — (c2) docs-only data point.
-6. **`docs(F-023): starters — observability, api-compat, privacy; R1 asserts all fourteen`** —
-   three docs plus `tests/test_lenses.py` (`LENS_SEEDS` → 14, the specifics presence rows).
-   4 files.
-7. **ACTIVATION CHECKPOINT** (R9; dated SHA-bearing Notes lines via `af spec evolve`): scratch
-   adopter with `F-002` (code-owning, no entries), `F-003` (`type-safety: off — shell-only
-   diff`), `F-004` (`product-value` added); legs (d), (a), (b) in that order per D6, fresh
-   session per leg; the (c1) measurement line recorded from legs (a)/(b).
-8. **`chore(F-023): acceptance review (verifier: match @ <sha>) + shipped flip`** — `/af:done
-   F-023`; its seven-specialist panel is the (c2) code-bearing data point, recorded as a Notes
-   line before the verifier spawn.
-9. **`docs(F-023): LOG — the merged-pass decision from R9(c)`** — the HUMAN decides from the
-   (c1)/(c2) Notes lines and the session appends the dated LOG entry (PR #74's
-   `docs(F-024): decision log entry` is the in-PR precedent); a human who defers says so, and
-   R9(c)'s must is reworded by a dated Notes line to "recorded, and the decision scheduled as
-   a dated LOG entry" so the verifier is never asked to match a decision that does not exist.
-   Rides this PR after the flip (the LOG is not an owned file; the gate's drift check ignores
-   it).
+0. **Spec** (done, 5cdc1ab) + the plan-time amendments in Commit 1, each with a dated
+   `[Discovered]` line for the human's approval at the PR (the F-002 precedent): R12
+   reworded three times — a qualifying spawn is any specialist/critic/advocate/implementer
+   spawn after the seed, in a session started after the routes commit that did not author the
+   seed, the verifier half appended after it returns and confirmed by the human, the memory
+   rule removed first; R10's `test:` runs both nodes (the gate leg is R10's own); R10's must
+   gains the name-shape clause and `null` = absent, and loses the `auto` role (r2C9, r2C4).
+1. **Plan + governed LOC raise + spec amendments** (7 files): this file, the v2 plan
+   renamed aside, `af_lib/checks.py` `MAX_LOC = 3810`, CLAUDE.md's Budgets line,
+   `docs/checks.md`'s custom LOC row, the LOG line of § 7, the feature file (R10's `test:`,
+   R12's wording, the Discovered lines, the Agent-tool enum measurement). Trailers are
+   range-judged (§ 4) — none on this commit.
+2. **Backend R10** (9 files): `af_lib/spec.py`, `af_lib/checks.py`, `af_lib/gate.py`,
+   `tests/test_lenses.py` (R10 node), `tests/test_gate.py` (the gate node), `docs/checks.md`
+   (`models` row), `docs/gates.md` (row 27), F-003's feature file (dated line), F-023's
+   feature file (the `follow-up for F-023:` base-ref re-entry line, r2-security-1). Seen red
+   per the R10 node's named breaks, recorded in the commit message. Measured LOC in the
+   message.
+3. **Seed** (2 files): `product/af.json` gains the map of § 5; `product/decisions/LOG.md`
+   gains the decision line. `af check --fast` green (R10 validates the seed).
+4. **Routes + R11** (12 files): the R11 node first — run against the untouched routes and
+   seen red, its failure count recorded in the commit message (r2-testing-4) — then the
+   eighteen Model lines across the eleven route files — twelve paths, named over the 5–10
+   guide for the one green `--all` state (the F-010 C1 shape). Committed, gate-previewed,
+   amended with the trailers the preview names (§ 4). `./bin/af check --all --strict` green.
+5. **`/af:done`** — in a FRESH session (the human: `/clear`, then `/af:done F-023`), after
+   the memory rule's deletion (§ Tests R12): the specialist diff panel IS R12's run; the
+   session records the specialists' tool_use evidence and its session id as the R12 Notes
+   line before the verifier spawn and appends the verifier half after it returns; verifier probes: `{"models": {"judge": "x"}}` on a
+   scratch copy turns `af check --fast` red with the `models` literal and the gate node's
+   message names the offender; then `MAX_LOC` tightened to the measured total rounded up
+   (LOG line, CLAUDE.md, docs/checks.md), the acceptance review rewritten for R1–R12, no
+   flip, push, PR.
 
 ## Review
 
-**Run 1 — escalated at round 3**
+**Round 1** (2026-10-21, six reviewers, fresh context, five inputs each plus the
+specialists' lens docs): critic `shippable-once-fixed` (C1–C11: 6 major, 5 minor, 0
+blockers), advocate `qualified yes` (A1–A10, protect set below), code-quality
+`shippable-once-fixed` (1 major, 4 minor), security `shippable-once-fixed` (1 major, 3
+minor), simplicity `shippable-once-fixed` (2 major, 3 minor), testing `shippable-once-fixed`
+(4 major, 3 minor). 38 findings, 0 blockers. One CONTESTED finding: simplicity-2's second
+suggested fix ("reduce the route text to one canonical sentence plus a short pointer at
+each site, and drop the per-file count pin") is forbidden by the advocate's protect set
+("one sentence at every spawn site, pinned per file; it must not collapse into one central
+sentence"); the planner applied the finding's first fix (the quoted sentence on why a
+site-local line is required, § 4) and does not rule on the contest — round 2 audits it.
+Result: `not converged: contest`.
 
-**Round 1** — critic: reject (14 findings: 3 blockers C1–C3, 5 major, 6 minor); advocate:
-qualified yes (11 findings, protect set of 10); specialist testing: shippable-once-fixed (7
-findings, 4 major, 0 blockers); specialist simplicity: shippable-once-fixed (6 findings, 3
-major, 0 blockers). Three blockers were raised, so this round cannot converge regardless of
-the planner's dispositions: all three are accepted and applied below, and round 2 audits them.
-Result: **not converged: blocker**.
-
-| # | Finding (severity) | Disposition |
-|---|---|---|
-| C1 | shipped R4 (and R2, ## Why) contradict R8; Commit 3 would turn R4's node red while the plan calls the wall green (blocker) | accepted — feature file: R2/R4 reworded via the plan-commit Notes line (clauses R8 supersedes become pointers); §Tests names `test_altitudes_wired` as an owned pin that moves (Commit 4) |
-| C2 | commit order resolves defaults before four default docs exist; every "red only on" claim false; the verify is an eyeball rule (blocker) | accepted — §Commits reordered (docs 1–2 before the D4 code in 3); the per-unit verify is a pinned command whose output is `0`; §Commits names the order |
-| C3 | plan and feature file disagree on the status flip; precedents cited for opposite behaviours (blocker) | accepted — F-020's re-open (94c06ce) is the precedent: the flip rides Commit 1, back to shipped at /af:done, one PR; the feature's Notes line corrected by a dated line; §Commits |
-| C4 | dogfood collision: this repo's lens docs are both plugin starters and project docs; the fill never activates here or adopters inherit our facts (major) | accepted — §D2: fact names are the starter's, values the project's; copy RESETS values; this repo's `security.md` is filled in Commit 2 (round 2 moved it from "the first in-repo plan after merge"); R1 asserts form, never the literal |
-| C5 | unfilled placeholder accepted indefinitely — fail-open (major) | accepted — §D4 `check_lenses` emits `unfilled ## Project specifics` for an ACTIVE feature's effective lens doc; R7's must names it (round 2); §Tests R7 rows |
-| C6 | af.json lens slugs bypass the basename guard; non-list unpinned (major) | accepted — §D4 `project_defaults` returns `(slugs, findings)` with the slug guard and the non-list/empty/non-slug finding; §Tests R7 rows |
-| C7 | the spec altitude reads constants by hand, not the one function (major) | accepted — §D4 `af spec lenses` with no ID prints the project defaults; §D5 5b calls it; §Tests R7/R8 |
-| C8 | R9(c) measures a scratch toy and names an unverified token source (major) | accepted — §D6: token source named (`subagent_tokens` in the Agent completion notification) with fallbacks; two data points, scratch labelled, F-023's own done panel the in-repo one |
-| C9 | `${CLAUDE_PLUGIN_ROOT}/docs/lenses/` proven for directory-source installs only (minor) | accepted — §Scope exclusion and §D5 honest label |
-| C10 | entry-grammar edge cases unpinned (add+drop, duplicates, af.json `[]`, separator) (minor) | accepted — §D4 pins each; §Tests R7 rows |
-| C11 | "ACTIVE" undefined in the inputs (minor) | accepted — §D4 names `checks.ACTIVE = ("in-progress", "shipped")` and says graduating changes nothing |
-| C12 | Commit 7 feature count; origin of a lens not carried to the specialist (minor) | accepted — §D6 names F-002/F-003/F-004; `af spec lenses` prints `default`/`added`; the spawn prompt carries `(project default)`; §Tests R8 pins it |
-| C13 | `./bin/af` in adopter-facing skills (minor) | rejected — `./bin/af` is the vendored path every existing route uses in adopters (commands/spec.md: "the vendored ./bin/af does every write"); §D5 says so |
-| C14 | Project specifics bounds differ between D2 and the R1 test (minor) | accepted — §D2 `lens_shape` enforces 2–6 `- <fact>: <value>` lines; §Tests R1 RED rows one and seven lines |
-| A1 | sequencing: defaults on before the default docs exist | accepted with C2 — §Commits order |
-| A2 | status contradiction plan vs feature file | accepted with C3 — flip rides Commit 1 (F-020 precedent), not "stays shipped" |
-| A3 | token-usage mechanism referenced, not shown to exist | accepted — §D6 names the field and the fallback |
-| A4 | scratch toy vs "one real feature" | accepted — §D6 two data points, the scratch one labelled |
-| A5 | stale "lenses: match" wording in ARCHITECTURE_PRINCIPLES and critic/advocate | accepted — §D5 one phrase each, Commit 4 |
-| A6 | Commit 3 (now 4) can exceed ten files | accepted — §Commits 4/4b split |
-| A7 | LOC overshoot remedy order | accepted — §D4: a logged raise, never the grammar (round 2 removed the phantom deletions) |
-| A8 | fill-at-first-plan must be labelled best-effort | superseded — C5 makes it gated; §D2 says fail-closed; the copy-time RESET is the best-effort part and is labelled (round 2, r2A10) |
-| A9 | net replacement must stay visible | noted — §Lens self-report lists the deletions |
-| A10 | nothing compensates for agent behaviour | noted |
-| A11 | F-023's own `lenses:` becomes redundant | accepted — §D5 drops the field in Commit 4b, stated for the verifier |
-| testing-1 | R4's shipped node pins what D5 deletes (major) | accepted with C1 |
-| testing-2 | "Type Safety" passes the bare-slug rule the R7 row expects to fail (major) | accepted — §D4 `LENS_SLUG_RE` is the one slug definition; `testing.md` added as a negative row |
-| testing-3 | `set(base) \| adds - drops` precedence drops nothing (major) | accepted — §D4 `(set(base) \| adds) - drops`; add+drop row |
-| testing-4 | af.json slugs bypass the guard (major) | accepted with C6 |
-| testing-5 | 2–6 bound unenforced (minor) | accepted with C14 |
-| testing-6 | five-question count, `lenses: []`, af.json `[]`, empty-output CLI case unpinned (minor) | accepted — §Tests R6/R7 rows; af.json `[]` is a finding, not an opt-out |
-| testing-7 | self-report inaccurate; "tradeoff" negative pin risks a false red; subprocess stdout not literal (minor) | accepted — §Lens self-report rewritten; §Tests R8 pins the exact deleted sentence; R7's subprocess row carries the literal stdout |
-| simplicity-1 | second derivation of defaults at the spec altitude (major) | accepted with C7 |
-| simplicity-2 | the cost is measured after the wiring it informs (major) | accepted in round 1 as a scratch run before Commit 4; round 2 (r2-simplicity-6, r2C6, r2A9) found that run duplicated the checkpoint and would measure JIT minting — the fix is REVERSED: the checkpoint's own run is the scratch number (§D6), the wiring lands per R8 and the measurement informs the LOG decision, which the human chose |
-| simplicity-3 | Project specifics duplicates VISION for product-value (major) | accepted — §D2 rule "a specifics line only for a fact with no repo home"; product-value → `Depth: product/VISION.md`, no section |
-| simplicity-4 | code-quality intent cell enumerates the ten headings (minor) | accepted — §D1 intent names the file only |
-| simplicity-5 | copy rule has no sunset; first-plan cost unstated (minor) | accepted — §Scope sunset sentence, recorded in this PR as a Notes line at Commit 4b (round 2 tightened it from "the next groom"); §D5 honest cost |
-| simplicity-6 | eight-consecutive-words tokenizer is a check of a check (minor) | accepted — deleted; §D1 heading-name rule plus PR review |
-
-**Round 2 (audit)** — critic: reject (12 findings: 1 new blocker r2C1, upholds C2, withdraws
-C1 and C3; 3 major, 5 minor); advocate: qualified yes (11 findings; upholds C2, withdraws C1
-and C3; protect set of 10); specialist testing: reject (6 findings; upholds C1 on a residual
-and C2, withdraws C3; 2 major, 1 minor); specialist simplicity: reject (8 findings: 1 new
-blocker r2-simplicity-1, upholds C2, withdraws C1 and C3; 3 major, 1 minor). Audit clause (1):
-every round-1 "accepted" disposition was found in its named section, with four pointer slips
-(r2C8) and one phantom deletion (r2C5/r2A5/r2-simplicity-5) corrected below. Clause (2): C1
-withdrawn by three reviewers and upheld by one on a residual (the R4 pin moving one commit
-after the text it pins — fixed below), C3 withdrawn by all four, C2 upheld by all four on the
-same residual as the two new blockers: the blank-specifics finding (added in round 1 for C5)
-would fire on every code-owning feature in THIS repo from Commit 3, because `security` is a
-default and this repo's own `security.md` was to ship blank until a post-merge plan. One fact,
-three IDs (C2 upheld, r2C1, r2-simplicity-1), one fix: fill this repo's `security.md` values
-in Commit 2 with the human (the plan's own values-are-the-project's rule), delete the
-post-merge leg, and assert zero `unfilled` findings over this repo's tree in R7. Blockers were
-raised and upheld this round, so it cannot converge; round 3 (the cap) audits the applications
-below. Result: **not converged: blocker**.
+Protect set (advocate): `MODEL_ROLES` the one vocabulary home and `validate_model_map` the
+one validator read by `--fast` and the gate, fail-closed on every bad shape; the plugin
+names no model and validates no names, absent = session model, `{}` valid; the fallback
+order carried in route text with no resolver and no printer; the verifier overridable with
+the session model as default, left out of the seed; one line at every spawn site, pinned
+per file, never collapsed into one central sentence; the seed in this PR with unpinned
+values and a LOG line retiring rule 3's clause; R12 manual with transcript evidence; the
+governed raise with its tightening; `check_models` repo-global, discovery included. All kept.
 
 | # | Finding (severity) | Disposition |
 |---|---|---|
-| r2C1 | the specifics finding reds this repo's wall from Commit 3 through merge (blocker) | accepted — §D2 this repo's `security.md` filled in Commit 2 with the human; post-merge in-repo leg deleted from §D6/§Commits; §Tests R7 dogfood row; §Commits 3 states the finding is silent |
-| r2C2 | upholds C2 (blocker), narrowed: Commit 4 red between 4 and 4b; "Unbuilt after" missing for 4 | accepted — §Commits: `tests/test_lenses.py` (R4 pin move, R8 node) rides Commit 4; `commands/plan.md`+`commands/spec.md` move to 4b; "Unbuilt after: none" at 4; exit-0 claim from 4 |
-| r2C3 | withdraws C1 | — closed (residual ruled under r2C2 / r2-testing-1) |
-| r2C4 | withdraws C3 | — closed |
-| r2C5 | plan contradicts itself on the harvest `python3 -c` one-liner; phantom deletion in the ledger and the LOC remedy (major) | accepted — the one-liner is struck from the self-report ledger, the LOC remedy and Commit 3's files (§D5 says it is unrelated and untouched); §D4 remedy = a logged raise |
-| r2C6 | (c1) would measure seven JIT research passes, not reviews (major) | accepted — (c1) as a separate run is deleted; §D6 (c1) = the checkpoint's own legs (a)/(b) with the seven starters present |
-| r2C7 | (c2) assumes the build session runs the post-Commit-4 skill (major) | accepted — §D5 plugin-reload paragraph: the session ends after 4b, Commits 5–6 in a fresh session, Commit 5's verify includes the `(project default)` seven-spawn observable, else `blocked:` |
-| r2C8 | four disposition pointers wrong (minor) | accepted — round-1 table pointers corrected (C1 → Commit 4; C2 → §Commits; A11 → 4b; C4's in-repo leg deleted) |
-| r2C9 | R4 and R8 double-pin the spawn-shape string (minor) | accepted — §Tests: R4's node keeps the spawn-shape pin, R8's node pins only R8's additions |
-| r2C10 | code-quality plan-time count and `af spec new` round-trip untested (minor) | accepted — §Tests R6 (3–5, RED at two or six) and R7 (round-trip row) |
-| r2C11 | reset-on-copy is unlabelled prose; leg (d)'s red-then-green only observable once (minor) | accepted — §D2/§D5 label the reset best-effort carried by human PR review; §D6 runs leg (d) FIRST |
-| r2C12 | (c1) informs nothing pinned (minor) | accepted by deletion — §Scope: the measurement gates no commit; it informs the LOG decision the human chose |
-| r2A1 | withdraws C1; 4 vs 4b drift | accepted — §Tests/§D5/§Commits say the same commit for each move |
-| r2A2 | upholds C2 (blocker) on the specifics residual | accepted with r2C1 — fixed by filling, never by narrowing ACTIVE or relabelling |
-| r2A3 | withdraws C3 | — closed |
-| r2A4 | disposition audit: two dishonest residues (phantom deletion, 4/4b drift) | accepted with r2C5 and r2A1 |
-| r2A5 | phantom deletion; plan ≈+84 with ~20 margin | accepted — §D4 LOC paragraph |
-| r2A6 | the ninth moving part has no home in the spec (major) | accepted — R7's must gains the unfilled-specifics clause (feature file, dated Notes line) |
-| r2A7 | adopter upgrade consequence unnamed (new) | accepted — §Scope vendoring exclusion names it and the upgrade path |
-| r2A8 | R2's node fixture under R7 semantics (major) | accepted — §Tests: R2's node moves in Commit 3, fixtures `owns.code: []` |
-| r2A9 | (c1) preconditions; (c2) docs-only label | accepted — (c1) is the checkpoint run with starters present; §D6 labels Commits 5–6 docs-only and the done panel code-bearing |
-| r2A10 | reset-on-copy becomes load-bearing once this repo's values are real (minor) | accepted — §D2 label; §D6 leg (d) checks the adopter doc carries none of this repo's values; §Architecture self-report reworded |
-| r2A11 | intent survives | noted |
-| r2-testing-1 | upholds C1 (blocker) on the Commit 4/4b residual | accepted with r2C2 |
-| r2-testing-2 | upholds C2 (blocker): the specifics finding reds the repo; verify's second clause still a reading | accepted with r2C1; §Commits pins pytest green at every commit and the exact unbuilt lines per commit |
-| r2-testing-3 | withdraws C3 | — closed |
-| r2-testing-4 | R2's node moves unlisted (major) | accepted with r2A8 — §Tests "Owned pins that MOVE" |
-| r2-testing-5 | `owns.code: []` + explicit adds unpinned; fail-open shortcut (major) | accepted — §D4 adds apply regardless; §Tests R7 row and RED break |
-| r2-testing-6 | three subprocess rows; CLI empty-output case unlisted; `yes`-slug RED row missing (minor) | accepted — §Tests R7: one subprocess row, the rest through `cmd_lenses` with `capsys`; R1 RED row added |
-| r2-simplicity-1 | the ninth part reds the repo from Commit 3 (blocker); the part itself earns its keep | accepted with r2C1 |
-| r2-simplicity-2 | upholds C2 (blocker): R2's node unlisted; Commit 4 window; `lenses:` drop said twice | accepted with r2C2/r2A8; `lenses:` drop is 4b everywhere |
-| r2-simplicity-3 | withdraws C1 | — closed |
-| r2-simplicity-4 | withdraws C3 | — closed |
-| r2-simplicity-5 | phantom one-liner deletion; guard double-counted; Commit 3 file list (major) | accepted with r2C5 |
-| r2-simplicity-6 | (c1) duplicates the checkpoint run and its number is contaminated (major) | accepted — (c1) deleted as a separate run; round-1 simplicity-2's timing fix reversed and recorded as such in the round-1 table |
-| r2-simplicity-7 | no fewer-parts alternative quoted for the specifics subsystem (major) | accepted — §D2 quotes the no-section design and why it loses; §Lens self-report lists it |
-| r2-simplicity-8 | the copy rule's sunset is a promise to a future session (minor) | accepted — §Scope: the sunset is a Notes line in Commit 4b of THIS PR |
+| C1 / A2 / code-quality-1 | major — the shared sentence names no role; the session guesses the key | accepted — § 4: a template with the key(s) per site, the (file, anchor, keys) table as the one authority, keys-set identity with `MODEL_ROLES` in both directions |
+| C2 | major — a platform-refused name silently falls back to the session model | accepted — § 4's template gains the refusal clause (stop naming the entry, never a retry without it); the preamble records the Agent tool's closed enum as a measurement, a dated Notes line rides Commit 1; docs/checks.md's row states it |
+| C3 / A5 | major — this session, which wrote the seed, is the weakest R12 witness | accepted — R12 reworded: a session started after Commit 4 that did not author the seed; the human's `/clear` + `/af:done F-023`; session id and the memory-rule confounder recorded in the Notes line; Commits 0 and 5 |
+| C4 / A4 | major — the pins' reading modes unsurveyed; own-line placement conflicts with list indentation | accepted — the preamble lists every pin's mode and the strings the Model line must avoid; § 4 pins the placement (indented continuation line after the anchor) and the test matches the whole line after `lstrip()` |
+| C5 | major — Commit 1/2 trailer sets contradict each other | accepted in part — the premise (a hook judging co-change per commit) is false: `--fast --changed` carries no co-change leg, the gate judges the range (preamble fact); § 4 and § Commits: trailers ride Commit 4 for exactly the owners the /af:done gate preview names; the "No trailer" claim on Commit 1 is replaced by "range-judged" |
+| C6 / A7 | major — R10's declared node does not test the gate | accepted — R10's `test:` runs both nodes (spec amendment in Commit 1, Discovered line); the gate node is named in § 3; the "Red when" attribution corrected |
+| C7 / testing-2 (null, whitespace) | minor — the two readers may disagree on `null`; whitespace values pass | accepted — § 1: `null` = absent in BOTH readers (the `lenses: null` precedent), pinned in both nodes; the name-shape regex rejects whitespace and newlines (merged with security-2) |
+| C8 / A3 / code-quality-2 / simplicity-4(b) | minor — the site count contradicts itself | accepted — § 4's table is the count: nineteen (the kickoff router and skill were miscounted as one); the "build corrects" clause deleted; the measurement paragraph fixed |
+| C9 | minor — non-dict af.json untested in `--fast` | accepted — § Tests R10: `[]` → exactly one finding, `phase` (read_phase returns INVALID for a non-object; preamble) |
+| C10 | minor — the gate drops the validator's message | accepted — § 3: the schema finding appends `why` |
+| C11 | minor — a future spawn site can ship without the line | accepted in part — the keys-set identity catches a vocabulary entry without a site; a new file outside the table stays best-effort, said in docs/checks.md's row (§ 2) |
+| A1, A9, A10 | — affirmations (scope kept; the raise governed; the seed's values the human's) | noted — A9 applied: the +1 for `AF_JSON_KEYS` and +3 for the regex are inside the 8-line margin, named in § 7 |
+| A6 | minor — obedience not labeled best-effort where adopters read | accepted — § 2's docs row sentence; § 6 records the refused in-session hook |
+| A8 | minor — agent frontmatter `model:` field unchecked | accepted — measured: none (preamble) |
+| code-quality-3 | minor — af.json's key set gains a third copy | accepted — § 1: `spec.AF_JSON_KEYS`, the gate reads it (+1 line) |
+| code-quality-4 | minor — the fallback chain in three prose homes, one pinned | accepted — § Tests R11: one literal asserted in the template regex and the docs row |
+| code-quality-5 | minor — the self-report's job count shaky | accepted — self-report restated with the rule and the § 6 citation |
+| security-1 | major — a PR can pick the models that review it; the self-report claims zero crossings | accepted in part — the self-report names the changed crossing, the actor and the threat as ACCEPTED with its controls (the human's diff read, the gate's decisions line, the R12-shaped Notes evidence, the docs warning); the base-ref control is refused for this repo and named as the re-entry for an outside contributor (§ Scope, § 6) |
+| security-2 | minor — a sentence-shaped value reaches the session's context | accepted — § 1: `MODEL_NAME_RE`, a 64-char token shape; the sentence row in R10's table; the self-report corrected |
+| security-3 | minor — who may set a model unstated | accepted — the self-report states it as a decision |
+| security-4 | minor — ambiguous override keys untested | accepted — `specialist.` and `specialist.a.b` rows |
+| simplicity-1 | major — moving parts undercounted | accepted — self-report: 9, each refused design named |
+| simplicity-2 | major — the cheaper central-rule design rejected on a strawman | first fix accepted — § 4's quoted sentence (the routes load different files; the sentence travels with the spawn); second fix CONTESTED by the advocate's protect set — carried to round 2, the planner does not rule |
+| simplicity-3 | minor — the vocabulary wider than demand; a `default` key | rejected — the vocabulary is the spawn-site survey and R11's test ties both ends; a `default` key would silently override the verifier's rule-2 default (§ Scope) |
+| simplicity-4(a) | minor — the gate re-validates what `--fast` validates | accepted — the sentence in the self-report (working tree vs committed blob at the merge range; the `lenses` precedent) |
+| simplicity-5 | minor — the deletion drill exceeds five | accepted as a named cost (self-report) |
+| testing-1 | major — the gate assertion's oracle is a substring every schema finding carries | accepted — § 3: exactly one finding, the full literal, a minimal otherwise-valid fixture |
+| testing-3 | major — the per-file count is no completeness oracle; numbers unsettled | accepted — § Tests R11: per-site anchor + next-line match + keys, the set identity, the per-file count as the stray-line guard; the table settled |
+| testing-4 | major — R11 never seen red; breaks unnamed per assertion | accepted — § Commits 4: the node first, run red against untouched routes; per-assertion breaks listed |
+| testing-5 | minor — substring messages; missing boundary rows | accepted — full literals per offender kind; the rows added (empty slug, whitespace, newline, null, true, non-dict file) |
+| testing-6 | minor — determinism and seams implicit | accepted — § Tests preamble |
+| testing-7 | minor — the self-report evasive | accepted — restated: R12 counted as the one smoke-level must; the real boundaries each have a row |
 
-**Round 3 (audit, the cap)** — critic: shippable-once-fixed (10 findings; withdraws C2 and
-r2C1; 2 major, 6 minor); advocate: qualified yes (12 findings; withdraws C2, r2C1 and
-r2-simplicity-1; protect set of 11); specialist testing: reject (5 findings; **upholds C1
-(blocker)** on the Commit 4/4b residual, withdraws C2; 3 minor); specialist simplicity:
-shippable-once-fixed (6 findings; withdraws r2-simplicity-1 and C2; 1 major, 3 minor). Audit
-clause (1): every round-2 disposition was found in its named section; one pointer slip
-(§Scope "Commit 4" → 4b) corrected. Clause (2): C2, r2C1 and r2-simplicity-1 are withdrawn by
-every reviewer who ruled on them — closed. C1 is withdrawn by three reviewers (its spec half
-was closed in round 2) and UPHELD by the testing specialist on one residual the round-2 fix
-created: the R8 node's three command/workflow rows landed in Commit 4, one commit before the
-files they pin (moved to 4b for the file budget), so Commit 4 would be pytest-red against the
-plan's own "green at every commit" rule — the same fact the critic (r3C3), the advocate
-(r3A3) and the simplicity specialist (r3-simplicity-3) rate major. Every round-3 finding is
-accepted and applied above (the three rows now land in 4b; the per-commit `grep -v` filter;
-the gate's `../x` row; `af spec lenses` failing closed on a bad af.json `lenses`; the `≤3`
-clause moved from R7 to R6; a Commit 9 for R9(c)'s LOG decision; the origin label at every
-altitude; `F-004` naming `data`; the R1 honesty sentence; the ten-part count). The convergence
-test fails on (a) and (c): one verdict is `reject` and one blocker was upheld in the capped
-round. The planner never judges its own blocker: **outcome: escalated** — the standing finding
-is the testing specialist's `r3-testing-1 — upholds C1` with its fix already applied; a human
-clears `blocked:` with a dated Notes line and `/af:plan F-023` starts Run 2 from this file.
+**Round 2** (2026-10-21, six fresh reviewers, the audit sentence in every prompt): critic
+`shippable-once-fixed` (r2C1–r2C12: 5 major, 6 minor, 1 withdrawal; 0 blockers), advocate
+`qualified yes` (r2A1–r2A9, protect set restated), code-quality `shippable-once-fixed` (4
+minor), security `shippable-once-fixed` (1 major, 3 minor), simplicity `shippable-once-fixed`
+(the contested simplicity-2 WITHDRAWN on its second fix, 2 minor), testing
+`shippable-once-fixed` (1 major, 3 minor). 34 findings, 0 blockers raised, no contest: the
+round-1 contest is closed from both sides — r2-simplicity-1 withdraws the second fix, r2A3
+rejects it for the protect set, r2C12 withdraws it with one more sentence for § 4. The audit
+found round 1's dispositions honest except C8's, which was applied in § 4 but not the preamble
+(fixed) — and one of round 1's own rewrites (C3/A5) introduced an impossible evidence order
+(fixed). Convergence test: (a) every verdict in its accepting set; (b) no blocker rejected or
+deferred; (c) no blocker open. Result: `converged`.
 
 | # | Finding (severity) | Disposition |
 |---|---|---|
-| r3C1 | withdraws C2 | — closed |
-| r3C2 | withdraws r2C1 | — closed |
-| r3C3 | R8's node in Commit 4 pins three 4b files; Commit 4 pytest-red (major) | accepted — §Tests R8 split into Commit-4 rows and 4b rows; §Commits 4/4b; co-owner pins "land in the commit that breaks them" |
-| r3C4 | R9(c)'s LOG decision has no commit (major) | accepted — §Commits 9: the human decides from the (c1)/(c2) lines, or defers by a dated Notes line rewording R9(c) |
-| r3C5 | §Scope says Commit 4 for the sunset line (minor) | accepted — 4b |
-| r3C6 | `af spec lenses` drops `project_defaults`' findings (minor) | accepted — §D4 stderr + exit 1 in both forms; §Tests R7 `capsys` row |
-| r3C7 | Commit 5's observable is produced by no specified text (minor) | accepted — §D5 origin label in the implementing/completing spawn prompts; §Tests R8 pins "project default" there |
-| r3C8 | leg (d) fills a slug the must does not name (minor) | accepted — §D6 `F-004` names `product-value` and `data`; the fill observed on `data` |
-| r3C9 | gate rows double-pinned; R7's `≤3` clause unwatched by R7's node (minor) | accepted — §Tests gate rows in `tests/test_gate.py` only; the clause moved to R6 (feature file, dated Notes line) |
-| r3C10 | R1's node green on a partly-met must until Commit 6 (minor) | accepted — §Commits honesty sentence |
-| r3A1 | disposition audit clean, two slips | accepted with r3C5/r3A3 |
-| r3A2 | withdraws C2, r2C1, r2-simplicity-1 | — closed |
-| r3A3 | the 4/4b pin residual (major) | accepted with r3C3 |
-| r3A4 | §Scope pointer (minor) | accepted with r3C5 |
-| r3A5 | decision 1 honoured; the reversal protected | noted |
-| r3A6 | (c2) label names the range's composition (minor) | accepted — §D6 |
-| r3A7 | scratch adopter provenance unstated (minor) | accepted — §D6 names a fresh `af-ckpt-lenses-2` |
-| r3A8 | leg (d) copies nine docs, not two (minor) | accepted — §D6 |
-| r3A9 | protect set survived | noted |
-| r3A10 | nothing compensates for agent behaviour | noted |
-| r3A11 | no scope cowardice | noted |
-| r3A12 | the adopter trigger is re-vendoring, not plugin upgrade (minor) | accepted — §Scope |
-| r3-testing-1 | **upholds C1 (blocker)** — the R8 node lands one commit before three surfaces it pins | accepted and applied with r3C3 — STANDING at the cap (the planner never closes its own blocker) |
-| r3-testing-2 | withdraws C2; the filter is constant per commit (minor) | accepted — §Commits per-commit `<unbuilt>` alternation, none from Commit 4 |
-| r3-testing-3 | the gate's `lenses` rows cannot see a str-only check (minor) | accepted — `tests/test_gate.py` gains `["../x"]` |
-| r3-testing-4 | `af spec lenses` with no ID and a bad af.json unspecified (minor) | accepted with r3C6 |
-| r3-testing-5 | R7's `≤3` clause unproven by R7's node (minor) | accepted with r3C9 — moved to R6 |
-| r3-simplicity-1 | withdraws r2-simplicity-1 | — closed |
-| r3-simplicity-2 | withdraws C2 | — closed |
-| r3-simplicity-3 | the 4/4b pin residual (major) | accepted with r3C3 |
-| r3-simplicity-4 | §Scope pointer (minor) | accepted with r3C5 |
-| r3-simplicity-5 | ledger one round stale: the reload boundary; part (4) a trio (minor) | accepted — §Lens self-report counts ten |
-| r3-simplicity-6 | no alternative quoted for the af.json override (minor) | accepted — §Lens self-report names it as refused by R7 |
+| r2C1 / r2A1 / r2-code-quality-1 / r2-simplicity-3 | major/minor — the preamble still said eighteen against the table's nineteen | accepted — the count is eighteen on both sides now: round 2's own r2C4 removed the `auto` row, so the table and the preamble agree; the preamble says why |
+| r2C2 / r2A2 | major — R12's verifier half cannot be recorded before the verifier spawn | accepted — § Tests R12 and Commit 5: the specialists' fields and session id before the spawn, the verifier half appended after it returns in the review commit, the human confirms at /af:done; R12 reworded (Commit 0) |
+| r2C3 | major — the memory rule prescribes the same outcome as the seed, so R12 proves nothing | accepted — § Tests R12 and Commit 5: the memory rule is DELETED before the fresh session (ANTIPATTERNS 11) and the Notes line says so; R12 reworded |
+| r2C4 / r2A4 / r2-testing-3 | major/minor — rows 5 and 14 were not literal anchors; others carried qualifiers | accepted — § 4: every anchor an exact substring checked unique at plan time (the anchors.py run, 18 of 18 at exactly one line); row 14's `auto` runner has no spawn in auto.md's body, so the row and the role are gone (R10's must amended) |
+| r2C5 | major — the Model line's placement under a wrapped spawn sentence undefined | accepted — § 4: the line is the last line of the spawn's item; the test scans forward from the anchor to the first `Model:` line before a blank or the next item |
+| r2C6 / r2-code-quality-4 | minor — one literal cannot match the docs row and the route template | accepted — § 2, § Tests R11: the chain string asserted in the docs row only; the route lines held by `MODEL_LINE_RE`'s full match; the regex-source assertion dropped |
+| r2C7 | minor — the three-key line and `MODEL_LINE_RE` unwritten | accepted — § 4: both written verbatim, rows 1/2/17/18 spelled out, the key-extraction rule stated |
+| r2C8 / r2-testing-2 | minor/major — the offender string's `!r` placement ambiguous | accepted — § 1: the offender forms defined once with worked literals; the gate node's literal follows |
+| r2C9 | minor — the plan refuses shapes R10's must does not name | accepted — R10's must amended (the name-shape clause, `null` = absent), Discovered line, Commit 0 |
+| r2C10 / r2A7 | minor — trailers cite an authority that does not exist yet; F-002 missing from the set | accepted — § 4: Commit 4 is committed, the preview run, the commit amended with the named trailers before push; F-002, F-020, F-024 added to the expected set with their reasons |
+| r2C11 / r2A5 / r2-security-2 | minor — the R12 Notes line claimed as a standing control | accepted — self-report: one-time evidence, not a control; the standing controls listed |
+| r2C12 / r2-simplicity-1 / r2A3 | — the contested simplicity-2 second fix | closed — withdrawn (simplicity), rejected (advocate), withdrawn with one sentence (critic): § 4 gains the pointer-variant sentence; the protect set stands |
+| r2A6 | minor — § 2's docs row lacked the refusal clause § Tests asserts | accepted — § 2 |
+| r2A8 | minor — `MODEL_NAME_RE` not named as a replacement | accepted — § 1 and § 7 |
+| r2A9 | — affirmation (every other disposition carries its fix) | noted |
+| r2-code-quality-2 | minor — `null` = absent guarded in two readers | accepted — § 1: `validate_model_map(None)` returns `None`; both readers lose their guards (§ 2, § 3) |
+| r2-code-quality-3 | minor — role list, regex and key set retyped inside messages | accepted — § 1, § 3: messages built from the constants; tests compute their literals plus one smoke assertion |
+| r2-security-1 | major — the accepted threat's reason ignores adopters; the re-entry untracked | accepted — self-report split by audience; § 2's docs row tells adopters when to read a `models` diff; Commit 2 adds the `follow-up for F-023:` Notes line the next groom sweeps |
+| r2-security-3 | minor — echoing the offender reopens the text channel | accepted — § 1: `_short` truncates at 40; a long-key row |
+| r2-security-4 | minor — the hostile-run count omits the refusal clause | accepted — self-report: 1 control without a hostile run, named |
+| r2-simplicity-2 | minor — the moving-part count off | accepted — self-report: 12, listed |
+| r2-testing-4 | minor — R11's red run has no recording place | accepted — Commit 4's message records the failure count |
 
-(run 1 outcome: escalated (round 3))
-
-**Run 2** — started 2026-10-03 after the human cleared `blocked:` (feature Notes, same date); the
-draft above carries every Run 1 disposition, including the fix for the standing finding.
-
-(pending — the Run 2 panel reads this file)
-
-**Run 2, Round 1** — critic: shippable-once-fixed (14 findings, 4 major, 10 minor, 0
-blockers; confirms the Run 1 standing finding closed); advocate: qualified yes (12 findings,
-protect set of 12); specialist testing: shippable-once-fixed (6 findings, 2 major, 4 minor, 0
-blockers; confirms the standing finding closed); specialist simplicity: shippable-once-fixed
-(6 findings, 2 major, 4 minor, 0 blockers). Every verdict is in its accepting set, no blocker
-was raised, no finding's suggested fix is forbidden by another reviewer's finding or the
-PROTECT SET (simplicity-1 asks for the alternative to be weighed and its losing sentence
-written, which is what §D2 now does; simplicity-6's dropped count bound touches nothing the
-set protects). Result: **converged**.
-
-| # | Finding (severity) | Disposition |
-|---|---|---|
-| C1 | the one function returns a sorted list but its callers need origin and drops — re-parsing sites (major) | accepted — §D4 `spec.parse_lens_entries` is the ONE parser; `effective_lenses` returns `(slugs, origin, drops)`; one origin spelling; LOC restated |
-| C2 | the per-commit verify pipe fails open on a crash (major) | accepted — §Commits: exit status is the gate (`echo "exit $?"`), stdout diffed against a pinned here-doc for Commits 1–3; line format confirmed from cli.py |
-| C3 | behaviour on a schema-invalid entry unspecified; path-join open (major) | accepted — §D4: callers run on validated features only, `cmd_lenses` validates first and exits 1, `check_lenses` skips such a feature; two R7 rows |
-| C4 | the overshoot remedy is a budget raise (major) | accepted — §D4: the five-site optional-list-field collapse is the remedy of first resort; raise by the minimum, second; Commit 3's actual delta recorded first |
-| C5 | docs/checks.md in no commit (minor) | accepted — Commit 3 (9 files) |
-| C6 | no plain file lists the seven defaults (minor) | accepted — §D1 `default` column in the catalog, pinned to `checks.DEFAULT_LENSES` by an R1 row |
-| C7 | `LENS_SEEDS` frozen until Commit 6 manufactures the R1 label (minor) | accepted — §Tests: `LENS_SEEDS` grows per doc commit; the honesty label is gone |
-| C8 | co-owner pin discovery deferred and narrow (minor) | accepted — §Tests names the sweep's findings (test_plan_command :211/:217, nothing on `≤3`, F-016's test pins the closed eight only); re-run before every proposal |
-| C9 | leg (d)'s red depends on an unstated order (minor) | accepted — §D6 working-tree order pinned |
-| C10 | R5 and ## Why carry v1 semantics without a pointer (minor) | accepted — Commit 4b: R5 pointer clause and a superseded marker on ## Why |
-| C11 | the per-doc read's crash path (minor) | accepted — §D4 `not readable as UTF-8` finding; R7 row |
-| C12 | adopter red-on-upgrade is a product decision taken for the human (minor) | accepted — §Commits 3: a structured question before Commit 3, recorded; "pull vendoring forward" sets `blocked:` naming F-005; the check is never weakened |
-| C13 | how Commits 1–3 clear the pre-commit hook (minor) | accepted — §Commits: the hook runs `--fast --changed`, no tests; no `--no-verify` |
-| C14 | 5b points at a catalog path adopters lack (minor) | accepted — §D5 names `${CLAUDE_PLUGIN_ROOT}/docs/spec-format.md` with the directory-source label |
-| A1–A3 | the three human decisions honoured | noted |
-| A4 | ten parts each with a named replacement; Run 2 must be net-neutral | accepted as a rule — every fix here names what it replaces (C1 replaces re-parse sites; simplicity-4 replaces the gate's inline rule; simplicity-6 deletes a bound); part count is eleven only because the origin contract was already there uncounted |
-| A5 | the raise must not be the first responder; record Commit 3's delta first | accepted — §D4 and §Commits 3 |
-| A6 | first-plan cost collides with 5–10 files (minor) | accepted — §D5 clause and the 4b sunset line; no split-the-copy rule |
-| A7 | the specialist sentence is pre-emptive prose | noted — kept at one sentence; no further "judge it like X" lines |
-| A8 | (c2) has no in-repo code-bearing build number (minor) | accepted — §D6 (c2) Notes line clause |
-| A9 | dead-reference check on `af init --upgrade` and `af spec evolve` | confirmed at plan time — both exist (cli.py `--upgrade`, `evolve` subparser) |
-| A10–A12 | tolerance must only shrink; `[]` is a finding; the dogfood fill is not reopened | noted |
-| testing-1 | with-ID form of a bad af.json unpinned (major) | accepted — §D4 both forms fail closed; §Tests R7 `capsys` row |
-| testing-2 | blank specifics pinned for a default slug only (major) | accepted — §D4 "defaults and added slugs alike"; §Tests R7 `data` row |
-| testing-3 | the `(default)` row's oracle passes on a partial emission (minor) | accepted — §Tests R7 exact seven / exact six |
-| testing-4 | unparseable af.json, non-string element, empty reason unpinned (minor) | accepted — §D4 and three R7 rows |
-| testing-5 | pin-move window narrower than the breaking edits (minor) | accepted with C8 — the sweep ran at plan time and is re-run before every proposal |
-| testing-6 | self-report says "none" where gaps exist (minor) | accepted — §Lens self-report lists each error path with its row |
-| simplicity-1 | reset-on-copy has no quoted alternative (major) | accepted — §D2 quotes the values-outside-the-plugin design and why it loses |
-| simplicity-2 | the code side only adds; the remedy is a raise (major) | accepted with C4 |
-| simplicity-3 | three spellings of the origin; an uncounted part (minor) | accepted — one spelling `project default` / `added` everywhere; part (11) counted |
-| simplicity-4 | af.json `lenses` validated in two modules with two texts (minor) | accepted — §D4 `spec.validate_lens_list` shared by `project_defaults` and `gate` |
-| simplicity-5 | the ledger pads deletions; the drill reframes (minor) | accepted — §Lens self-report: two non-deletions struck, the drill's honest sentence written |
-| simplicity-6 | the 2–6 count bound guards nothing (minor) | accepted — §D2/§Tests: form only, no count, the two RED rows gone |
-
-outcome: converged (round 1)
+outcome: converged (round 2)
