@@ -10,7 +10,8 @@ import pytest
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO))
 
-from af_lib import gate  # noqa: E402
+from af_lib import gate, spec  # noqa: E402
+from af_lib.init import MODES, PHASES  # noqa: E402
 from tests.test_checks import feature, mini_repo, write  # noqa: E402
 
 FEAT = "product/features/F-100-x.md"
@@ -739,3 +740,31 @@ def test_budget_raise_co_change(tmp_path):
     assert scenario("disc", raised, (ci, "name: wall\n"),
                     ("product/af.json", '{"phase": "discovery"}\n')) == []
     assert [f.check for f in gate.run_gate(root, "base...disc")] == []
+
+
+def test_af_json_models_schema(tmp_path):
+    """F-023 R10's gate leg (F-003's schema check): a `models` map rides beside the other
+    af.json keys, judged by the one validator spec.validate_model_map — `null` reads as
+    absent, a bad value is ONE schema finding naming the offender. Breaks seen red: the
+    allowed key set without "models" (the valid case flags an unknown key); the
+    validator's message dropped from the finding (the literal)."""
+    root = grepo(tmp_path, {FEAT: feature("F-100", "backlog")})
+    log = "product/decisions/LOG.md"
+
+    def schema(name, af_json):
+        branch(root, name)
+        write(root, "product/af.json", af_json)
+        write(root, log, f"- 2026-10-21 models {name}\n")
+        snap(root)
+        return gated(root, name)
+    assert schema("valid", '{"models": {"critic": "opus", "specialist.security": "opus"}}') == []
+    assert schema("null", '{"models": null}') == []
+    shape = {"wip_limit": "int >= 1", "mode": "|".join(MODES), "phase": "|".join(PHASES),
+             "lenses": "non-empty list of slugs", "models": "role → model name"}
+    keys = " and/or ".join(f'"{k}" ({shape[k]})' for k in spec.AF_JSON_KEYS)
+    why = spec.validate_model_map({"critic": ""})
+    assert why.endswith("(got critic: '')")
+    fnds = schema("empty", '{"models": {"critic": ""}}')
+    assert [(f.check, f.path, f.message) for f in fnds] == [
+        ("wip_limit", "product/af.json", f"schema: optional {keys} — {why}")]
+    assert '"models" (role → model name)' in fnds[0].message

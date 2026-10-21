@@ -129,21 +129,27 @@ def check_refs(root, features) -> list:
     return out
 
 
+def _af_json(root) -> dict:
+    """product/af.json as an object; {} when absent, unparseable or not one (phase's findings)."""
+    try:
+        data = json.loads((Path(root) / "product" / "af.json").read_text(encoding="utf-8"))
+    except (ValueError, OSError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
 def project_defaults(root):
     """(slugs, findings): DEFAULT_LENSES unless product/af.json carries `lenses` (`null`
     = absent, as wip_limit — the gate reads it the same way); an invalid value keeps the
     defaults AND is a finding (spec.validate_lens_list — the same guard feature entries
-    face, and `[]` is not an off switch). Unparseable = the phase check's finding."""
-    try:
-        data = json.loads((Path(root) / "product" / "af.json").read_text(encoding="utf-8"))
-    except (ValueError, OSError):  # absent, or unparseable (the phase check's finding)
-        data = {}
-    if not isinstance(data, dict) or data.get("lenses") is None:
+    face, and `[]` is not an off switch)."""
+    lenses = _af_json(root).get("lenses")
+    if lenses is None:
         return list(DEFAULT_LENSES), []
-    why = spec.validate_lens_list(data["lenses"])
+    why = spec.validate_lens_list(lenses)
     if why is not None:
         return list(DEFAULT_LENSES), [Finding("lenses", "product/af.json", why)]
-    return list(data["lenses"]), []
+    return list(lenses), []
 
 
 def effective_lenses(root, f):
@@ -186,6 +192,11 @@ def check_lenses(root, features) -> list:
             if msg:
                 out.append(Finding("lenses", f.path, f"{f.id}: lens {slug!r}{msg}"))
     return out
+
+
+def check_models(root) -> list:
+    why = spec.validate_model_map(_af_json(root).get("models"))
+    return [] if why is None else [Finding("models", "product/af.json", why)]
 
 
 _SHELL_OPS = {";", "&&", "||", "|", ">", ">>", "<", "<<", "&", "(", ")"}
@@ -454,7 +465,7 @@ def run_checks(root, mode="fast", changed=None, timeout=300, verbs=None):
     """One parse per run. Returns (findings, total feature count).
     changed: set of repo-relative paths scoping per-feature work (schema of
     feature files, refs, test execution), or None = unscoped. Repo-global
-    checks (nonempty, duplicate_id, dead_refs, budgets) always run at full scope.
+    checks (nonempty, duplicate_id, models, dead_refs, budgets) always run at full scope.
     verbs: cli.subcommands()'s registry, passed down (checks never imports cli);
     None = nothing registered, so every af <word> reference is a finding."""
     root = Path(root)
@@ -473,6 +484,7 @@ def run_checks(root, mode="fast", changed=None, timeout=300, verbs=None):
     findings += check_duplicate_id(features)
     findings += check_refs(root, scoped_f)
     findings += check_lenses(root, scoped_f)
+    findings += check_models(root)
     if mode == "all":
         findings += check_tests(root, scoped_f, timeout=timeout)
     if not discovery:  # budgets are the framework's own; discovery + features is red anyway

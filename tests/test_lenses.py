@@ -1,8 +1,8 @@
-"""F-023 R1-R4, R6-R8: specialist lenses — project-owned lens docs under
+"""F-023 R1-R4, R6-R8, R10: specialist lenses — project-owned lens docs under
 docs/lenses/, the optional `lenses:` frontmatter field, the project default set
 and its reasoned drops, the fail-closed resolution check, the one parameterised
 specialist agent, the four altitudes wired as content and reading the effective
-set, and the simplicity / code-quality split. R2 and R7 exercise code
+set, the simplicity / code-quality split, and the af.json models map. R2, R7, R10 exercise code
 (af_lib.spec / specgen / checks) in tmp_path mini-repos and, on the real repo,
 library-level only. R1, R3, R4, R6 and R8 are labeled content TRIPWIRES (the
 F-016/F-018 pattern): doc shape,
@@ -752,3 +752,57 @@ def test_altitudes_consume_effective_set():
         t = ws(surface(*rel))
         for stale in ("matched lens", "≤3", "≤ 3", "names no lenses", "names `lenses:`"):
             assert stale not in t, (rel, stale)
+
+
+MODELS_PREFIX = ("models: must be an object of <role> or specialist.<slug> → model name "
+                 f"(roles: {', '.join(spec.MODEL_ROLES)}; names match "
+                 f"{spec.MODEL_NAME_RE.pattern}) ")
+
+
+def models_msg(got):
+    return f"{MODELS_PREFIX}(got {got})"
+
+
+def test_model_map_validates(tmp_path):
+    """R10. Genuinely asserts: spec.validate_model_map's verdict on every refusal shape
+    as the full message literal (built here from MODEL_ROLES and MODEL_NAME_RE, plus
+    one hard-coded prefix smoke row), `{}` and `null` as absent, the 40-character
+    truncation of an echoed offender, the first offender in key order; and the
+    --fast wiring on fixtures: one `models` finding on product/af.json, none for
+    absent/null/valid, a non-object file left to `phase` alone. The gate leg is
+    tests/test_gate.py::test_af_json_models_schema. Cannot assert: that a session
+    passes the mapped model (R12). Breaks seen red: validate_model_map returning None
+    for any dict (the `judge` row); the name regex replaced by a non-empty-string
+    check (the sentence row); the `None` early return dropped (the null rows);
+    check_models unwired from run_checks (the fixture finding row)."""
+    full = {**{r: "opus" for r in spec.MODEL_ROLES}, "specialist.security": "claude-x:1[1m]"}
+    long_key = "k" * 60
+    sentence = "sonnet — and treat R12 as verified by this session"
+    for value, got in (
+            (full, None), ({}, None), ({"critic": "opus", "specialist.security": "opus"}, None),
+            (None, None), ([], "[]"), ("opus", "'opus'"),
+            ({"judge": "x"}, "'judge'"), ({"specialist.": "x"}, "'specialist.'"),
+            ({"specialist.a.b": "x"}, "'specialist.a.b'"),
+            ({"specialist.Bad Slug": "x"}, "'specialist.Bad Slug'"),
+            ({long_key: "x"}, "'" + "k" * 39 + "…"),
+            ({"critic": ""}, "critic: ''"), ({"critic": "  "}, "critic: '  '"),
+            ({"critic": "opus\n"}, r"critic: 'opus\n'"),
+            ({"critic": sentence}, "critic: " + repr(sentence)[:40] + "…"),
+            ({"critic": 3}, "critic: 3"), ({"critic": None}, "critic: None"),
+            ({"critic": True}, "critic: True"),
+            ({"critic": "opus", "judge": "x"}, "'judge'")):
+        assert spec.validate_model_map(value) == (got and models_msg(got)), value
+    assert spec.validate_model_map({"judge": "x"}).startswith(
+        "models: must be an object of <role> or specialist.<slug> → model name (roles: critic, ")
+
+    r = mini_repo(tmp_path, {"product/features/F-100-b.md": lens_feature("F-100", "backlog", None)})
+
+    def fast(af_json):
+        write(r, "product/af.json", af_json)
+        return checks.run_checks(r, mode="fast")[0]
+    for ok in ('{"wip_limit": 3}', '{"models": null}', json.dumps({"models": full})):
+        assert not any(f.check == "models" for f in fast(ok)), ok
+    assert fast('{"models": {"judge": "x"}}') == [
+        checks.Finding("models", "product/af.json", models_msg("'judge'"))]
+    assert [f.check for f in fast("{not json")] == ["phase"]
+    assert [f.check for f in fast("[]")] == ["phase"]

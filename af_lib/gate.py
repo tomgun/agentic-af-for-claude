@@ -269,8 +269,9 @@ def _wip_limit(root, head, touched, decisions, findings) -> int:
             mode = data.get("mode") if isinstance(data, dict) else None
             phase = data.get("phase") if isinstance(data, dict) else None
             lenses = data.get("lenses") if isinstance(data, dict) else None
-            ok = (isinstance(data, dict) and data
-                  and set(data) <= {"wip_limit", "mode", "phase", "lenses"})
+            why = spec.validate_model_map(data.get("models")) if isinstance(data, dict) else None
+            ok = (isinstance(data, dict) and data and not why
+                  and set(data) <= set(spec.AF_JSON_KEYS))
             if wl is not None and (isinstance(wl, bool)
                                    or not isinstance(wl, int) or wl < 1):
                 ok = False
@@ -281,11 +282,12 @@ def _wip_limit(root, head, touched, decisions, findings) -> int:
             if phase is not None and not phase_valid(phase):
                 ok = False
             if not ok:
-                findings.append(Finding("wip_limit", AF_JSON,
-                                        'schema: optional "wip_limit" (int >= 1) '
-                                        'and/or "mode" (' + "|".join(MODES) + ') '
-                                        'and/or "lenses" (non-empty list of slugs) '
-                                        'and/or "phase" (' + "|".join(PHASES) + ")"))
+                shape = {"wip_limit": "int >= 1", "mode": "|".join(MODES),
+                         "phase": "|".join(PHASES), "lenses": "non-empty list of slugs",
+                         "models": "role → model name"}
+                keys = " and/or ".join(f'"{k}" ({shape[k]})' for k in spec.AF_JSON_KEYS)
+                findings.append(Finding("wip_limit", AF_JSON, f"schema: optional {keys}"
+                                        + (f" — {why}" if why else "")))
             elif isinstance(wl, int) and not isinstance(wl, bool):
                 limit = wl
     if AF_JSON in touched and not decisions:
