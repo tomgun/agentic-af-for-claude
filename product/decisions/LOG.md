@@ -1062,3 +1062,14 @@
   12)…", now under `## Follow-ups` since the 2026-10-21 migration groom — F-004 R6's `--verbose`
   per-record block (+8) → `/af:spec F-004`; `hooks/pretool_guard.sh` category (e) → an F-006 fix
   follow-up; this PR deletes none of them. The human approves the number at the PR.
+- 2026-10-21 [decision] This repo's per-role model map seeded in product/af.json (F-023 R11's
+  seed, the mechanism of R10): critic, advocate, implementer, fix, auto-reviewer and retro run on
+  `opus`; the specialists on `sonnet` with `specialist.security` on `opus`; research and
+  harvest (scratch-class work) on `sonnet`; the verifier absent — the session model, rule 2 of
+  2026-10-10 ("the session has the last word"). The values are the human's rules of 2026-10-10
+  (rule 3: Sonnet for scratch and the narrow lenses, Opus for security, the critic and complex
+  reviews) and 2026-10-17 ("don't use fable for mundane tasks") made a committed project
+  setting; rule 3's "until the map exists, sessions pass the model by hand" clause is retired
+  by this line — a spawn site reads `models` and passes it, absent = the session model, a
+  refused model is a stop, never a retry without it. The human amends the values at the PR;
+  a later change is an af.json edit with its own decisions line (the gate's rule).
