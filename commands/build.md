@@ -84,6 +84,7 @@ Discovery sequence:
 2. Spawn ONE fresh implementer subagent with the pinned template under the
    skill's `## Discovery substitution` — the same lens set, the proto-plan's
    `## Task` as the work unit, and one added rule:
+   Model: `models.implementer` in `product/af.json`, absent = the session model — passed on the spawn; a refused model is a stop naming the entry, never a retry without it.
 
 Test where testable: write the failing test, run it red, then make it green — report the red run in your summary; where the code is not testable, add one line under the proto-plan's ## Untested heading naming what is untested and why.
 
@@ -113,6 +114,7 @@ Test where testable: write the failing test, run it red, then make it green — 
    re-review with one fresh reviewer — the diff changed), override (the
    step-4 LOG line gains `; override: <finding n> — <reason>`), or defer
    (one line under the proto-plan's `## Open`). Never a silent proceed.
+   Model: `models.auto-reviewer` in `product/af.json`, absent = the session model — passed on the spawn; a refused model is a stop naming the entry, never a retry without it.
 4. The session appends exactly one line to `product/decisions/LOG.md`:
    `- <YYYY-MM-DD> [proto] <slug>: <the one decision this task made>`.
 5. Propose ONE commit (proto-plan + tests + code + LOG line) to the human;
@@ -170,6 +172,7 @@ Sequence:
    FILES in the working tree plus a files-changed summary; its discoveries
    land via `af spec evolve` inside the unit (the feature file's Notes, in
    the unit diff), never as conversation; it never commits.
+   Model: `models.implementer` in `product/af.json`, absent = the session model — passed on the spawn; a refused model is a stop naming the entry, never a retry without it.
 5. Verify (R3):
 
 Verify command: `./bin/af check --all --strict` — the wall /af:done demands.
@@ -187,6 +190,7 @@ Lens review: one specialist (target: diff) per effective lens after a green veri
 6. Fix loop (R3): on red, spawn a fresh fix subagent — the pinned template
    PLUS the failure output relayed VERBATIM (last 200 lines) — then re-run
    the verify command.
+   Model: `models.fix` in `product/af.json`, absent = the session model — passed on the spawn; a refused model is a stop naming the entry, never a retry without it.
 
 At most 3 fix iterations, then STOP and report — red work is never committed.
 

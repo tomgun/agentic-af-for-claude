@@ -129,6 +129,7 @@ Per unfinished plan batch: spawn ONE fresh implementer subagent, verify,
 run the lens review below when the effective lens set is non-empty, then propose the batch
 commit to the human — every commit is proposed for approval, none is made
 without it. Resume state is derived from git, never session memory.
+Model: `models.implementer` / `models.fix` in `product/af.json`, absent = the session model — passed on the spawn; a refused model is a stop naming the entry, never a retry without it.
 
 Verify command: `./bin/af check --all --strict` — the wall /af:done demands.
 
@@ -174,6 +175,7 @@ behaviour, proven once by the activation checkpoint, with a named promotion
 trigger: three observed omissions on lens-bearing commits make a
 pre-push/CI grep tracked work (a one-line check, its LOC named then), never
 a per-plan patch.
+Model: `models.specialist.<slug>`, then `models.specialist` in `product/af.json`, absent = the session model — passed on the spawn; a refused model is a stop naming the entry, never a retry without it.
 
 At most 3 fix iterations, then STOP and report — red work is never committed.
 

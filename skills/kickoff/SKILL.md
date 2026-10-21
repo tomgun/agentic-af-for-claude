@@ -69,6 +69,7 @@ only after the human confirms the full draft.
 
 Spawn `critic` and `advocate` in parallel, fresh context, each with this text
 (all paths absolute):
+Model: `models.critic` / `models.advocate` in `product/af.json`, absent = the session model — passed on the spawn; a refused model is a stop naming the entry, never a retry without it.
 
 > You are reviewing a PRODUCT VISION draft, not a plan; there is no feature
 > file. Inputs, and nothing else: <draft path>, <foundation doc paths>,

@@ -24,6 +24,12 @@ _ESCAPES = {"n": "\n", "t": "\t", "\\": "\\", '"': '"'}
 _SLUG = r"[a-z][a-z0-9-]*"
 # \Z, not $: `$` also matches before a trailing newline ("security\n" would pass)
 LENS_SLUG_RE, LENS_OFF_RE = re.compile(rf"\A{_SLUG}\Z"), re.compile(rf"\A({_SLUG}): off (?:-|--|—) (\S.*)\Z")
+AF_JSON_KEYS = ("wip_limit", "mode", "phase", "lenses", "models")
+# one role per spawn-site kind; which model NAMES exist is the platform's truth, only
+# the token shape is ours (no whitespace, no sentence reaches a spawn parameter)
+MODEL_ROLES = ("critic", "advocate", "specialist", "verifier", "implementer", "fix",
+               "auto-reviewer", "harvest", "retro", "research")
+MODEL_NAME_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:\[\]-]{0,63}")
 
 
 class _Err(Exception):
@@ -420,6 +426,32 @@ def validate_lens_list(value):
     if ok and not bad:
         return None
     return f"lenses: must be a non-empty list of slugs (got {bad[0]!r})"
+
+
+def _short(text):
+    # the offender is echoed into a finding; a long value must not become a text channel
+    return text if len(text) <= 40 else text[:40] + "…"
+
+
+def _model_offender(value):
+    if not isinstance(value, dict):
+        return _short(repr(value))
+    for key, name in value.items():
+        role, _, slug = key.partition(".")
+        if key not in MODEL_ROLES and not (role == "specialist" and LENS_SLUG_RE.fullmatch(slug)):
+            return _short(repr(key))
+        if not (isinstance(name, str) and MODEL_NAME_RE.fullmatch(name)):
+            return f"{key}: {_short(repr(name))}"
+    return None
+
+
+def validate_model_map(value):
+    """The ONE validator of product/af.json `models` (checks.check_models, gate._wip_limit):
+    None when absent (`null` included) or valid, else the message naming the first offender."""
+    bad = None if value is None else _model_offender(value)
+    return None if bad is None else (
+        f"models: must be an object of <role> or specialist.<slug> → model name (roles: "
+        f"{', '.join(MODEL_ROLES)}; names match {MODEL_NAME_RE.pattern}) (got {bad})")
 
 
 def find_duplicate_ids(features: list) -> list:

@@ -107,6 +107,7 @@ conversation state.
      failed, empty, or off-template JIT pass HALTS before panel spawn and
      escalates to the human — retry, proceed docless (a named Notes entry on
      the feature), or drop the `platforms:` entry; never a silent proceed.
+     Model: `models.research` in `product/af.json`, absent = the session model — passed on the spawn; a refused model is a stop naming the entry, never a retry without it.
    - **Panel input**: matched platform docs join each reviewer's spawn-prompt
      input list — the five inputs plus `docs/domain/<slug>.md` per matched
      platform (every later round's re-spawns carry the same set).
@@ -131,6 +132,7 @@ conversation state.
    file carries the revision plus all prior `## Review` rounds, and the spawn
    prompt adds this pinned audit sentence (three clauses — a closed set; a
    fourth needs a checkpoint-observed failure, not a review):
+   Model: `models.critic` / `models.advocate` / `models.specialist.<slug>`, then `models.specialist` in `product/af.json`, absent = the session model — passed on the spawn; a refused model is a stop naming the entry, never a retry without it.
 
    > Audit round r: (1) verify the prior rounds' dispositions were honest —
    > an "accepted" disposition names the section it was applied in and that

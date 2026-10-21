@@ -48,6 +48,7 @@ human accepts by merging.
    which gives `/af:build` a unit, and the `implementing` skill's per-unit
    lens review runs there. This panel GATES; the verifier's `Feature
    lenses:` bullet (step 4) RECORDS — the fourth commit-stage lens point.
+   Model: `models.specialist.<slug>`, then `models.specialist` in `product/af.json`, absent = the session model — passed on the spawn; a refused model is a stop naming the entry, never a retry without it.
 3. **Manual re-verification**: each `manual: true` requirement is re-verified
    with the human BEFORE the verifier spawn; outcomes are collected verbatim
    and passed in the spawn prompt. No human answer = unconfirmed → the
@@ -61,6 +62,7 @@ human accepts by merging.
    freshness check + human merge review, the F-009 ## Review precedent).
    The verifier replaces the `## Acceptance review` section wholesale;
    on a dirty tree or SHA mismatch it writes NOTHING and aborts.
+   Model: `models.verifier` in `product/af.json`, absent = the session model — passed on the spawn; a refused model is a stop naming the entry, never a retry without it.
 5. **Route by outcome**: ABORT → relay the reason verbatim, no flip, re-run
    from step 2 with a fresh head. `mismatch` → relay the per-requirement
    notes verbatim, commit the review as evidence (`chore(F-NNN): acceptance

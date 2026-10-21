@@ -1,3 +1,15 @@
 {
-  "lenses": ["simplicity", "code-quality", "testing", "security"]
+  "lenses": ["simplicity", "code-quality", "testing", "security"],
+  "models": {
+    "critic": "opus",
+    "advocate": "opus",
+    "implementer": "opus",
+    "fix": "opus",
+    "auto-reviewer": "opus",
+    "retro": "opus",
+    "specialist": "sonnet",
+    "specialist.security": "opus",
+    "research": "sonnet",
+    "harvest": "sonnet"
+  }
 }

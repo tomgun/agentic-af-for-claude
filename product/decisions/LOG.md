@@ -1052,3 +1052,31 @@
   unmarked 0 · follow-ups 54`. Activation (F-010 Notes 2026-10-21): steps 1 and 4 of the new
   router text fired live; step 2's `--origin` intake awaits the next groom that takes a line
   in. Nothing queued; the Ideas head is the model map, the human's line.
+- 2026-10-21 [decision] F-023 evolution (R10–R12, the per-role model map): custom LOC budget
+  raised 3780 → 3810 (`MAX_LOC` in af_lib/checks.py, CLAUDE.md's Budgets line, docs/checks.md's
+  row), provisional. Measured 3774 at 5cdc1ab; the plan's estimate for the validator, the
+  `--fast` finding and the gate's key is ≈+25 (≈3799), with 11 lines of margin. Tightening
+  promise: at `/af:done` the limit drops to the measured build total rounded up to the next
+  multiple of 10, with its own LOG line (the F-002/F-010 route). Tracking anchor for the
+  deletion list (ANTIPATTERNS 12): the BACKLOG line "Tracked deletion candidates (ANTIPATTERNS
+  12)…", now under `## Follow-ups` since the 2026-10-21 migration groom — F-004 R6's `--verbose`
+  per-record block (+8) → `/af:spec F-004`; `hooks/pretool_guard.sh` category (e) → an F-006 fix
+  follow-up; this PR deletes none of them. The human approves the number at the PR.
+- 2026-10-21 [decision] This repo's per-role model map seeded in product/af.json (F-023 R11's
+  seed, the mechanism of R10): critic, advocate, implementer, fix, auto-reviewer and retro run on
+  `opus`; the specialists on `sonnet` with `specialist.security` on `opus`; research and
+  harvest (scratch-class work) on `sonnet`; the verifier absent — the session model, rule 2 of
+  2026-10-10 ("the session has the last word"). The values are the human's rules of 2026-10-10
+  (rule 3: Sonnet for scratch and the narrow lenses, Opus for security, the critic and complex
+  reviews) and 2026-10-17 ("don't use fable for mundane tasks") made a committed project
+  setting; rule 3's "until the map exists, sessions pass the model by hand" clause is retired
+  by this line — a spawn site reads `models` and passes it, absent = the session model, a
+  refused model is a stop, never a retry without it. The human amends the values at the PR;
+  a later change is an af.json edit with its own decisions line (the gate's rule).
+- 2026-10-21 [decision] Custom LOC budget stays 3810 at F-023's /af:done — the tightening the
+  2026-10-21 provisional line promised resolves to no change: the build total measured 3807 at
+  1ae4f66 (`af_lib.checks.total_loc`, the counter the wall runs), next multiple of 10 = 3810,
+  the provisional itself; room left is 3 lines. `MAX_LOC`, CLAUDE.md's Budgets line and
+  docs/checks.md's row untouched; this line is the record. Route: the evolve shape (the
+  F-002/F-006/F-010 precedent) — F-023 stays `shipped`, the verifier re-reviews R1–R12 at the
+  head that includes this commit and rewrites the acceptance review, no flip.

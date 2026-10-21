@@ -59,6 +59,7 @@ if early):
      commit to the human, /af:auto instead spawns the `auto-reviewer`
      subagent over that pending diff. `reject` → do not commit; treat
      exactly like any other build failure below.
+     Model: `models.auto-reviewer` in `product/af.json`, absent = the session model — passed on the spawn; a refused model is a stop naming the entry, never a retry without it.
    - **Lens review** — the `implementing` skill's per-unit specialist pass
      is inherited unmodified; with no human present, a `reject` still
      standing after its one fix iteration is treated exactly like an

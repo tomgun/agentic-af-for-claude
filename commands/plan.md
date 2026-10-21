@@ -29,6 +29,7 @@ Hard lines:
   docs/ANTIPATTERNS.md, docs/ARCHITECTURE_PRINCIPLES.md, plus
   `docs/domain/<platform>.md` per matched `platforms:` entry — nothing else;
   each specialist additionally receives its own `docs/lenses/<slug>.md`.
+  Model: `models.critic` / `models.advocate` / `models.specialist.<slug>`, then `models.specialist` in `product/af.json`, absent = the session model — passed on the spawn; a refused model is a stop naming the entry, never a retry without it.
 - Default 3 rounds, `--rounds N` ≤ 5, never more than 5 rounds; the skill's
   convergence test ends the loop early; a reject/no still standing at the cap
   sets `blocked:` on the feature naming the standing finding IDs — no planner

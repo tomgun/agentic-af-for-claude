@@ -36,6 +36,7 @@ Worktree rule: before any write — `git fetch origin` first (a failed fetch: st
      skill's harvest content bar, sorted by evidence — each proposal `tested`
      or `untested` as that bar defines them (read off its `test:` nodes, never
      a handoff key).
+     Model: `models.harvest` in `product/af.json`, absent = the session model — passed on the spawn; a refused model is a stop naming the entry, never a retry without it.
    - Present each proposal with its tag; the human confirms, edits, or
      strikes it. Per confirmed entry `<i>`:
      `python3 -c 'import json,sys; print(json.dumps(json.load(open(sys.argv[1]))[int(sys.argv[2])]))' product/plans/harvest-<YYYY-MM-DD>.json <i> | ./bin/af spec new --harvest --json -`
