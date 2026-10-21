@@ -1028,3 +1028,27 @@
   has nothing to fire on; this line is the record the promise asked for. Route as F-002
   (2026-10-20): F-010 stays `shipped`, the verifier re-reviews R1–R7 at the head that includes
   this line and rewrites the acceptance review, no flip, the migration groom recorded PENDING.
+- 2026-10-21 [decision] Groom after F-010 (PR #90, the R6–R7 evolution re-verified `shipped` at
+  7d4095e) — the migration the plan's Commits § 4 scheduled, stacked on #90's branch because it
+  needs the new sweep. Sweep: 44 lines moved to the new `## Follow-ups` by grammar, the first
+  real counts line `ideas 34 · human 0 · agent 0 · unmarked 34 · follow-ups 44`. Hand edits
+  under the router's new step-4 clause, each for the human to confirm or amend at the PR:
+  (1) origin brackets on the 24 lines that stay in Ideas — `[human]` on the six the 2026-10-20
+  census named (the per-role model map, the structured-question commit approvals, the
+  statusLine bar, /af:auto parallel mode, PyPI packaging, the first adopter's kickoff report),
+  `[agent]` on the other eighteen; the five old-repo carry-overs (T-0029, T-0040, T-0062,
+  T-0092, old F-040) and the nine review adoptions (the ECC boundary clause, the Stop hook, the
+  always-on lens skill, the four septelligence lines, the playbook comparison, the prompt-audit
+  rerun) are marked `[agent]` and are the human's to upgrade — the burden of claiming human
+  origin stays with the human (plan security-2); (2) eleven lines moved to `## Follow-ups` by
+  judgment, quality debt agents filed without the grammar's prefix: the tracked deletion
+  candidates, the F-002 fix follow-up, F-005's fail-closed gaps and vendored lens manifest, the
+  prompt-audit finding 2, the four F-013/F-014/F-015 re-review bugs, the 2026-09-13 security
+  scan LOW, the F-020 discovery-route follow-up; (3) one grammar collision reworded: the human's
+  model-map line began `follow-up for F-023:` and moved by grammar — its prefix is now
+  `F-023 evolution —` so it lives in Ideas (never an allow-list; the same rule R7's dead_refs
+  applies to prose). Follow-ups lines keep their legacy shape (all agent-filed; the counts line
+  counts Ideas only). After the edits the rerun is a no-op: `ideas 24 · human 6 · agent 18 ·
+  unmarked 0 · follow-ups 54`. Activation (F-010 Notes 2026-10-21): steps 1 and 4 of the new
+  router text fired live; step 2's `--origin` intake awaits the next groom that takes a line
+  in. Nothing queued; the Ideas head is the model map, the human's line.
