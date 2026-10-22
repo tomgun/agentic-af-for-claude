@@ -1080,3 +1080,18 @@
   docs/checks.md's row untouched; this line is the record. Route: the evolve shape (the
   F-002/F-006/F-010 precedent) — F-023 stays `shipped`, the verifier re-reviews R1–R12 at the
   head that includes this commit and rewrites the acceptance review, no flip.
+- 2026-10-22 [decision] F-005 evolution (R10–R13, the status bar): custom LOC budget
+  raised 3810 → 3960 (`MAX_LOC` in af_lib/checks.py, CLAUDE.md's Budgets line, docs/checks.md's
+  row), provisional. Measured 3807 at 24692c9; the plan's estimate for af_lib/bar.py (≈75), the
+  subcommand and the init flag in cli.py (+14), the pure settings merge in init.py (+24) and
+  the three shared helpers in status.py (+12) is ≈+125 (≈3932), the margin sized by the F-006
+  Commit 5 undercount (40 % on the new module). Tightening promise: at `/af:done` the limit
+  drops to the measured build total rounded up to the next multiple of 10, with its own LOG
+  line (the F-002/F-010/F-023 route); a build commit above the cap stops and asks for a
+  second governed line, never trims docstrings or drops a segment. Tracking anchor for the
+  deletion list (ANTIPATTERNS 12): the BACKLOG line "Tracked deletion candidates (ANTIPATTERNS
+  12)…" under `## Follow-ups` — F-004 R6's `--verbose` per-record block (+8) → `/af:spec
+  F-004`; `hooks/pretool_guard.sh` category (e) → an F-006 fix follow-up; this PR deletes
+  none of them, and replaces `brief`'s inline in-progress count, `_position`'s inline blocked
+  test and `_discovery_derive`'s inline Open ledger with the shared helpers. The human
+  approves the number at the PR.
