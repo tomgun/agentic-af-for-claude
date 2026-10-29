@@ -108,6 +108,10 @@ def build_parser() -> argparse.ArgumentParser:
                       help="print the SessionStart hook payload — the dashboard as context "
                            "plus the three-line brief; docs/hooks.md")
     st.set_defaults(func=cmd_status)
+    sub.add_parser("statusline", help="print the Claude Code status bar from the statusLine "
+                                      "JSON payload on stdin; at a terminal, or with echo '{}' "
+                                      "| ./bin/af statusline, a preview with the repo and af "
+                                      "segments (docs/adoption.md)").set_defaults(func=cmd_statusline)
     sp = sub.add_parser("spec", help="deterministic backend for spec elicitation "
                                      "(F-008): mint IDs, render feature files, "
                                      "append [Discovered] entries")
@@ -241,6 +245,13 @@ def cmd_status(args) -> int:
         print(status.build_status(Path.cwd(), verbose=args.verbose))
     except Exception as e:
         print("status: degraded — " + _degraded(e))
+    return 0
+
+
+def cmd_statusline(args) -> int:
+    # bytes both ways: a non-UTF-8 stdin or stdout encoding can never blank the bar
+    from af_lib import bar
+    sys.stdout.buffer.write(bar.line(sys.stdin.buffer).encode("utf-8", "replace") + b"\n")
     return 0
 
 

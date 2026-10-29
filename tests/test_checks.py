@@ -410,7 +410,7 @@ def test_dead_refs(tmp_path):
     assert p.returncode == 1 and "af: internal error: git ls-files: " in p.stderr, p.stderr
     # the registry is the built parser's tree, never a hand list
     assert cli.subcommands() == {
-        "check": {}, "init": {}, "status": {},
+        "check": {}, "init": {}, "status": {}, "statusline": {},
         "spec": {"next-id": {}, "new": {}, "evolve": {}, "lenses": {}},
         "backlog": {"sweep": {}, "idea": {}, "next": {}, "queue": {}}}
 
