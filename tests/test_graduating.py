@@ -499,7 +499,7 @@ def refusal_through_the_binary(tmp_path, opened, capsys, monkeypatch):
            "F-002 (backlog)" in p.stderr and "Traceback" not in p.stderr
     assert "graduation unfinished" not in p.stdout
     assert p.stdout.splitlines() and all(
-        ln.startswith(("did:", "skip:", "note:", "todo:", "af check:"))
+        ln.startswith(("did:", "skip:", "note:", "todo:", "hint:", "af check:"))
         for ln in p.stdout.splitlines() if ln.strip()), p.stdout
     assert af_json(root) == {"phase": "graduating"}
 

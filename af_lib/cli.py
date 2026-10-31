@@ -93,6 +93,10 @@ def build_parser() -> argparse.ArgumentParser:
                           "informationally); replaces only the placeholder")
     ini.add_argument("--setup", metavar="CMD", type=_one_line,
                      help="with --discovery: the CI dependency-install line")
+    ini.add_argument("--statusline", action="store_true",
+                     help="also wire the af status bar into the project's .claude/settings.json "
+                          "— a committed, project-wide key that outranks personal ~/.claude "
+                          "statusLines; never overwrites an existing statusLine; not with --upgrade")
     ini.set_defaults(func=cmd_init, parser=ini)
     st = sub.add_parser("status", help="derived dashboard — fail-soft, the dashboard always "
                                        "exits 0; --where exits 1 when not located "
@@ -206,10 +210,14 @@ def cmd_init(args) -> int:
     from af_lib import init
     if (args.test or args.setup) and not args.discovery:
         args.parser.error("--test/--setup require --discovery")
+    if args.statusline and args.upgrade:
+        args.parser.error("--statusline: not with --upgrade (--upgrade never touches the "
+                          "statusLine key — run af init --statusline on its own)")
     try:
         return init.run_init(Path.cwd(), upgrade=args.upgrade, mode=args.mode,
                              discovery=args.discovery, graduate=args.graduate,
-                             test_cmd=args.test, setup_cmd=args.setup)
+                             test_cmd=args.test, setup_cmd=args.setup,
+                             statusline=args.statusline)
     except RuntimeError as e:
         print(f"error: {e}", file=sys.stderr)
         return 1
