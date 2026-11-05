@@ -60,7 +60,7 @@ range it excuses (see [gates](gates.md)).
 | 2 | git hooks | `.githooks/pre-commit`, `.githooks/pre-push` (+x), then exactly `git config core.hooksPath .githooks` | files skip-on-exists (exec bit re-ensured); config skipped when the repo-local value (`git config --local`) is already `.githooks` |
 | 3 | CI | `.github/workflows/ci.yml` (adopter template) | skip-on-exists — never overwritten; `--upgrade` stages `.new`; the one exception is graduation replacing an init-owned discovery ci.yml (below) |
 | 4 | CLAUDE.md | appends exactly 5 lines, the `<!-- af -->` marker inline in appended line 1; absent file → created with the 5 lines | marker anywhere in the file → skip |
-| 5 | plugin reference (F-007) | entry-level merge into `.claude/settings.json`: `extraKnownMarketplaces["agentic-af"]` (github source) + `enabledPlugins["af@agentic-af"] = true` — sibling entries preserved | per-entry skip-on-exists; an explicit `false` is user intent, never re-enabled; an unparseable/non-object file is reported and **never overwritten**. Teammate onboarding truth: on clone + trust the marketplace registers and Claude Code surfaces a **one-step install** — never a silent auto-install (see [plugin](plugin.md)) |
+| 5 | plugin reference (F-007) | entry-level merge into `.claude/settings.json`: `extraKnownMarketplaces["agentic-af"]` (github source) + `enabledPlugins["af@agentic-af"] = true` — sibling entries preserved; with `--statusline` the same merge adds `statusLine = {"type": "command", "command": "./bin/af statusline"}` (`did:` + `note:`, or one of the two `skip:` lines), without it a `hint:` line when none is wired ([the status bar](#the-status-bar-af-init---statusline)) | per-entry skip-on-exists; an explicit `false` is user intent, never re-enabled; an unparseable/non-object file is reported and **never overwritten**. Teammate onboarding truth: on clone + trust the marketplace registers and Claude Code surfaces a **one-step install** — never a silent auto-install (see [plugin](plugin.md)) |
 | 6 | `--mode` only (F-007) | merges `{"mode": <tech-lead\|visionary\|autonomous>}` into `product/af.json` (ADR-002 preset; consumed by F-013) | no flag → no write (absent mode IS tech-lead); same mode → skip; the af.json **commit** needs a decisions line (gate rule) |
 | 7 | baseline | `product/baseline.json` = `{"commit": "<HEAD sha>"}` | written iff baseline absent AND no feature files beyond the scaffolded starter AND HEAD exists; no HEAD → `skip: no HEAD yet (commit first, rerun af init)` |
 | 8 | vendoring | `bin/af` (+x) + `af_lib/*.py`, byte-copied from the running checker's own source | target == source (self-hosting) → skip; one copy/skip/differ protocol per file (shared with the managed docs): absent → written; identical → counted (`skip: vendored checker (0 copied, N identical)`); **differing** → `skip: <path> (differs from source — af init --upgrade stages <path>.new)` |
@@ -149,6 +149,60 @@ recognized `af check: N finding(s)` summary — repo-state findings are your nex
 steps, printed as such. Any other outcome (`af: internal error`, a traceback, a
 crashed vendored module, wrong output shape) is a **wiring failure** and exits 1:
 a crashed checker is a partial install, never a pass.
+
+## The status bar (`af init --statusline`)
+
+`af statusline` prints the Claude Code status bar: one line, refreshed by Claude Code
+after every assistant message.
+
+```
+Fable 5.1 | agentic-af-for-claude:main* | ctx: 8% | 5h:18% 7d:63% used | af: F-020 in-progress · blocked 1
+```
+
+Segments, in order: the model; `<repo>:<branch>` with `*` when the tree is dirty (the
+repo is the git top-level's folder name, so a linked worktree shows its own folder; a
+detached HEAD shows the short sha in the branch slot; outside git, the bare folder name);
+`ctx: NN%`, the context window **used**; `5h:NN% 7d:NN% used`, the rate-limit windows
+used, only the windows present; the af segment. A segment whose data is missing or
+malformed is gone — never `unknown`. The af segment reads files only: `af: idle` when
+nothing is in progress; the in-progress IDs sorted, the first three then ` +N`, and
+`· blocked N` when features are blocked (any status); in discovery `af: DISCOVERY ·
+proto-plans N · open N`; outside an af repo (neither `product/af.json` nor
+`product/features/`) no af segment.
+
+`af init --statusline` wires it on any init path but `--upgrade` (which refuses the
+pairing and never touches the key), through the step-5 merge:
+
+- `did: statusLine (.claude/settings.json)`, then
+  `note: restart the Claude Code session — the bar stays blank until the folder is trusted (docs/adoption.md)`
+- `skip: statusLine (exists)` — af's own entry is already there
+- `skip: statusLine (exists, not af's: <value> — edit .claude/settings.json by hand)` —
+  another statusLine is wired; `<value>` is its command, so a foreign command is visible
+- plain `af init` without the flag prints
+  `hint: af init --statusline wires the bar into .claude/settings.json` on every run until
+  a statusLine is wired, and nothing once one is — never a prompt
+
+Never overwritten: an existing statusLine of any value stays — edit
+`.claude/settings.json` by hand to switch, delete the key to turn the bar off.
+
+- **Preview:** `echo '{}' | ./bin/af statusline` (or `./bin/af statusline` at a terminal,
+  which reads no stdin) prints the repo and af segments.
+- **Trust gate:** the line stays blank until the folder passes Claude Code's
+  workspace-trust dialog; restart the session after wiring.
+- **Precedence:** the committed project key outranks the user's own
+  `~/.claude/settings.json` statusLine — a teammate with a personal bar sees this one in
+  this repo, so committing the key is a project-wide choice.
+- **Sandbox or container:** the command is project-relative (`./bin/af statusline`), so it
+  runs wherever Claude Code runs, a sandbox or container included, with the repo's own
+  vendored checker — the plugin's install path never appears. In a container whose bind
+  mount belongs to another uid, git refuses the repo as "dubious ownership" and the bar
+  shows the bare folder name until `git config --global --add safe.directory <path>`.
+- **An older vendored checker** (the key wired by hand before `af init --upgrade`) has no
+  `statusline` subcommand: it exits 2 and the bar stays blank, no crash; `--upgrade`
+  stages the newer checker.
+- **What runs:** the repo's own `bin/af` and `af_lib/`, after every assistant message,
+  under the trust dialog — the same exposure as the committed git hooks; the key's value
+  is visible in every PR diff.
 
 ## Docs the agents read
 

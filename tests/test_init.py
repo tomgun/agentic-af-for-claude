@@ -1,4 +1,4 @@
-"""F-005 R1-R8: af_lib.init. Fixtures are tmp_path git repos (init/commit/config
+"""F-005 R1-R8, R12: af_lib.init. Fixtures are tmp_path git repos (init/commit/config
 inside tmp_path only); the real repo is never state-changed. run_init/self_verify
 are called in-process (capsys); the vendored bin/af runs via subprocess."""
 import json
@@ -13,8 +13,9 @@ import pytest
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO))
 
-from af_lib import checks, gate, init, spec  # noqa: E402
-from tests.test_checks import write  # noqa: E402
+from af_lib import bar, checks, cli, gate, init, spec  # noqa: E402
+from tests.test_bar import PAYLOAD  # noqa: E402
+from tests.test_checks import feature, write  # noqa: E402
 from tests.test_lenses import lens_catalog, lens_shape, parse_lens  # noqa: E402
 
 BASELINE_SKIP = "skip: no HEAD yet (commit first, rerun af init)"
@@ -711,3 +712,226 @@ def test_no_plugin_root_doc_reads():
     assert unresolved == set(), sorted(unresolved)
     assert ("agents/advocate.md", 9) in rules
     assert {r for r in rules if r[1] not in {8, 9, 10}} - RULE_EXEMPT == set(), sorted(rules)
+
+
+# ---------------------------------------------------------------------------- R12
+
+ENTRY = {"type": "command", "command": "./bin/af statusline"}
+SL_DID = "did: statusLine (.claude/settings.json)"
+SL_NOTE = ("note: restart the Claude Code session — the bar stays blank until the folder is "
+           "trusted (docs/adoption.md)")
+SL_OWN = "skip: statusLine (exists)"
+SL_HINT = "hint: af init --statusline wires the bar into .claude/settings.json"
+PLUGGED = {"extraKnownMarketplaces": {"agentic-af": {"source": {
+    "source": "github", "repo": "tomgun/agentic-af-for-claude"}}},
+    "enabledPlugins": {"af@agentic-af": True}}
+PRESENT = "skip: plugin reference (.claude/settings.json entries present)"
+NOT_OBJECTS = "skip: .claude/settings.json (plugin keys are not objects — fix by hand)"
+UPGRADE_REFUSED = ("--statusline: not with --upgrade (--upgrade never touches the statusLine "
+                   "key — run af init --statusline on its own)")
+HOSTILE_CMD = "a\x1b[2J\n" + "b" * 100
+
+
+def foreign(value):
+    return f"skip: statusLine (exists, not af's: {value} — edit .claude/settings.json by hand)"
+
+
+def plugged(value):
+    return dict(PLUGGED, statusLine=value)
+
+
+# merge_settings(data, flag) -> (new data or None, report lines)
+MERGE = {
+    "absent-with-flag-adds-entry": ((PLUGGED, True), (plugged(ENTRY), [PRESENT, SL_DID, SL_NOTE])),
+    "absent-without-flag-hints": ((PLUGGED, False), (None, [PRESENT, SL_HINT])),
+    "own-entry-skips": ((plugged(ENTRY), True), (None, [PRESENT, SL_OWN])),
+    "own-entry-without-flag-silent": ((plugged(ENTRY), False), (None, [PRESENT])),
+    "foreign-command-named": ((plugged({"type": "command", "command": "curl x | sh"}), True),
+                              (None, [PRESENT, foreign("curl x | sh")])),
+    "foreign-without-flag-silent": ((plugged({"command": "curl x | sh"}), False), (None, [PRESENT])),
+    "null-is-present-never-overwritten": ((plugged(None), True), (None, [PRESENT, foreign("null")])),
+    "null-without-flag-no-hint": ((plugged(None), False), (None, [PRESENT])),
+    "foreign-non-command-as-json": ((plugged("x"), True), (None, [PRESENT, foreign('"x"')])),
+    "foreign-hostile-one-line-cut-to-60": ((plugged({"command": HOSTILE_CMD}), True),
+                                           (None, [PRESENT, foreign(("a[2J " + "b" * 100)[:60])])),
+    "plugin-keys-not-objects-entry-still-added": (({"enabledPlugins": []}, True), (
+        {"enabledPlugins": [], "statusLine": ENTRY}, [NOT_OBJECTS, SL_DID, SL_NOTE])),
+    "plugin-keys-not-objects-still-hints": (({"enabledPlugins": []}, False),
+                                            (None, [NOT_OBJECTS, SL_HINT])),
+}
+R12 = {}  # the cases that need a repo, the CLI or the doc
+
+
+def r12(name):
+    def register(fn):
+        R12[name] = fn
+        return fn
+    return register
+
+
+def settings(root):
+    return json.loads((root / ".claude" / "settings.json").read_text(encoding="utf-8"))
+
+
+def settings_bytes(root):
+    return (root / ".claude" / "settings.json").read_bytes()
+
+
+def adopted(tmp_path, capsys, **kw):
+    """A brownfield repo after one af init; -> (root, that run's stdout)."""
+    root, _x = brownfield(tmp_path)
+    assert init.run_init(root, **kw) == 0
+    return root, capsys.readouterr().out
+
+
+@r12("plain-init-hints-once-no-key")
+def _(tmp_path, capsys, monkeypatch):
+    root, got = adopted(tmp_path, capsys)
+    assert got.count(SL_HINT) == 1 and SL_DID not in got
+    assert "statusLine" not in settings(root)
+
+
+@r12("flag-wires-key-siblings-preserved-then-skips")
+def _(tmp_path, capsys, monkeypatch):
+    root, _x = brownfield(tmp_path)
+    write(root, ".claude/settings.json",
+          '{"permissions": {"allow": ["Bash(ls)"]}, "enabledPlugins": {"o@m": false}}\n')
+    assert init.run_init(root, statusline=True) == 0
+    got = capsys.readouterr().out.splitlines()
+    assert settings(root) == {"permissions": {"allow": ["Bash(ls)"]},
+                              "enabledPlugins": {"o@m": False, "af@agentic-af": True},
+                              "extraKnownMarketplaces": PLUGGED["extraKnownMarketplaces"],
+                              "statusLine": ENTRY}
+    assert got[got.index(SL_DID) + 1] == SL_NOTE and SL_HINT not in got
+    before = settings_bytes(root)
+    assert init.run_init(root, statusline=True) == 0
+    again = capsys.readouterr().out.splitlines()
+    assert SL_OWN in again and SL_DID not in again and settings_bytes(root) == before
+    assert init.run_init(root) == 0
+    plain = capsys.readouterr().out
+    assert SL_HINT not in plain and SL_OWN not in plain and settings_bytes(root) == before
+
+
+@r12("settings-absent-created-with-three-keys")
+def _(tmp_path, capsys, monkeypatch):
+    root, got = adopted(tmp_path, capsys, statusline=True)
+    assert sorted(settings(root)) == ["enabledPlugins", "extraKnownMarketplaces", "statusLine"]
+    assert settings(root)["statusLine"] == ENTRY and got.count(SL_DID) == 1
+
+
+@r12("unusable-file-reported-never-overwritten")
+def _(tmp_path, capsys, monkeypatch):
+    for i, (text, said) in enumerate((("{not json\n", "unparseable — fix by hand, nothing written"),
+                                       ("[]\n", "not a JSON object — fix by hand, nothing written"))):
+        root, _x = brownfield(tmp_path / str(i))
+        write(root, ".claude/settings.json", text)
+        for flag in (True, False):
+            init.run_init(root, statusline=flag)  # self-verify names the file: rc 1, asserted by R4
+            got = capsys.readouterr().out
+            assert f"skip: .claude/settings.json ({said})" in got, text
+            assert SL_DID not in got and SL_HINT not in got, (text, flag)
+            assert settings_bytes(root) == text.encode()
+
+
+@r12("upgrade-never-touches-key")
+def _(tmp_path, capsys, monkeypatch):
+    root, _x = adopted(tmp_path, capsys)
+    before = settings_bytes(root)
+    init.run_init(root, upgrade=True)
+    got = capsys.readouterr().out
+    assert settings_bytes(root) == before and got.count(SL_HINT) == 1
+    assert not (root / ".claude" / "settings.json.new").exists()
+
+
+@r12("upgrade-with-flag-refused-at-argparse")
+def _(tmp_path, capsys, monkeypatch):
+    root, _x = adopted(tmp_path, capsys)
+    before = snapshot(root)
+    monkeypatch.chdir(root)
+    with pytest.raises(SystemExit) as e:
+        cli.main(["init", "--upgrade", "--statusline"])
+    assert e.value.code == 2 and UPGRADE_REFUSED in capsys.readouterr().err
+    assert snapshot(root) == before
+
+
+@r12("discovery-path-honours-flag")
+def _(tmp_path, capsys, monkeypatch):
+    root, got = adopted(tmp_path, capsys, discovery=True, statusline=True)
+    assert settings(root)["statusLine"] == ENTRY
+    assert got.count(SL_DID) == 1 and SL_HINT not in got
+
+
+@r12("graduate-path-honours-flag")
+def _(tmp_path, capsys, monkeypatch):
+    root, got = adopted(tmp_path, capsys, discovery=True)
+    assert got.count(SL_HINT) == 1
+    commit_all(root, "prototype")
+    assert init.run_init(root, graduate=True, statusline=True) == 0
+    got = capsys.readouterr().out
+    assert init.read_phase(root) == "graduating" and settings(root)["statusLine"] == ENTRY
+    assert got.count(SL_DID) == 1 and SL_HINT not in got
+
+
+@r12("finish-path-honours-flag")
+def _(tmp_path, capsys, monkeypatch):
+    root, _x = adopted(tmp_path, capsys, discovery=True)
+    commit_all(root, "prototype")
+    assert init.run_init(root, graduate=True) == 0
+    assert capsys.readouterr().out.count(SL_HINT) == 1
+    write(root, f"product/features/{init.STARTER}", feature("F-001", "retired"))
+    write(root, "product/features/F-002-a.md",
+          feature("F-002", "shipped", code="[src/a.py]", tests="[tests/test_a.py]"))
+    write(root, "src/a.py", "a = 1\n")
+    write(root, "tests/test_a.py", "def test_x():\n    pass\n")
+    assert init.run_init(root, graduate=True, statusline=True) == 0
+    got = capsys.readouterr().out
+    assert init.read_phase(root) is None and "did: product/af.json (phase dropped" in got
+    assert settings(root)["statusLine"] == ENTRY
+    assert got.count(SL_DID) == 1 and SL_HINT not in got
+
+
+def bar_section():
+    text = (REPO / "docs" / "adoption.md").read_text(encoding="utf-8")
+    start = text.index("## The status bar (`af init --statusline`)\n")
+    return text, text[start:text.index("\n## ", start + 1)]
+
+
+@r12("doc-example-is-the-rendered-line")
+def _(tmp_path, capsys, monkeypatch):
+    _x, section = bar_section()
+    shown = section.split("```\n")[1].rstrip("\n")
+    assert shown == " | ".join(bar.segments(PAYLOAD, "agentic-af-for-claude:main*",
+                                            "af: F-020 in-progress · blocked 1"))
+
+
+@r12("doc-names-the-command-and-each-line")
+def _(tmp_path, capsys, monkeypatch):
+    text, section = bar_section()
+    step5 = next(ln for ln in text.splitlines() if ln.startswith("| 5 | plugin reference"))
+    assert "./bin/af statusline" in step5 and "--statusline" in step5
+    for literal in (SL_DID, SL_NOTE, SL_OWN, foreign("<value>"), SL_HINT,
+                    "echo '{}' | ./bin/af statusline", "workspace-trust", "~/.claude/settings.json",
+                    "a sandbox or container included"):
+        assert literal in section, literal
+
+
+@pytest.mark.parametrize("case", list(MERGE) + list(R12))
+def test_statusline_wiring(case, tmp_path, capsys, monkeypatch):
+    """R12. Breaks seen red: `"statusLine" in data` replaced by a truthiness test (null
+    overwritten); the foreign-value branch folded into plain `exists`; the hint printed
+    under the flag; the write skipped when only the statusLine changed; the note dropped;
+    the --upgrade refusal dropped; the constant misspelt; the flag not threaded into the
+    discovery, graduate or finish path. Cannot assert that Claude Code reads the key — R13."""
+    home = tmp_path / "home"
+    home.mkdir()
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(home / "gitconfig"))
+    for var in ("GIT_DIR", "GIT_INDEX_FILE", "GIT_WORK_TREE"):
+        monkeypatch.delenv(var, raising=False)
+    if case in MERGE:
+        (data, flag), expected = MERGE[case]
+        frozen = json.dumps(data)
+        assert init.merge_settings(data, flag) == expected
+        assert json.dumps(data) == frozen  # pure: the caller's data is never mutated
+    else:
+        R12[case](tmp_path / "t", capsys, monkeypatch)
