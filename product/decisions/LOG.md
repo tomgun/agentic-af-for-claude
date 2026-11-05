@@ -1104,3 +1104,26 @@
   the head that includes this commit and rewrites the acceptance review, no flip. The two
   cross-feature literal pins the build met (F-002's subcommand registry, F-024's init-output
   prefixes) were edited by the session inside the unit, one token each, recorded on F-005's Notes.
+- 2026-11-05 [decision] Milestone "hands-off loop" — the second milestone; adopter-ready closed
+  2026-10-20. The aim: the human's part of the loop shrinks to merging PRs and answering
+  `blocked:` questions — two or three features in flight at once, every commit decision reaching
+  the human through the structured question tool, and the evidence a merge needs carried in the
+  PR body. Work, in this order, each an existing Ideas line placed at the head of ## Ideas by this
+  groom (evolutions of shipped features enter via `/af:spec F-NNN`, the 2026-10-11 pattern):
+  (1) the F-021 kickoff-after-init bug; (2) DX (5) structured commit proposals, with the F-012
+  requirement-ID-in-test-names line and the F-011 Verified-by PR-body line beside it — the same
+  route text; (3) the F-011/F-012 verify-fix boundary clause, landed before anything runs
+  unattended; (4) F-013 /af:auto parallel mode; (5) PyPI packaging — its re-entry condition (a
+  second external adopter) waived by the human 2026-11-05 ("let's do all"). The three
+  agent-originated lines in (2) and (3) were adopted by the human in conversation 2026-11-05 from
+  the session's proposal and re-marked `[human]` (the origin rule: a proposal the human adopted).
+  Struck as delivered: DX (7) and its sandbox constraint (F-005 R10–R13, PR #94, the R13
+  checkpoint passed on the host and inside sbx 2026-11-05) and the init-scaffolding feedback line
+  (init writes the VISION skeleton and vendors ANTIPATTERNS since ADR-001 · F-005, PRs #80/#81).
+  Closes when the five land and this LOG gains a "milestone 2 closed" line; the version at close
+  is the human's call then — the 2026-10-10 standing rule bumps plugin.json per plugin-visible
+  feature regardless. Autonomy: the human authorized this session on 2026-11-05 to carry the items
+  through the loop without a per-commit prompt for as long as its model budget lasts ("work
+  autonomously for as long as there are fable credits") — a standing approval recorded here, not
+  left in conversation; `manual: true` requirements still wait for the human, and each item's PR
+  is stacked on the previous one's head because every one appends to this file.
