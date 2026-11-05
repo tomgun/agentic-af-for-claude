@@ -28,6 +28,9 @@ infrastructure):
 /plugin install af@agentic-af
 ```
 
+Which command comes first: a new product with no vision runs `/af:kickoff`
+first (it runs `af init` at its exit); an existing codebase runs `/af:init`.
+
 Then, in the repo you want to adopt it in, run `/af:init` — it scaffolds
 `product/`, vendors the `af` checker into `./bin/af`, and wires the gates.
 From there the loop is `/af:spec` → `/af:plan` → `/af:build` → `/af:done`,

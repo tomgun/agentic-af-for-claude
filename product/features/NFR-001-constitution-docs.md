@@ -29,6 +29,7 @@ feature.
   accuracy is human-owned, phase-boundary cadence.
 - 2026-08-31 [Discovered] /af:retro's first real run (2026-08-30) found README.md's status line stale: said 'Phase 3 complete... Phase 4 is next' and named 13 features, but 16 features are now shipped through Phase 5 (autonomy and retro both shipped since). Corrected to reflect current reality and name the two remaining not-yet-spec'd Phase 5 items (budget audit, v1.0 tag).
 - 2026-10-18 [Discovered] Coordinated F-006 edit (2026-10-18, R12): docs/SESSION_HYGIENE.md gains the measured per-session description tax (the plugin's ≈5.0k chars against the ECC review's ≈107k) as the reason behind the skills ≤8 / commands ≤12 budgets; tests/test_hooks.py::test_description_tax_documented re-measures it and goes red whenever the rounded figure changes.
+- 2026-11-05 [Discovered] coordinated F-021 R8 edit (2026-11-05): README.md gains the entry-point sentence; owned text otherwise untouched
 
 ## Acceptance review
 

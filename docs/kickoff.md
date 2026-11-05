@@ -14,15 +14,24 @@ the two lifecycles that already exist — the formal loop or the discovery
 phase ([adoption](adoption.md), "Prototype first"). It recommends the exit
 with one stated reason; the human chooses. Re-kickoff of a product that
 already has a vision is out of scope: the command refuses when
-`product/VISION.md` exists.
+`product/VISION.md` carries anything but init's untouched discovery skeleton.
+
+## Which command comes first
+
+Which command comes first: a new product with no vision runs `/af:kickoff`
+first (it runs `af init` at its exit); an existing codebase runs `/af:init`.
+Kickoff after `/af:init` is the supported order too: a freshly initialised
+repo is accepted and the init already run fixes the exit (preconditions
+below).
 
 ## Preconditions — state, never workflow position
 
 | Condition | Refusal |
 |---|---|
 | not inside a git repo | stop |
-| `product/VISION.md` exists | "a vision exists — kickoff is for a product with none; evolve it by hand or via /af:spec" |
-| already af-managed: any feature file, `product/baseline.json`, `.githooks/`, an af block in CLAUDE.md (the predicate `af init --discovery` refuses on), or `product/af.json` | stop naming `./bin/af status` |
+| `product/VISION.md` exists and is not init's untouched discovery skeleton (byte-equal to `af_lib.init.VISION_SKEL`; checked only in the discovery shape) | "a vision exists — kickoff is for a product with none; evolve it by hand or via /af:spec" |
+| af-managed beyond init's own output (the closed fact lists are commands/kickoff.md step 1) | stop naming `./bin/af status` |
+| freshly initialised by `/af:init`, in either lifecycle — shapes defined in commands/kickoff.md step 1 | accepted — the init already run fixes the exit; the other is not offered (init refuses it) |
 | an argument path does not exist | stop naming it — never guess a file |
 
 ## Inputs and the draft
@@ -87,8 +96,8 @@ stop).
 
 | Exit | Commands, in order | Ends with |
 |---|---|---|
-| **discovery** | `"${CLAUDE_PLUGIN_ROOT}"/bin/af init --discovery` (+ `--test CMD` / `--setup CMD` / `--mode M` only when the human named them) — prints `skip: product/VISION.md (exists)`, keeping the sparred vision → LOG line → commit A → `./bin/af backlog idea --tag idea --origin human "<open question>"` per question and `./bin/af backlog idea --tag idea --origin human "first task: <task>"` per agreed first task → commit B | `next: /af:build "<first task>"` — `/af:build` writes the proto-plan itself; a committed stub would count as a landed task (the feature's 2026-09-14 [Discovered] entry) |
-| **formal** | `"${CLAUDE_PLUGIN_ROOT}"/bin/af init` FIRST (`skip: no HEAD yet` → commit A, rerun; the baseline is that commit) → LOG line → epics via `./bin/af spec new --json -` (the skill's EPIC payload) → the 2–3 clearest leaf features via the LEAF payload with `parent:` set, 2–3 bullets each → the rest via `./bin/af backlog idea --tag idea --origin human` → `./bin/af backlog queue <leaf ids in order>` → `./bin/af check --fast --changed` → commit B | an ordered `## Queue` of leaves; `/af:spec F-NNN` deepens each rough spec later |
+| **discovery** | `"${CLAUDE_PLUGIN_ROOT}"/bin/af init --discovery` (+ `--test CMD` / `--setup CMD` / `--mode M` only when the human named them) — prints `skip: product/VISION.md (exists)`, keeping the sparred vision (in a discovery-initialised repo too: the draft replaced the skeleton) → LOG line → commit A → `./bin/af backlog idea --tag idea --origin human "<open question>"` per question and `./bin/af backlog idea --tag idea --origin human "first task: <task>"` per agreed first task → commit B | `next: /af:build "<first task>"` — `/af:build` writes the proto-plan itself; a committed stub would count as a landed task (the feature's 2026-09-14 [Discovered] entry) |
+| **formal** | `"${CLAUDE_PLUGIN_ROOT}"/bin/af init` FIRST (`skip: no HEAD yet` → commit A, rerun; the baseline is that commit; in a formal-initialised repo the rerun prints a `skip:` line per scaffold step, then its self-verify report) → LOG line → epics via `./bin/af spec new --json -` (the skill's EPIC payload) → the 2–3 clearest leaf features via the LEAF payload with `parent:` set, 2–3 bullets each → the rest via `./bin/af backlog idea --tag idea --origin human` → `./bin/af backlog queue <leaf ids in order>` → `./bin/af check --fast --changed` → commit B | an ordered `## Queue` of leaves; `/af:spec F-NNN` deepens each rough spec later |
 
 Init before `af spec new` is load-bearing, not stylistic: `af init` writes
 `product/baseline.json` only while no feature file other than its own starter
@@ -138,7 +147,11 @@ Same shape as the other commands ([workflow](workflow.md)):
   draft, the core-mechanic bar item), the options timing rule (none until
   the reflect-back is confirmed; confirm/amend never a prose prompt) and the
   exit question riding the disposition message; budgets as deltas (commands
-  ≤12, skills ≤8).
+  ≤12, skills ≤8). `test_fresh_init_precondition` pins the freshly-initialised
+  shapes and the exit each fixes, runs the router's skeleton one-liner against
+  init's real output and hostile edits, and asserts every init fact the route
+  relies on; `test_entry_point_docs` pins the entry-point sentence in
+  README.md, docs/adoption.md and this file.
 - **Firing (activation checkpoint, human-run)**: two scratch repos — a
   from-scratch discovery exit, and a two-document formal exit from zero
   commits — with named failure signatures: VISION written before "yes", a

@@ -12,6 +12,10 @@ graduation may replace a file every byte of which init itself wrote (the discove
 ci.yml and pre-commit hook, below). The exit
 code is the self-verify verdict: 0 means the wiring demonstrably fires.
 
+Which command comes first: a new product with no vision runs `/af:kickoff`
+first (it runs `af init` at its exit); an existing codebase runs `/af:init`.
+Kickoff is described in [kickoff.md](kickoff.md).
+
 A repo that is still a prototype starts in the **discovery phase** instead
 (`af init --discovery`, the last section of this page): no specs, no owns gates, a
 CI running the project's tests, one wall — the trace check, in a pre-commit hook and

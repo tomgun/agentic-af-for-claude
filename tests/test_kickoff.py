@@ -5,10 +5,13 @@ TEXT exists; the activation checkpoint proves the surfaces fire; the verifier
 and human merge own whether a session obeyed them. bin/af runs via subprocess
 against tmp_path fixtures only; real-repo budget assertions are DELTAS."""
 import json
+import os
 import re
 import subprocess
 import sys
 from pathlib import Path
+
+import pytest
 
 REPO = Path(__file__).resolve().parents[1]
 AF = REPO / "bin" / "af"
@@ -274,3 +277,156 @@ def test_router_invocations_parse():
             assert needle in r, needle
         ns = parser.parse_args(argv)
         assert ns.command == argv[0]
+
+
+# --- R7–R8: kickoff after /af:init, and which command comes first
+
+ENTRY_SENTENCE = ("Which command comes first: a new product with no vision runs "
+                  "`/af:kickoff` first (it runs `af init` at its exit); an existing "
+                  "codebase runs `/af:init`.")
+
+
+def files_under(d):
+    return sorted(p.name for p in d.rglob("*") if p.is_file()) if d.exists() else []
+
+
+def test_fresh_init_precondition(tmp_path, capsys):
+    # R7. Seen failing against: the pre-R7 router (no freshly-initialised
+    # shapes); a router with the two step-4 exit pairings swapped; a one-liner
+    # whose `!=` reads `==`; an init without the "already af-managed" raise,
+    # and one without the discovery-phase refusal of the formal init.
+    r, s = ws(ROUTER), ws(SKILL)
+    # part 1 — text tripwires: the router owns the shapes and the pairings
+    for needle in ("freshly initialised", "holds exactly `F-001-adopt-af.md`",
+                   "an empty directory is fine", "a vision exists",
+                   "from af_lib.init import VISION_SKEL", '"rb"',
+                   "an import error included", "re-run immediately before the write",
+                   "state `discovery` → the discovery exit is the only one offered",
+                   "state `formal` → the formal exit is the only one offered",
+                   "already af-managed", "graduate with ./bin/af init --graduate",
+                   "never switch exits on the fly",
+                   "skip: starter feature (feature files exist)"):
+        assert needle in r, ("router", needle)
+    assert re.search(r"holds exactly `([^`]+)`", r).group(1) == init.STARTER
+    assert "the init already run names the exit" in s
+    kdoc = ws((REPO / "docs" / "kickoff.md").read_text(encoding="utf-8"))
+    assert "freshly initialised" in kdoc and "VISION_SKEL" in kdoc, "docs/kickoff.md"
+    wdoc = ws((REPO / "docs" / "workflow.md").read_text(encoding="utf-8"))
+    assert "freshly initialised" in wdoc, "docs/workflow.md"
+
+    # part 2 — the router's skeleton check, extracted (never retyped) and run
+    code = re.search(r"`python3 -c '([^']+)'`", ROUTER).group(1)
+    env = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"}
+
+    def skeleton_check(root):
+        return subprocess.run([sys.executable, "-c", code], cwd=root, env=env,
+                              capture_output=True, text=True, timeout=60)
+
+    disc = tmp_path / "disc"
+    disc.mkdir()
+    git(disc, "init", "-q")
+    assert init.run_init(disc, discovery=True) == 0
+    vision = disc / "product" / "VISION.md"
+    skel = init.VISION_SKEL.encode()
+    assert (disc / "af_lib" / "init.py").is_file(), "discovery vendors af_lib"
+    assert skeleton_check(disc).returncode == 0, "discovery: untouched skeleton"
+    vision.write_bytes(skel[:-1] + b"!")
+    assert skeleton_check(disc).returncode != 0, "discovery: one byte changed"
+    vision.write_bytes(skel.replace(b"\n", b"\r\n"))
+    assert skeleton_check(disc).returncode != 0, "discovery: CRLF"
+    bare = tmp_path / "bare"
+    bare.mkdir()
+    git(bare, "init", "-q")
+    write(bare, "product/VISION.md", init.VISION_SKEL)
+    assert (bare / "product" / "VISION.md").read_bytes() == skel
+    p = skeleton_check(bare)
+    assert p.returncode != 0 and "ModuleNotFoundError" in p.stderr, \
+        ("no af_lib", p.returncode, p.stderr)
+
+    # part 3 — every shape fact against init's real output, then the init
+    # facts in the state kickoff reruns init in (a draft present, no LOG line)
+    draft = b"# Vision\n\n## What & why\n\nsparred draft\n"
+
+    def formal_shape(root, label):
+        assert files_under(root / "product" / "features") == [init.STARTER], label
+        assert files_under(root / "product" / "plans") == [], label
+        assert not (root / "product" / "af.json").exists(), label
+        assert not (root / "product" / "VISION.md").exists(), label
+
+    formal = tmp_path / "formal"
+    write(formal, "app.py", "print('x')\n")
+    git(formal, "init", "-q")
+    commit_all(formal, "first")
+    assert init.run_init(formal) == 0
+    formal_shape(formal, "formal")
+    assert (formal / "af_lib" / "init.py").is_file(), "formal vendors af_lib"
+    (formal / "product" / "VISION.md").write_bytes(draft)
+    capsys.readouterr()
+    assert init.run_init(formal) == 0
+    lines = capsys.readouterr().out.splitlines()
+    # the statusLine hint is advice on an opt-in step, not a scaffold write
+    assert [ln for ln in lines if not ln.startswith(
+        ("skip:", "af check:", "did: self-verify", "hint: af init --statusline"))] \
+        == [], lines
+    for line in ("skip: starter feature (feature files exist)",
+                 "skip: baseline (product/baseline.json exists)"):
+        assert line in lines, ("formal rerun", line)
+    assert (formal / "product" / "VISION.md").read_bytes() == draft
+    with pytest.raises(RuntimeError, match="already af-managed"):
+        init.run_init(formal, discovery=True)
+
+    zero = tmp_path / "zero"
+    zero.mkdir()
+    git(zero, "init", "-q")
+    capsys.readouterr()
+    assert init.run_init(zero) == 0
+    assert "skip: no HEAD yet (commit first, rerun af init)" in capsys.readouterr().out
+    assert not (zero / "product" / "baseline.json").exists()
+    formal_shape(zero, "formal, zero commits")
+    # --no-verify: before a baseline exists the wired hook's dead_refs check
+    # refuses init's own vendored files (test_init's unborn-HEAD precedent)
+    git(zero, "add", "-A")
+    git(zero, "commit", "-qm", "kickoff: adoption scaffold", "--no-verify")
+    assert init.run_init(zero) == 0
+    assert "did: product/baseline.json" in capsys.readouterr().out
+
+    shape = tmp_path / "shape"
+    shape.mkdir()
+    git(shape, "init", "-q")
+    assert init.run_init(shape, discovery=True) == 0
+    assert (shape / "product" / "VISION.md").read_bytes() == skel
+    af_json = json.loads((shape / "product" / "af.json").read_text(encoding="utf-8"))
+    assert af_json.get("phase") == "discovery", af_json
+    assert files_under(shape / "product" / "features") == []
+    assert files_under(shape / "product" / "plans") == []
+    (shape / "product" / "VISION.md").write_bytes(draft)
+    capsys.readouterr()
+    assert init.run_init(shape, discovery=True) == 0
+    assert "skip: product/VISION.md (exists)" in capsys.readouterr().out.splitlines()
+    assert (shape / "product" / "VISION.md").read_bytes() == draft
+    with pytest.raises(RuntimeError, match="graduate with"):
+        init.run_init(shape)
+
+
+def test_entry_point_docs():
+    # R8: the identical sentence in the three docs an adopter reads first, each
+    # at its pinned place — a tripwire on text, not proof an adopter reads it.
+    # Seen failing against: the pre-R8 README (sentence absent).
+    def doc(rel):
+        return ws((REPO / rel).read_text(encoding="utf-8"))
+
+    readme, adoption, kickoff = doc("README.md"), doc("docs/adoption.md"), \
+        doc("docs/kickoff.md")
+    for name, text in (("README.md", readme), ("docs/adoption.md", adoption),
+                       ("docs/kickoff.md", kickoff)):
+        assert text.count(ENTRY_SENTENCE) == 1, name
+    at = readme.index(ENTRY_SENTENCE)
+    install = readme.index("/plugin install af@agentic-af")
+    then = readme.index("Then, in the repo you want to adopt it in, run `/af:init`",
+                        install)
+    assert install < at < then, "README: after the install block, before /af:init"
+    assert adoption.index("0 means the wiring demonstrably fires.") \
+        < adoption.index(ENTRY_SENTENCE), "docs/adoption.md"
+    head = kickoff.index("## Which command comes first")
+    assert head < kickoff.index(ENTRY_SENTENCE) < kickoff.index("## ", head + 1), \
+        "docs/kickoff.md"

@@ -112,6 +112,11 @@ Recommend DISCOVERY when at least two of these hold:
 Otherwise recommend FORMAL. State the reason in one sentence; the human
 chooses — the rule recommends, never decides.
 
+A freshly initialised repo (router step 1's state `formal` or `discovery`)
+has no choice to recommend: the init already run names the exit, and the
+other exit is refused by `af init` itself. State that as the one reason and
+offer that exit and stop.
+
 ## `af spec new` payloads — verbatim, never improvised at run time
 
 Both are piped through the real backend by `tests/test_kickoff.py`: keep the
