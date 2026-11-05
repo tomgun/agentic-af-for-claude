@@ -3,7 +3,7 @@ id: "F-021"
 title: "Kickoff (vision from foundation docs or interview, sparred, then formal or discovery exit)"
 status: "shipped"
 parent: null
-blocked: null
+blocked: "ACTIVATION CHECKPOINT unrun (product/plans/F-021-plan.md ## Commits 3): two human-run scratch-repo legs from a plugin install of this branch — (a) /af:init then immediately /af:kickoff <pitch.md> to the formal exit, (b) /af:init --discovery then immediately /af:kickoff <pitch.md> to the discovery exit; record each outcome as a dated Notes line via af spec evolve, clear this field, then /af:done F-021"
 personas: ["developer or small team starting a new product from nothing", "product owner arriving with foundation documents (pitch, notes, research) to be turned into a vision and a plan"]
 owns:
   code: ["commands/kickoff.md", "skills/kickoff/SKILL.md", "af_lib/backlog.py", "af_lib/cli.py"]
