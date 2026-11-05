@@ -371,7 +371,8 @@ as `additionalContext` — one run, both fields (the JSON, the plugin version an
   `af · …`. Line 1 ends with ` · checker behind plugin → af init --upgrade` when the
   vendored checker differs from the plugin's (hooks.md says when).
 - `<branch> <sha>`: HEAD's branch and short sha, the one fragment `(no git)` without a
-  commit; the counts are features by `status:`; `queue` is the live queue top's id, or
+  commit; the counts are features by `status:`, the in-progress one over well-formed ids
+  only; `queue` is the live queue top's id, or
   `empty` when there is none or its id is not a well-formed `F-NNN`/`NFR-NNN`.
 - `proto-plans` counts every proto-plan, `open` the `Open for you` lines (the Trail's
   numbers); `<verdict>` is the CI row's word: the last run's conclusion, else its status
@@ -380,6 +381,10 @@ as `additionalContext` — one run, both fields (the JSON, the plugin version an
   `no test command` when the CI test command is unset or its marker is missing.
 - `<next: text>` and `<push hint>` are the [`next:` line](#the-next-line-the-sessionstart-briefs-second-line)
   and its push hint, unchanged.
+- in-progress, blocked and the discovery counts are `status.progress`, `status.blocked`
+  and `status.discovery_state`, the helpers the status bar shares (F-005 R11): the brief's
+  `in-progress`, the dashboard's `blocked (N):` rows, the `Open for you` ledger and the
+  bar's `af:` segment cannot drift apart.
 
 Every repository-derived fragment (branch, sha, version, ids, the CI verdict, and every
 fragment inside the `next:` text) is collapsed to one line with control characters

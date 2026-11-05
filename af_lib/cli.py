@@ -93,6 +93,10 @@ def build_parser() -> argparse.ArgumentParser:
                           "informationally); replaces only the placeholder")
     ini.add_argument("--setup", metavar="CMD", type=_one_line,
                      help="with --discovery: the CI dependency-install line")
+    ini.add_argument("--statusline", action="store_true",
+                     help="also wire the af status bar into the project's .claude/settings.json "
+                          "— a committed, project-wide key that outranks personal ~/.claude "
+                          "statusLines; never overwrites an existing statusLine; not with --upgrade")
     ini.set_defaults(func=cmd_init, parser=ini)
     st = sub.add_parser("status", help="derived dashboard — fail-soft, the dashboard always "
                                        "exits 0; --where exits 1 when not located "
@@ -108,6 +112,10 @@ def build_parser() -> argparse.ArgumentParser:
                       help="print the SessionStart hook payload — the dashboard as context "
                            "plus the three-line brief; docs/hooks.md")
     st.set_defaults(func=cmd_status)
+    sub.add_parser("statusline", help="print the Claude Code status bar from the statusLine "
+                                      "JSON payload on stdin; at a terminal, or with echo '{}' "
+                                      "| ./bin/af statusline, a preview with the repo and af "
+                                      "segments (docs/adoption.md)").set_defaults(func=cmd_statusline)
     sp = sub.add_parser("spec", help="deterministic backend for spec elicitation "
                                      "(F-008): mint IDs, render feature files, "
                                      "append [Discovered] entries")
@@ -202,10 +210,14 @@ def cmd_init(args) -> int:
     from af_lib import init
     if (args.test or args.setup) and not args.discovery:
         args.parser.error("--test/--setup require --discovery")
+    if args.statusline and args.upgrade:
+        args.parser.error("--statusline: not with --upgrade (--upgrade never touches the "
+                          "statusLine key — run af init --statusline on its own)")
     try:
         return init.run_init(Path.cwd(), upgrade=args.upgrade, mode=args.mode,
                              discovery=args.discovery, graduate=args.graduate,
-                             test_cmd=args.test, setup_cmd=args.setup)
+                             test_cmd=args.test, setup_cmd=args.setup,
+                             statusline=args.statusline)
     except RuntimeError as e:
         print(f"error: {e}", file=sys.stderr)
         return 1
@@ -241,6 +253,13 @@ def cmd_status(args) -> int:
         print(status.build_status(Path.cwd(), verbose=args.verbose))
     except Exception as e:
         print("status: degraded — " + _degraded(e))
+    return 0
+
+
+def cmd_statusline(args) -> int:
+    # bytes both ways: a non-UTF-8 stdin or stdout encoding can never blank the bar
+    from af_lib import bar
+    sys.stdout.buffer.write(bar.line(sys.stdin.buffer).encode("utf-8", "replace") + b"\n")
     return 0
 
 

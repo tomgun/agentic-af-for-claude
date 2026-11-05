@@ -1080,3 +1080,50 @@
   docs/checks.md's row untouched; this line is the record. Route: the evolve shape (the
   F-002/F-006/F-010 precedent) — F-023 stays `shipped`, the verifier re-reviews R1–R12 at the
   head that includes this commit and rewrites the acceptance review, no flip.
+- 2026-10-22 [decision] F-005 evolution (R10–R13, the status bar): custom LOC budget
+  raised 3810 → 3960 (`MAX_LOC` in af_lib/checks.py, CLAUDE.md's Budgets line, docs/checks.md's
+  row), provisional. Measured 3807 at 24692c9; the plan's estimate for af_lib/bar.py (≈75), the
+  subcommand and the init flag in cli.py (+14), the pure settings merge in init.py (+24) and
+  the three shared helpers in status.py (+12) is ≈+125 (≈3932), the margin sized by the F-006
+  Commit 5 undercount (40 % on the new module). Tightening promise: at `/af:done` the limit
+  drops to the measured build total rounded up to the next multiple of 10, with its own LOG
+  line (the F-002/F-010/F-023 route); a build commit above the cap stops and asks for a
+  second governed line, never trims docstrings or drops a segment. Tracking anchor for the
+  deletion list (ANTIPATTERNS 12): the BACKLOG line "Tracked deletion candidates (ANTIPATTERNS
+  12)…" under `## Follow-ups` — F-004 R6's `--verbose` per-record block (+8) → `/af:spec
+  F-004`; `hooks/pretool_guard.sh` category (e) → an F-006 fix follow-up; this PR deletes
+  none of them, and replaces `brief`'s inline in-progress count, `_position`'s inline blocked
+  test and `_discovery_derive`'s inline Open ledger with the shared helpers. The human
+  approves the number at the PR.
+- 2026-11-05 [decision] Custom LOC budget stays 3960 at F-005's /af:done — the tightening the
+  2026-10-22 provisional line promised resolves to no change: the build total measured 3959 at
+  dcba3ac (`af_lib.checks.total_loc`, the counter the wall runs), next multiple of 10 = 3960,
+  the provisional itself; room left is 1 line. `MAX_LOC`, CLAUDE.md's Budgets line and
+  docs/checks.md's row untouched; this line is the record. Route: the evolve shape (the
+  F-002/F-006/F-010/F-023 precedent) — F-005 stays `shipped`, the verifier re-reviews R1–R13 at
+  the head that includes this commit and rewrites the acceptance review, no flip. The two
+  cross-feature literal pins the build met (F-002's subcommand registry, F-024's init-output
+  prefixes) were edited by the session inside the unit, one token each, recorded on F-005's Notes.
+- 2026-11-05 [decision] Milestone "hands-off loop" — the second milestone; adopter-ready closed
+  2026-10-20. The aim: the human's part of the loop shrinks to merging PRs and answering
+  `blocked:` questions — two or three features in flight at once, every commit decision reaching
+  the human through the structured question tool, and the evidence a merge needs carried in the
+  PR body. Work, in this order, each an existing Ideas line placed at the head of ## Ideas by this
+  groom (evolutions of shipped features enter via `/af:spec F-NNN`, the 2026-10-11 pattern):
+  (1) the F-021 kickoff-after-init bug; (2) DX (5) structured commit proposals, with the F-012
+  requirement-ID-in-test-names line and the F-011 Verified-by PR-body line beside it — the same
+  route text; (3) the F-011/F-012 verify-fix boundary clause, landed before anything runs
+  unattended; (4) F-013 /af:auto parallel mode; (5) PyPI packaging — its re-entry condition (a
+  second external adopter) waived by the human 2026-11-05 ("let's do all"). The three
+  agent-originated lines in (2) and (3) were adopted by the human in conversation 2026-11-05 from
+  the session's proposal and re-marked `[human]` (the origin rule: a proposal the human adopted).
+  Struck as delivered: DX (7) and its sandbox constraint (F-005 R10–R13, PR #94, the R13
+  checkpoint passed on the host and inside sbx 2026-11-05) and the init-scaffolding feedback line
+  (init writes the VISION skeleton and vendors ANTIPATTERNS since ADR-001 · F-005, PRs #80/#81).
+  Closes when the five land and this LOG gains a "milestone 2 closed" line; the version at close
+  is the human's call then — the 2026-10-10 standing rule bumps plugin.json per plugin-visible
+  feature regardless. Autonomy: the human authorized this session on 2026-11-05 to carry the items
+  through the loop without a per-commit prompt for as long as its model budget lasts ("work
+  autonomously for as long as there are fable credits") — a standing approval recorded here, not
+  left in conversation; `manual: true` requirements still wait for the human, and each item's PR
+  is stacked on the previous one's head because every one appends to this file.

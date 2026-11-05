@@ -1,8 +1,17 @@
 {
   "extraKnownMarketplaces": {
-    "agentic-af": { "source": { "source": "directory", "path": "./" } }
+    "agentic-af": {
+      "source": {
+        "source": "directory",
+        "path": "./"
+      }
+    }
   },
   "enabledPlugins": {
     "af@agentic-af": true
+  },
+  "statusLine": {
+    "type": "command",
+    "command": "./bin/af statusline"
   }
 }

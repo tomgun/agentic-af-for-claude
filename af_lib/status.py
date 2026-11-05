@@ -45,6 +45,18 @@ def _ok_id(fid) -> bool:
     return isinstance(fid, str) and _ID.fullmatch(fid) is not None
 
 
+def blocked(f) -> bool:
+    """The awaiting-human predicate, any status: the dashboard's rows and the bar's count."""
+    return f.blocked is not None
+
+
+def progress(features) -> tuple:
+    """(sorted in-progress ids, blocked count) — the brief's and the bar's one count; a
+    malformed id is a schema finding for `af check`, never a thing to print."""
+    return (sorted(f.id for f in features if f.status == "in-progress" and _ok_id(f.id)),
+            sum(blocked(f) for f in features))
+
+
 def _git(root, *args) -> str:
     proc = subprocess.run(["git", *args], cwd=str(root),
                           capture_output=True, text=True, timeout=10)
@@ -264,7 +276,7 @@ def _attribute(root, features, prs) -> dict:
 def _position(root, f, pr):
     """Pinned total precedence: awaiting-human > awaiting-merge > building >
     plan-approved > planned > counts-only; `pr` is the number _attribute decided."""
-    if f.blocked is not None:
+    if blocked(f):
         return "awaiting-human", None
     if f.status not in ACTIVE:
         return None, None
@@ -385,6 +397,12 @@ def _proto_plans(root) -> list:
     return [(p.name[:10], p.name[17:-3], p) for p in plans]
 
 
+def discovery_state(root) -> tuple:
+    """(proto-plans, [(slug, question)] per ## Open line) — the Open ledger's and the bar's one count."""
+    plans = _proto_plans(root)
+    return plans, [(slug, q) for _, slug, p in plans for q in _section_lines(p, "## Open")]
+
+
 def _uncommitted(root) -> set:
     """Repo-relative paths under product/plans that are untracked or modified."""
     try:
@@ -456,15 +474,15 @@ def _hooks_row(root) -> str:
 
 
 def _discovery_derive(root, head, now, push) -> Discovery:
-    plans = _proto_plans(root)
+    plans, open_ = discovery_state(root)
     uncommitted = _uncommitted(root)
     wip = [pl for pl in plans if pl[2].relative_to(root).as_posix() in uncommitted]
     # the newest WIP plan's task, quotes swapped so `/af:build "<task>"` stays one argument
     task = (_line((_section_lines(wip[0][2], "## Task") or [wip[0][1]])[0]).replace('"', "'")
             if wip else None)
-    ledger = {title: [f"  {_line(slug)}: {_line(q)}" for _, slug, p in plans
-                      for q in _section_lines(p, heading)]
-              for heading, title in (("## Open", "Open for you"), ("## Untested", "Untested"))}
+    ledger = {"Open for you": [f"  {_line(slug)}: {_line(q)}" for slug, q in open_],
+              "Untested": [f"  {_line(slug)}: {_line(q)}" for _, slug, p in plans
+                           for q in _section_lines(p, "## Untested")]}
     log = Path(root) / checks.LOG_PATH
     decisions = sum(1 for ln in log.read_text(encoding="utf-8", errors="replace").splitlines()
                     if _DECISION_RE.match(ln)) if log.is_file() else 0
@@ -623,8 +641,8 @@ def brief(s, version="", behind=False) -> list:
                 f"{len(s.ledger['Open for you'])} · CI {_line(s.ci[0])}{flag}", nxt, GRADUATE_LINE]
     at = f"{_line(s.head[0])} {_line(s.head[1])}" if s.head else "(no git)"
     top = _line(s.queue_top[0]) if s.queue_top and _ok_id(s.queue_top[0]) else "empty"
-    n = {st: sum(1 for f in s.features if f.status == st) for st in ("in-progress", "shipped")}
-    return [f"{lead} · {at} · in-progress {n['in-progress']} · shipped {n['shipped']} · queue {top}{flag}",
+    shipped = sum(1 for f in s.features if f.status == "shipped")
+    return [f"{lead} · {at} · in-progress {len(progress(s.features)[0])} · shipped {shipped} · queue {top}{flag}",
             nxt, HELP_LINE]
 
 

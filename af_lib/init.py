@@ -40,6 +40,8 @@ SETTINGS = ".claude/settings.json"
 MARKETPLACE = "agentic-af"                          # F-007: the plugin reference
 PLUGIN_KEY = "af@agentic-af"
 GH_SOURCE = {"source": {"source": "github", "repo": "tomgun/agentic-af-for-claude"}}
+# project-relative: the committed key runs the repo's own vendored checker in any sandbox
+STATUSLINE_ENTRY = {"type": "command", "command": "./bin/af statusline"}
 MODES = ("tech-lead", "visionary", "autonomous")    # ADR-002 spectrum; F-013 consumes
 PHASES = ("discovery", "graduating")                # absent key IS the formal phase
 INVALID = object()                                  # read_phase: unparseable/unknown — routed as formal, never silent
@@ -464,36 +466,53 @@ def expected_ci(root: Path) -> str:
     return _adopter_ci(setup, test)
 
 
-def _plugin_ref(root: Path) -> None:
-    """F-007 R5: entry-level merge — ensure the two plugin entries, preserve
-    every sibling entry, respect an explicit user disable, and never touch a
-    file that doesn't parse (a green init over clobbered settings is worse
-    than a loud skip)."""
+def merge_settings(data: dict, statusline: bool):
+    """F-007 R5 + F-005 R12, pure: (the new settings or None when unchanged, the report
+    lines). The plugin entries and the statusLine are decided independently; an existing
+    entry of any value is never overwritten and an explicit disable never re-enabled."""
+    from af_lib.status import _line  # local: the import pin keeps init's module set to itself
+    new, lines = json.loads(json.dumps(data)), []
+    markets, plugins = new.get("extraKnownMarketplaces", {}), new.get("enabledPlugins", {})
+    changed = False
+    if not isinstance(markets, dict) or not isinstance(plugins, dict):
+        lines.append(f"skip: {SETTINGS} (plugin keys are not objects — fix by hand)")
+    else:
+        new["extraKnownMarketplaces"], new["enabledPlugins"] = markets, plugins
+        changed = MARKETPLACE not in markets or PLUGIN_KEY not in plugins
+        markets.setdefault(MARKETPLACE, dict(GH_SOURCE))
+        if plugins.setdefault(PLUGIN_KEY, True) is not True:
+            lines.append(f"skip: enabledPlugins[{PLUGIN_KEY}] (explicitly disabled — not re-enabling)")
+        lines.append(f"did: plugin reference in {SETTINGS}" if changed
+                     else f"skip: plugin reference ({SETTINGS} entries present)")
+    if "statusLine" not in data and statusline:
+        new["statusLine"], changed = dict(STATUSLINE_ENTRY), True
+        lines += [f"did: statusLine ({SETTINGS})", "note: restart the Claude Code session — "
+                  "the bar stays blank until the folder is trusted (docs/adoption.md)"]
+    elif "statusLine" not in data:
+        lines.append(f"hint: af init --statusline wires the bar into {SETTINGS}")
+    elif statusline and data["statusLine"] == STATUSLINE_ENTRY:
+        lines.append("skip: statusLine (exists)")
+    elif statusline:
+        v = data["statusLine"]
+        v = v["command"] if isinstance(v, dict) and isinstance(v.get("command"), str) else json.dumps(v)
+        lines.append(f"skip: statusLine (exists, not af's: {_line(v)[:60]} — edit {SETTINGS} by hand)")
+    return (new if changed else None), lines
+
+
+def _plugin_ref(root: Path, statusline: bool = False) -> None:
+    """The project's settings file (the plugin entries, the statusLine): read →
+    merge_settings → one write when it changed; a file that doesn't parse is reported and
+    never touched (a green init over clobbered settings is worse than a loud skip)."""
     p = root / SETTINGS
     data = _read_json_object(p, SETTINGS)
     if data is False:
         return
-    data = data or {}
-    markets = data.setdefault("extraKnownMarketplaces", {})
-    plugins = data.setdefault("enabledPlugins", {})
-    if not isinstance(markets, dict) or not isinstance(plugins, dict):
-        _say(f"skip: {SETTINGS} (plugin keys are not objects — fix by hand)")
-        return
-    changed = False
-    if MARKETPLACE not in markets:
-        markets[MARKETPLACE] = dict(GH_SOURCE)
-        changed = True
-    if PLUGIN_KEY not in plugins:
-        plugins[PLUGIN_KEY] = True
-        changed = True
-    elif plugins[PLUGIN_KEY] is not True:
-        _say(f"skip: enabledPlugins[{PLUGIN_KEY}] (explicitly disabled — not re-enabling)")
-    if not changed:
-        _say(f"skip: plugin reference ({SETTINGS} entries present)")
-        return
-    p.parent.mkdir(parents=True, exist_ok=True)
-    p.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
-    _say(f"did: plugin reference in {SETTINGS}")
+    new, lines = merge_settings(data or {}, statusline)
+    if new is not None:
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(json.dumps(new, indent=2) + "\n", encoding="utf-8")
+    for line in lines:
+        _say(line)
 
 
 def _mode(root: Path, mode) -> None:
@@ -857,7 +876,7 @@ def self_verify_discovery(root: Path, ran_test: bool) -> int:
     return 0
 
 
-def _run_discovery(root: Path, mode, test_cmd, setup_cmd) -> int:
+def _run_discovery(root: Path, mode, test_cmd, setup_cmd, statusline: bool) -> int:
     """R1/R13: gate-free artifacts, tests + trace CI, one trace hook; every refusal first."""
     if _feature_files(root) or (root / "product" / "baseline.json").exists() \
             or (root / ".githooks" / "pre-push").exists() or _claude_block_state(root) == "other":
@@ -887,7 +906,7 @@ def _run_discovery(root: Path, mode, test_cmd, setup_cmd) -> int:
             _set_marker_command(root, DISCOVERY_SETUP_MARKER, PLACEHOLDER_SETUP, setup_cmd,
                                 "setup")
     _claude(root, CLAUDE_DISCOVERY_BLOCK)
-    _plugin_ref(root)
+    _plugin_ref(root, statusline)
     _phase_key(root, "discovery", mode)
     _vendor(root)
     _docs(root)
@@ -897,7 +916,7 @@ def _run_discovery(root: Path, mode, test_cmd, setup_cmd) -> int:
     return self_verify_discovery(root, ran_test=bool(test_cmd))
 
 
-def _run_graduate(root: Path, today: str) -> int:
+def _run_graduate(root: Path, today: str, statusline: bool) -> int:
     """The opening (F-020 R5 as evolved by F-024 R1): discovery → graduating, one way;
     every precondition refuses BEFORE the first write. The phase key stays so the
     finish can be read off feature status alone."""
@@ -933,7 +952,7 @@ def _run_graduate(root: Path, today: str) -> int:
              HOOK_T.format(name="pre-commit"),
              ".githooks/pre-commit (discovery trace hook → formal wall)",
              "apply .githooks/pre-commit.new — the formal pre-commit runs af check --fast --changed")
-    return _run_formal(root, upgrade=False, mode=None,
+    return _run_formal(root, upgrade=False, mode=None, statusline=statusline,
                        baseline_what="the prototype's last commit, grandfathered")
 
 
@@ -952,11 +971,11 @@ def finish_debt(root):
     return open_, sorted(retro.unwatched(root)), []
 
 
-def _run_finish(root: Path, today: str) -> int:
+def _run_finish(root: Path, today: str, statusline: bool) -> int:
     """F-024 R3: the idempotent formal steps first (an interrupted graduation completes on
     rerun, and a red self-verify returns with the phase intact), then the phase drops only
     when nothing is owed — otherwise the finish itself writes nothing and names the debt."""
-    rc = _run_formal(root, upgrade=False, mode=None)
+    rc = _run_formal(root, upgrade=False, mode=None, statusline=statusline)
     if rc:
         return rc
     open_, unwatched, errors = finish_debt(root)
@@ -991,12 +1010,12 @@ def _handoff(root: Path, path: Path, own: str, new: str, did: str, todo: str) ->
         _say(f"todo: {todo}")
 
 
-def _run_formal(root: Path, upgrade: bool, mode, baseline_what=None) -> int:
+def _run_formal(root: Path, upgrade: bool, mode, statusline: bool, baseline_what=None) -> int:
     _scaffold(root)
     _githooks(root)
     _write(root / CI_PATH, CI_YML, CI_PATH)
     _claude(root)
-    _plugin_ref(root)
+    _plugin_ref(root, statusline)
     _mode(root, mode)
     _baseline(root, *([baseline_what] if baseline_what else []))
     _vendor(root)
@@ -1007,7 +1026,7 @@ def _run_formal(root: Path, upgrade: bool, mode, baseline_what=None) -> int:
 
 
 def run_init(root, upgrade=False, mode=None, discovery=False, graduate=False,
-             test_cmd=None, setup_cmd=None) -> int:
+             test_cmd=None, setup_cmd=None, statusline=False) -> int:
     """The idempotent steps (docs/adoption.md); exit = self-verify's verdict.
     Deliberate refusals raise RuntimeError with nothing written."""
     root = Path(root)
@@ -1017,19 +1036,19 @@ def run_init(root, upgrade=False, mode=None, discovery=False, graduate=False,
         raise RuntimeError("not a git repository — run `git init` first "
                            "(af init wrote nothing)")
     if discovery:
-        return _run_discovery(root, mode, test_cmd, setup_cmd)
+        return _run_discovery(root, mode, test_cmd, setup_cmd, statusline)
     if graduate:  # one phase read dispatches: discovery opens, graduating finishes
         phase = read_phase(root)
         if phase is INVALID:
             raise RuntimeError("product/af.json is unparseable or carries an unknown phase "
                                "— fix the file; af init wrote nothing")
         if phase == "graduating":
-            return _run_finish(root, date.today().isoformat())
+            return _run_finish(root, date.today().isoformat(), statusline)
         if phase != "discovery":
             raise RuntimeError("not in the discovery or graduating phase — nothing to "
                                "graduate or finish; af init wrote nothing")
-        return _run_graduate(root, date.today().isoformat())
+        return _run_graduate(root, date.today().isoformat(), statusline)
     if read_phase(root) == "discovery":  # a formal init here would strand the repo
         raise RuntimeError(f"repo is in the discovery phase — graduate with {GRADUATE_CMD} "
                            "(af init wrote nothing)")
-    return _run_formal(root, upgrade, mode)
+    return _run_formal(root, upgrade, mode, statusline)
