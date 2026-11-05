@@ -1095,3 +1095,12 @@
   none of them, and replaces `brief`'s inline in-progress count, `_position`'s inline blocked
   test and `_discovery_derive`'s inline Open ledger with the shared helpers. The human
   approves the number at the PR.
+- 2026-11-05 [decision] Custom LOC budget stays 3960 at F-005's /af:done — the tightening the
+  2026-10-22 provisional line promised resolves to no change: the build total measured 3959 at
+  dcba3ac (`af_lib.checks.total_loc`, the counter the wall runs), next multiple of 10 = 3960,
+  the provisional itself; room left is 1 line. `MAX_LOC`, CLAUDE.md's Budgets line and
+  docs/checks.md's row untouched; this line is the record. Route: the evolve shape (the
+  F-002/F-006/F-010/F-023 precedent) — F-005 stays `shipped`, the verifier re-reviews R1–R13 at
+  the head that includes this commit and rewrites the acceptance review, no flip. The two
+  cross-feature literal pins the build met (F-002's subcommand registry, F-024's init-output
+  prefixes) were edited by the session inside the unit, one token each, recorded on F-005's Notes.
