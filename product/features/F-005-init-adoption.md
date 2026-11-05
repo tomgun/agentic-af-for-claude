@@ -3,7 +3,7 @@ id: F-005
 title: Init & adoption
 status: shipped
 parent: null
-blocked: null
+blocked: "activation checkpoint R13 (plan Commit 4, D8 steps 2–3) is human-run, with the statusLine key committed in .claude/settings.json: start a Claude Code session inside the sandbox in this worktree and read the bar (the model, f-005-init-adoption:worktree-f-005-init-adoption, ctx: after the first response, the rate windows, af: idle), then a session on the host in the same directory — the same bar from the same committed key, the personal statusLine overridden; confirm each line as seen; the session records the R13 Notes line (dated, the lines quoted, the session ids, time ./bin/af statusline </dev/null) via af spec evolve, clears this, then /af:done F-005 in a fresh session; a blank bar → D8 causes in order (folder not trusted, cwd not the project root, dubious ownership, a stale vendored checker); see product/plans/F-005-plan.md D8"
 personas: [adopter, maintainer]
 lenses: ["ux-usability"]
 owns:
