@@ -40,6 +40,7 @@ reads `follow-up for F-NNN: <finding>` so /af:groom can grep for it. Your
 summary then names each recorded line — never a discovery that is not yet
 in the working tree. The feature file is otherwise never edited: af spec
 evolve is its only write; status, requirements, owns and blocked stay untouched.
+Put the requirement ID in every new test: in its first docstring line when the spec already pinned the node name (this repo's case), else in its name (`test_r3_<behaviour>`) or describe block (`describe('<thing> (R1, R2)')`).
 Code-quality lenses — apply while coding; each names docs/CODE_QUALITY.md for depth:
   - Explicit dependencies: pass config/clock/db as arguments, nothing hidden; report any implicit dependency added (docs/CODE_QUALITY.md)
   - Functional core, imperative shell: decisions pure, I/O thin; flag any conditional logic added to the shell; for each new test, name the broken implementation it was seen failing against (docs/CODE_QUALITY.md)
@@ -128,7 +129,8 @@ Test where testable: write the failing test, run it red, then make it green — 
 Per unfinished plan batch: spawn ONE fresh implementer subagent, verify,
 run the lens review below when the effective lens set is non-empty, then propose the batch
 commit to the human — every commit is proposed for approval, none is made
-without it. Resume state is derived from git, never session memory.
+without it — a structured question through the AskUserQuestion tool;
+commands/build.md step 3 carries the options and their meaning. Resume state is derived from git, never session memory.
 Model: `models.implementer` / `models.fix` in `product/af.json`, absent = the session model — passed on the spawn; a refused model is a stop naming the entry, never a retry without it.
 
 Verify command: `./bin/af check --all --strict` — the wall /af:done demands.
@@ -181,8 +183,11 @@ At most 3 fix iterations, then STOP and report — red work is never committed.
 
 An iteration = one fix spawn + one re-run. Still red after 3: relay the
 final failure verbatim, leave the working tree as evidence, propose NO
-commit, and hand the decision to the human — fix by hand, re-plan, or set
-`blocked:` (the escalation route when the failure encodes a question).
+commit, and hand the decision to the human through the structured question
+tool — options exactly `fix by hand` / `re-plan` / `set blocked:` (the
+escalation route when the failure encodes a question); under /af:auto no
+question is asked — commands/auto.md step 5 reads the early stop and STOPs
+the run.
 
 /af:build NEVER writes `status: shipped` — that write is /af:done's alone.
 

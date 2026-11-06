@@ -21,7 +21,7 @@ answer beside them, so an option set is never closed by the tool itself — the 
 say what a free-text answer means. What the tool returns in a headless run (`-p`, the
 feature's 2026-10-17 checkpoint legs) is not yet observed; checkpoint leg (e) observes it and
 the route treats any non-option result as "no answer" (C1, r2C3). Under /af:auto the build's
-early stop is already handled: commands/auto.md step 4 reads a max-3 stop or an unrun
+early stop is already handled: commands/auto.md loop step 5 reads a max-3 stop or an unrun
 checkpoint and STOPs the run (C5), and its "Autonomous commit approval" subsection intercepts
 every commit proposal with the auto-reviewer.
 
@@ -111,7 +111,7 @@ three full-line-pinned lines (`Verify command: \``, `At most 3 fix iterations`, 
    > propose NO commit, and hand the decision to the human through the structured question
    > tool — options exactly `fix by hand` / `re-plan` / `set blocked:` (the escalation route
    > when the failure encodes a question); under /af:auto no question is asked — commands/auto.md
-   > step 4 reads the early stop and STOPs the run.
+   > step 5 reads the early stop and STOPs the run.
 
 Pinned strings (test, each inside its section slice — testing-2, C8): in the step-3 slice
 (`3. Work-unit loop` to `4. Implementer spawn`): `through the AskUserQuestion tool`, `carries
@@ -332,7 +332,7 @@ proposal at all. Result: **not converged: contest** — round 2 audits.
 | C2 | "exactly" ignores the tool's free-text answer; `amend` collection unpinned (major) | accepted — §header platform fact; §Surface 1.1: free text is never approval (its handling settled in round 2, r2C2); the message is collected by one follow-up question (its shape settled in round 2, r2C6) |
 | C3 | content `amend` skips the lens review; red after amend undefined (major) | accepted (second option) — §Scope: `amend` is message-only, a content change is `drop` + fix by hand + the full pass; contested A5/protect set (round paragraph), upheld by r2C1 and r2A3 |
 | C4 | `drop` leaves the loop undefined (major) | accepted — §Surface 1.1: `drop` asks the step-6 question with the three routes (with A3; completed by r2C1) |
-| C5 | the STOP question has no /af:auto carve-out (major) | accepted — §Surface 1.3 / 2.3: "under /af:auto no question is asked — commands/auto.md step 4 reads the early stop and STOPs the run" (auto.md line 69 checked), pinned |
+| C5 | the STOP question has no /af:auto carve-out (major) | accepted — §Surface 1.3 / 2.3: "under /af:auto no question is asked — commands/auto.md step 5 reads the early stop and STOPs the run" (auto.md line 69 checked; the plan first wrote "step 4", the implementer found the early-stop handling in loop step 5 and the literal was corrected in the unit commit), pinned |
 | C6 | the hard-line edit contradicts /af:auto (major) | accepted via A1 — the hard-line edit is deleted |
 | C7 | the STOP line never written in full (major) | accepted — §Surface 1.3 carries the complete sentence; both files take it word for word; pinned whole (with A4, r2-code-quality-1) |
 | C8 | a deleted option goes unnoticed (minor) | accepted — §Surface 1 pinned strings: the contiguous option clause inside the step-3 slice; seen-red names the mutation |

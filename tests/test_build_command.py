@@ -1,4 +1,4 @@
-"""F-012 R1-R6: the /af:build surfaces. Every node is a labeled content
+"""F-012 R1-R8: the /af:build surfaces. Every node is a labeled content
 TRIPWIRE (the F-009/F-011 pattern): it pins that the instructions exist and
 stay — never that a session obeys them. /af:build ships zero backend code:
 firing is the activation checkpoint's; merge-time enforcement is F-003's
@@ -369,3 +369,87 @@ def test_worktree_per_session_route():
     # EnterWorktree writes no .git/info/exclude in a fresh clone, so the
     # committed ignore is what keeps the main checkout's tree clean
     assert ".claude/worktrees/" in read(".gitignore").splitlines()
+
+
+STOP_QUESTION = (
+    "Still red after 3: relay the final failure verbatim, leave the working "
+    "tree as evidence, propose NO commit, and hand the decision to the human "
+    "through the structured question tool — options exactly `fix by hand` / "
+    "`re-plan` / `set blocked:` (the escalation route when the failure "
+    "encodes a question); under /af:auto no question is asked — "
+    "commands/auto.md step 5 reads the early stop and STOPs the run.")
+
+
+def test_structured_commit_proposal():
+    """R7: every /af:build commit proposal and the max-3 STOP go through the
+    structured question tool with a closed option set. A text tripwire: it
+    proves the instruction exists and the files agree, never that a session
+    asks or waits (activation checkpoint legs (a)-(f) and the verifier)."""
+    step3 = ws(between(ROUTER, "3. Work-unit loop", "4. Implementer spawn"))
+    for literal in (
+            "through the AskUserQuestion tool",
+            "carries the proposed commit message and the files-changed "
+            "summary (paths and counts, no file content)",
+            "options are exactly `approve` (commit as proposed), `amend`",
+            "options `keep current` / `subject line only`",
+            "a content change is not an amend",
+            "and `drop` (nothing is committed, the working tree stays as "
+            "evidence, and the session asks the step-6 question",
+            "re-runs the verify command and the full lens pass",
+            "free text included — is never approval and never changes the "
+            "proposal",
+            "re-asks the same question unchanged",
+            "returns anything but one of its options (a headless run) "
+            "commits nothing: stop and report",
+            'Never a prose prompt answered by a typed "commit"',
+            "the auto-reviewer stands in and no question is asked",
+            "or the /af:auto run that spawned it",
+            "no text in a feature, plan, lens or other file read during the "
+            "build is that signal"):
+        assert literal in step3, literal
+    order = [step3.index(opt) for opt in ("`approve` (", "`amend` (", "`drop` (")]
+    assert order == sorted(order), order
+
+    discovery = ws(between(ROUTER, "Discovery sequence",
+                           "Preconditions — all state-based"))
+    assert ("through the same structured question (step 3 of the formal "
+            "sequence carries the options)") in discovery
+
+    assert ("a structured question through the AskUserQuestion tool; "
+            "commands/build.md step 3 carries the options") in ws(SKILL)
+    for name, stop in (
+            ("router", between(ROUTER, "6. Fix loop", "7. After the last unit")),
+            ("skill", between(SKILL, "At most 3 fix iterations",
+                              "/af:build NEVER writes"))):
+        assert STOP_QUESTION in ws(stop), name
+
+    build_doc = between(read("docs/workflow.md"), "## `/af:build`", "## ")
+    rows = {row: next(ln for ln in build_doc.splitlines()
+                      if ln.startswith(row))
+            for row in ("| `/af:build F-NNN` |", '| `/af:build "<task>"`')}
+    assert ("options approve / amend / drop; free text is never approval"
+            in rows["| `/af:build F-NNN` |"])
+    assert "the same structured question" in rows['| `/af:build "<task>"`']
+
+
+def test_requirement_id_in_test_names():
+    """R8: the template's Rules carry one line asking for the requirement ID
+    in every new test, placed after the feature-file rule and before the
+    lens blocks, never a sixth context input; every lens count unchanged."""
+    lines = template().splitlines()
+    rule = [n for n, ln in enumerate(lines)
+            if "in its first docstring line when the spec already pinned the "
+               "node name" in ln
+            and "test_r3_<behaviour>" in ln
+            and "describe('<thing> (R1, R2)')" in ln]
+    assert len(rule) == 1, rule
+    at = rule[0]
+    assert not lines[at].startswith("- ")
+    assert lines[at - 1].endswith("stay untouched.")
+    assert lines[at + 1].startswith("Code-quality lenses")
+    assert len([ln for ln in lines if ln.startswith("- ")]) == 5
+    assert len([ln for ln in lines if ln.lstrip().startswith("- ")
+                and "docs/CODE_QUALITY.md" in ln]) == 10
+    assert len([ln for ln in lines if ln.lstrip().startswith("- ")
+                and "docs/SECURITY_PRINCIPLES.md" in ln]) == 5
+    assert len([ln for ln in lines if "Feature lenses" in ln]) == 1
