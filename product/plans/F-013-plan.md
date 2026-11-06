@@ -1,639 +1,411 @@
-# Plan: F-013 — Autonomy (/af:auto + CI mode)
+# Plan: F-013 — Autonomy, evolution R5–R7 (auto-reviewer scope changes; the draft PR's evidence body; parallel mode)
 
-See `product/features/F-013-autonomy.md` (Phase 4 of
-`product/plans/2026-08-founding-plan.md`: "this feature gets its own
-mini-plan before build — parallel-PR semantics, runner permissions, and
-budgets are designed here, not there").
+Feature: `product/features/F-013-autonomy.md` (R1–R7; effective lenses: code-quality,
+security, simplicity, testing — project defaults; `platforms:` unset). R1–R4 shipped
+2026-08-30 under `product/plans/F-013-plan-v1-shipped-2026-08-30.md` (renamed aside by this
+plan's commit, the F-005/F-023 precedent); this plan changes R1–R4 nowhere. Founding context:
+milestone 2 items 3 and 4 (LOG 2026-11-05) — the F-011/F-012 boundary clause's autonomous
+half and the human's `/af:auto` parallel-mode line ("2-3 agents at once so LLM latency stops
+idling the developer … the feature is the unit of parallelism … owns globs pairwise disjoint
+… an overlapping feature waits until the earlier PR merges … zero engine code"), plus the two
+`follow-up for F-013` lines F-011's unit recorded. This branch stacks on F-008's head
+019674b, which stacks on F-011's b2c945b and F-012's b33e304 (the LOG 2026-11-05 rule), so
+F-011 R7/R8's text (commands/done.md step 7 — the push-and-PR step `/af:done` runs, which
+finds an open PR by its head commit and writes the `## Evidence` block; agents/verifier.md's
+`scope changes:` bullet) and F-012 R7's commit question are ON this branch: every pointer
+below has its target here, the tests assert the targets, and the human merges the stack in
+order (A6, C9).
+
+Platform facts this plan rests on (claude-code-guide, 2026-11-06, code.claude.com/docs
+sub-agents and worktrees pages; the first three are already on F-013's Notes, the last two
+unit 1 records): a subagent spawned with the Agent tool can spawn its own subagents, three
+layers below the main conversation by default; a subagent never has AskUserQuestion and
+invokes plugin skills through the Skill tool; `isolation: worktree` makes a worktree whose
+path and branch naming the docs do not pin, so the SESSION applies the worktree rule itself
+and the per-feature subagent enters that worktree by path (F-012 Notes 2026-10-17); a
+BACKGROUND subagent's permission prompts surface in the main session, named by subagent, and
+the human approves or denies each (auto-denial only under `permissionMode: dontAsk`) — so
+parallel mode keeps the human at the permission point and needs no broader allow rules; a
+background subagent's result reaches the session as a completion notification in a later
+turn, and a nested background child that outlasts its spawner reports to the main
+conversation instead — so inside an attempt every nested spawn runs in the FOREGROUND (the
+fix F-013's 2026-08-30 Notes already proved in CI); the working directory of a nested
+subagent is NOT documented, so every spawn an attempt makes names the worktree's absolute
+path in its prompt and the checkpoint asserts the main checkout stays clean. Gate facts:
+`wip_limit` lives in product/af.json, `DEFAULT_WIP` in af_lib/gate.py (2 today; the test
+compares the router's number with that constant), the check counts in-progress features on
+each gated range's head tree; `af_lib.checks.glob_hits(pattern, path)` is the one owns-glob matcher the checks and the gate share and `af_lib.spec.load_features(root)` the loader (returning `(features, errors)`) — the admission rule reuses both through a `python3 -c` one-liner run 2026-11-06 against this repo (F-011/F-012 overlap on docs/workflow.md → exit 1; F-005/F-013 → exit 0), never a shell-interpolated glob.
 
 ## Goal
 
-Ship `/af:auto N` (local mode) and `.github/workflows/auto.yml` (CI mode) —
-the bot builds one real backlog feature at a time through the SAME loop
-`/af:plan → /af:build → /af:done` already ships, opens a PR, and stops.
-No new engine code in `af_lib`/hooks/orchestration, and every planning,
-implementation, and verification mechanic /af:auto invokes is
-F-009/F-012/F-011's, unmodified; the ONE net addition to the roster is a
-small new review agent (`agents/auto-reviewer.md`, round-2 synthesis note:
-this replaces an earlier "zero new engine code" claim that didn't survive
-round-1 review — see `## Review`) standing in for the human at commit time,
-since /af:auto runs with none present. /af:auto itself owns loop-and-stop
-orchestration, PR lifecycle (`gh pr create/comment/ready`), and the CI
-wiring. Truth split: pytest owns that the router text is present and
-internally consistent (loop order, the never-merges absence, the CI
-allowlist/budget literals); the human-run ACTIVATION CHECKPOINT owns that a
-real run actually fires end-to-end; the human owns acceptance by merging
-whatever PR the bot opens.
+Three additions, all text: the auto-reviewer lists what a pending diff did to the spec and
+rejects an unexplained narrowing (the boundary clause's autonomous half); the draft PR
+/af:auto opens carries /af:done's evidence block when it is undrafted, by letting the
+completing route's own push-and-PR step find and fill it; and `/af:auto N --parallel` runs
+up to `wip_limit` features at once, each in a fresh per-feature subagent in a worktree the
+session made, the feature being the unit of parallelism and owns-disjointness against every
+unmerged attempt the admission rule. Zero engine code, zero new files, zero budget change.
+Truth ownership is unchanged: the skills run unmodified inside each attempt, the
+auto-reviewer stands in for the human at every commit, the human merges every PR and answers
+every permission prompt; pytest pins the text and the pointer targets; a human-run checkpoint
+on a throwaway GitHub repository proves a parallel run fires; the verifier and the human
+merge own content truth.
 
 ## Scope
 
-Covers F-013's four requirements:
+Covered: R5 (auto-reviewer scope changes), R6 (the draft PR's evidence body), R7 (parallel
+mode — its `must:` reworded in the plan commit, C11: "a worktree the session makes per the
+worktree rule, zero engine code" replaces "the platform's worktree isolation", with a dated
+Notes line naming R7, R5's own rule applied to this plan).
 
-- R1 — `/af:auto N` loops the Queue, one feature per iteration, each
-  iteration running the existing spec-check/plan/build/verify chain and
-  ending in an opened (never merged) PR or an early, surfaced stop.
-- R2 — `blocked:` features are skipped and surfaced; autonomy never runs
-  `gh pr merge` (or any merge-equivalent) anywhere in local or CI mode.
-- R3 — `.github/workflows/auto.yml` invokes `claude-code-action` with an
-  explicit tool allowlist (`--allowedTools`) and job `permissions:` —
-  never `--dangerously-skip-permissions`, never `permissions: write-all`.
-- R4 — CI mode pins `--max-turns`, `--max-budget-usd`, and
-  `timeout-minutes:`; failures are reported as a PR comment wherever a PR
-  exists, with the one honest gap (pre-branch failures have no PR to
-  comment on) stated plainly, not hidden.
-
-**NOT in scope** (named home for each):
-- A `--skip-blocked` flag on `af backlog next` that would let /af:auto jump
-  past a blocked top-of-queue entry to a later one. Deferred: this plan
-  chooses STOP-the-run instead (see Design) precisely so no `af_lib/`
-  change is needed — `owns.code` for this feature is `commands/auto.md` +
-  `.github/workflows/auto.yml` + `agents/auto-reviewer.md` (the last added
-  in synthesis, C1 — a NEW small agent file, never a change to
-  `af_lib/backlog.py` or any other feature's owned files). If
-  blocked-skip-past recurs as a real need, it's a `[feedback]` BACKLOG idea
-  for a future feature that owns `af_lib/backlog.py`, never grown here.
-- Parallel-PR / multi-feature-concurrently semantics (founding plan named
-  these as a Phase-4 design question). This plan pins **sequential-only**:
-  one feature in flight per `/af:auto` invocation, N is a budget of
-  sequential attempts. Concurrency is deferred to a future feature if the
-  backlog's pace ever demands it.
-- Label-driven CI triggering. This plan pins `workflow_dispatch` + `schedule`
-  instead (see Design) as the simpler of the founding plan's named
-  alternatives ("label-driven or cron") — a deliberate choice, not an
-  oversight.
-- Epic-level (`parent:`) multi-feature autonomous execution — old-repo
-  capability F-030's remaining scope per `docs/CAPABILITIES.md` line 117;
-  homed at `/af:groom`'s epic breakdown, not here.
-- Resuming an already-in-progress feature. /af:auto only ever picks a
-  fresh `status: backlog` Queue entry — in-progress features aren't in
-  `## Queue` (backlog-only per `docs/backlog.md`), so out of reach by
-  construction, not by a new check.
+NOT in scope, with homes:
+- The evidence block's content and the PR-selection rule — F-011 R7 (commands/done.md step 7
+  owns them); R6 only says the draft PR is the one that step fills and that /af:auto undrafts
+  it afterwards.
+- The verifier's scope-changes grammar — F-011 R8; R5 mirrors its shape for the commit-time
+  reviewer and points at it.
+- Raising `wip_limit` — an af.json edit plus a LOG line when review keeps up (the Ideas
+  line's words); this plan reads the value. A hard cap is refused: af.json is human-merged
+  and gate-validated, and `N` bounds every run (security-6, accepted with that reason).
+- CI mode parallelism — `.github/workflows/auto.yml` keeps `/af:auto <count>` sequential.
+- Interactive `/af:build` — stays serial.
+- A scheduler, a lock file, a state file for running attempts — refused (ANTIPATTERNS 4, 9,
+  no machine-local memory): the running set and the attempted set are the session's own
+  lists for this run, and every durable fact (branch, PR, worktree, merge state) is git's and
+  GitHub's.
+- Re-reading the queue mid-run after a merge — a feature waiting on an unmerged PR stays
+  waiting for the rest of the run and is reported so; the next `/af:auto` run re-reads the
+  queue (R7's "the queue is re-read" is the next run's first step).
+- An `af` helper for owns overlap — the pure decision is one `python3 -c` line over the
+  existing `af_lib.checks.glob_hits` (cq-2's second option); a named helper is a later line
+  if the one-liner proves brittle.
 
 ## Design
 
-### Local mode — `/af:auto N`
+### Surface 1 — `agents/auto-reviewer.md` (R5)
 
-Route: `N` is optional, defaulting to `1` (same best-effort honest label as
-`/af:build`'s no-arg mode — no Rn covers the default specifically; first
-real use is its activation proof); when given, `N` must be a positive
-integer. `N` is the budget of **sequential attempts** this run makes — an
-attempt that stops early still consumes one of the N; N counts iterations,
-not successes.
+The `Hunt for:` list gains one bullet after the lens bullet:
 
-Preconditions (state-based, before the loop starts):
-1. `gh --version` succeeds AND `gh auth status` succeeds — PR creation is
-   load-bearing here, not optional degrade like /af:spec's ID-minting `gh`
-   use. Missing/unauthenticated `gh` → STOP immediately, name the fix
-   (`gh auth login`), never silently skip the PR step (no fail-open).
-2. `git status --porcelain` empty — a dirty tree makes every later
-   attribution a lie (same rule /af:build already states).
-3. `./bin/af check --all --strict` green ONCE before the loop — never
-   start an autonomous run on a broken wall (/af:build's own rule,
-   restated here because /af:auto is choosing to START a run, not just one
-   unit of it).
+> - Scope changes (F-013 R5, the verifier's F-011 R8 mirror): `git diff HEAD --
+>   product/features/` is part of your diff — for the feature under review list every
+>   `[Discovered]` Notes line it adds (its date and first clause) and every requirement
+>   whose `must:` it changes or removes, as `RN must: changed | removed`; a `changed` or
+>   `removed` `must:` with no dated Notes line in the same diff that names that RN (an ID
+>   range such as R6–R8 names each ID in it) is a `reject` — the implementer may evolve the
+>   spec mid-unit, and a narrowed requirement would otherwise pass unseen; an `added`
+>   requirement is listed, never a reject by itself. Any change to another feature's
+>   `must:` lines is a `reject` outright (the implementer never touches another feature's
+>   file). You check that an explanation exists; whether it justifies the change is the
+>   verifier's judgment at /af:done (F-011 R8) and the human's at merge.
 
-Loop, for `i` in `1..N` (stop the moment any step below says STOP; the run
-report always names how many features shipped-and-PR'd and why it stopped
-if early):
+The output contract gains one line between the findings and the verdict: "- One line
+`scope changes: <the items above, or none>` — always present: commands/auto.md treats a
+report without it as no verdict." Pinned: `scope changes:`, `RN must: changed | removed`,
+`names that RN (an ID range such as R6–R8 names each ID in it)`, `an \`added\` requirement is
+listed, never a reject by itself`, `Any change to another feature's \`must:\` lines is a
+\`reject\``, `always present: commands/auto.md treats a report without it as no verdict`; the
+bullet sits after the lens bullet and before `Never re-run`; the output line sits before
+`Exactly one closing line`.
 
-1. `id = ./bin/af backlog next` — empty queue or a dead entry at/above the
-   answer → STOP, relay the backend's message verbatim, done.
-2. Read `product/features/<id>-*.md` frontmatter.
-   `blocked` is not null → **skip, surfaced**: print `id` and the `blocked`
-   text verbatim to the run report, STOP THE RUN (never reorder past it to
-   reach a later Queue entry — see Scope's NOT-in-scope for why: queue
-   order is `/af:groom`'s to change, never auto's to route around).
-3. **spec-check**: `requirements` is a non-empty list. Empty → this is a
-   spec problem, not a build problem: skip, surfaced ("`id` has no
-   requirements yet — needs `/af:spec`, not `/af:build`"), STOP THE RUN.
-4. `/af:plan <id>` — the `planning` skill, unmodified: draft, save, spawn
-   critic + advocate. If round 2 still ends in a standing reject/no
-   verdict, the planning skill ITSELF sets `blocked:` (its own existing
-   contract) — /af:auto notices this exactly like step 2's check would on
-   the NEXT run; for THIS run: skip, surfaced, STOP THE RUN.
-5. `/af:build <id>` — the `implementing` skill, unmodified, with TWO
-   additions that are /af:auto's own responsibility layered on top, never
-   an edit to the skill itself:
-   - The moment /af:auto's own git-state poll (a plain `git log`/`git
-     status` check run by /af:auto BETWEEN implementer-spawn steps — never
-     a callback injected into the implementer or the skill) shows the
-     feature's branch carrying its first content commit (the
-     backlog→in-progress flip), `/af:auto` runs
-     `git push -u origin <branch>` then
-     `gh pr create --draft --title "<id>: <title>" --body "Opened by /af:auto — do not merge before the shipped flip; see the PR's own commits for the acceptance review."`
-     — the PR is the target every later comment in this run lands on.
-   - **Autonomous commit approval** (see subsection below, C1): every time
-     the skill's own text would have the interactive session "propose the
-     commit to the human," /af:auto instead spawns the `auto-reviewer`
-     subagent over that pending diff. `reject` → do not commit; treat
-     exactly like any other build failure below.
-   If /af:build stops early (max-3 fix iterations exhausted, an unrun
-   ACTIVATION CHECKPOINT entry in the feature's own plan, or an
-   `auto-reviewer` rejection): `gh pr comment` with the verbatim
-   failure/entry/rejection reason, skip, surfaced, STOP THE RUN — the
-   branch and draft PR stay as evidence, the feature stays `in-progress`
-   (never `blocked:`: a build failure is a human's-to-fix problem, not a
-   spec ambiguity — guessing which one it is is exactly what `blocked:` is
-   for NOT doing).
-6. `/af:done <id>` — the `completing` skill, unmodified. `manual: true`
-   requirements are, by that skill's own existing design, always
-   unconfirmed with no human present — this makes `verdict: mismatch` the
-   guaranteed (and correct) outcome for any feature carrying one; nothing
-   new is added to detect this, the existing mismatch path already covers
-   it. The shipped-flip commit ALSO goes through autonomous commit
-   approval (the `auto-reviewer` subagent, same as step 5) before /af:auto
-   makes it — a `reject` here is treated the same as `mismatch`.
-   `mismatch` (for this, an `auto-reviewer` rejection, or any other reason)
-   → `gh pr comment` with the per-requirement notes / rejection reason
-   verbatim, skip, surfaced, STOP THE RUN (draft PR stays open as
-   evidence).
+### Surface 2 — `commands/auto.md` (R5's consumer, R6)
 
-### Autonomous commit approval — the human-approval substitution (C1)
+1. The "Fail-closed default" paragraph of "Autonomous commit approval" gains, after "a
+   missing verdict line entirely — as `reject`": ", and so is a report without its `scope
+   changes:` line (F-013 R5: a review that skipped the check is a non-review)" (C10,
+   simplicity-3). Pinned: `a report without its \`scope changes:\` line`.
 
-VISION's own rule: "Interactive sessions: human approves every commit.
-Autonomous runs: an adversarial critic reviews every diff before commit."
-/af:auto IS the autonomous-run case that rule describes, and every skill it
-invokes (`implementing`, `completing`) is written assuming an interactive
-human sits at the approval point — under /af:auto there is none. This plan
-does not edit those skills (out of `owns`, and unmodified-invocation is a
-protected design property); instead, /af:auto's OWN instructions intercept
-every "propose the commit to the human" moment and answer it with a fresh
-adversarial reviewer instead of a human, never a silent auto-approve.
+2. Step 7 ("Shipped flip committed → `git push`, `gh pr ready <PR>` (undraft), `gh pr comment`
+   …") becomes:
 
-New agent (owns.code EXPANDS to include it, via a `[Discovered]` entry —
-see Commits step 1): **`agents/auto-reviewer.md`** — fresh context, tools
-`Read, Grep, Glob, Bash` (Bash so it reads the diff itself via `git diff`/
-`git show`, never a diff pasted into its prompt and trusted uninspected).
-Spawn inputs: the feature file, `docs/ANTIPATTERNS.md`, and which pending
-change to review (a work-unit's diff, or the acceptance-review + shipped
-flip). It hunts for correctness bugs, ANTIPATTERNS violations, scope creep
-beyond the feature file's own requirements, and secrets/credentials — never
-re-runs `af check` (that already ran; this is the content-truth pass a
-mechanical check can't do). Output: numbered findings (if any) then exactly
-one line, `verdict: approve | reject`. It never commits, never edits, and
-— same absolute rule as everywhere else in this plan (round-2 A1) — never
-runs `gh pr merge` or any merge-equivalent; the R2 never-merges tripwire
-(see below) checks this file's text too, not just `commands/auto.md` and
-`auto.yml`.
+   > 7. Shipped flip committed → `/af:done`'s push-and-PR step (commands/done.md step 7) has
+   >    pushed, found this attempt's draft PR by its head commit and filled it under
+   >    `## Evidence` with the evidence block, the draft body kept — /af:auto adds nothing
+   >    to the body (R6); then `gh pr ready <PR>` (undraft) and `gh pr comment` a one-line
+   >    summary ("`/af:auto` shipped `<id>`; human review + merge next"). …
 
-**Fail-closed default (round-2 C3)**: /af:auto treats ANYTHING other than
-a literal `verdict: approve` line — a crash, a timeout, truncated or
-malformed output, a missing verdict line entirely — as `reject`. This is
-stated as an explicit rule in `commands/auto.md` itself (not left to be
-inferred), because `auto-reviewer` is now the sole substitute for human
-commit-approval on autonomous runs: an unhandled "anything else" path here
-would be the exact fail-open failure ANTIPATTERNS #2 documents (an
-enforcement error path defaulting to allow instead of deny).
+   The step-5 draft-PR bullet's body text stays byte-identical. Pinned: `found this attempt's
+   draft PR by its head commit and filled it under \`## Evidence\``, `/af:auto adds nothing
+   to the body`; `human review + merge next` survives.
 
-**Which entity executes the commit-proposal step (round-2 C2)**: the
-`implementing` skill's own existing contract already answers this —
-"the implementer never commits" (its fresh per-work-unit subagent returns
-files only); the commit is proposed and made by the ORCHESTRATING SESSION
-running `/af:build` itself, one level up from the implementer subagent.
-Since /af:auto invokes `/af:build` INLINE — in the same continuous
-session, never as a separately spawned session — that orchestrating
-session IS the /af:auto session, with /af:auto's own instructions already
-loaded. The interception point this plan relies on therefore already
-exists by construction, in the same place the skill already proposes the
-commit; nothing about /af:auto's design asks the implementer subagent (or
-any other fresh, auto-instructions-blind subagent) to do this substitution.
-`completing`'s shipped-flip commit follows the identical shape (proposed by
-the orchestrating `/af:done` session, which is likewise /af:auto's own).
+### Surface 3 — `commands/auto.md`, the parallel route (R7)
 
-Deliberately NOT reusing `agents/critic.md`: that agent's own contract
-("Judge the PLAN, not the feature's worth", four fixed inputs) is
-plan-review-specific and stays untouched — repurposing it for diff review
-would either violate its documented four-input contract or silently widen
-it, both worse than a small new file. The plan-file commit itself (`plan(F-
-NNN): ...`) needs NO additional `auto-reviewer` pass — it is already
-adversarially reviewed by the critic + advocate panel that just ran; only
-CODE/test/doc content commits and the acceptance-review + shipped-flip
-commit go through `auto-reviewer`.
+The router's first paragraph gains "`--parallel` after `N` selects the parallel mode below".
+A new section after the sequential loop's "Attempt end" paragraph and before "### Autonomous
+commit approval"; the sequential loop's steps 2–7 are referred to as "the per-feature
+attempt" (cq-3) — a label added in one sentence before step 2 of the sequential loop: "Steps
+2–7 are the per-feature attempt; parallel mode runs them inside a subagent."
 
-Honest limit, stated plainly (A2): this is enforcement at the ROUTER-text
-tier only — it stops /af:auto's OWN instructions from proposing an
-unreviewed commit; it cannot stop a session that decided, independent of
-these instructions, to commit some other way. The structural backstop is a
-repo setting outside this plan's `owns` (e.g. branch protection requiring
-review before merge on `main`, which is enforced regardless of how a
-branch got its commits, and already the human-merge gate R2 relies on) —
-not a runtime hook, which would blow the 2-hook budget and contradict this
-plan's own zero-new-engine-code premise.
-7. Shipped flip committed → `git push`, `gh pr ready <PR>` (undraft),
-   `gh pr comment` a one-line summary ("`/af:auto` shipped `<id>`; human
-   review + merge next"). This attempt counts as a success; continue the
-   loop — `af backlog next` now returns a different id since `<id>` left
-   `backlog`.
+> ### Parallel mode — `/af:auto N --parallel`
+>
+> The same preconditions, plus `wip_limit` read from `product/af.json` (absent → the gate's
+> `DEFAULT_WIP`, 2 today). The feature is the unit of parallelism: one branch, one PR, one
+> owns set. The session keeps up to `wip_limit` attempts live at once and never runs a
+> skill itself:
+>
+> 1. Admission: the session reads `## Queue` of `product/BACKLOG.md` once (read-only, the
+>    backend's order) and walks it in order, skipping entries this run already attempted;
+>    `af backlog next` is unchanged. A candidate starts only when its `owns` do not overlap
+>    any OCCUPIED set — the owns of every attempt this run started whose PR is not yet
+>    merged, live or ended (`gh pr view <PR> --json state`; R7's "waits until the earlier
+>    PR merges"). Overlap is decided by one `python3 -c` line over the vendored matcher,
+>    never a shell-interpolated glob:
+>    `python3 -c 'import sys; from af_lib import checks, spec; by = {f.id: f for f in spec.load_features(".")[0]}; a, b = (checks._owns_globs(by[i]) for i in sys.argv[1:3]); hit = any(checks.glob_hits(x, y) or checks.glob_hits(y, x) or x == y for _, x in a for _, y in b); sys.exit(1 if hit else 0)' <id A> <id B>`
+>    — exit 1 = overlap (a glob of one matching an entry of the other, or an equal entry,
+>    so a file neither has created yet still collides); an `owns` entry outside
+>    `[A-Za-z0-9_./*-]` is refused: skip, surfaced (`owns entry refused: <entry>`). A
+>    waiting candidate does not block later disjoint entries and keeps its queue position;
+>    it is re-checked when a live attempt ends or a PR of this run merges. The report names
+>    each wait as `waiting: capacity` or `waiting: overlaps <id> (PR #n unmerged)`.
+>    `blocked:` and spec-check refusals apply as in the sequential loop (skip, surfaced). A
+>    candidate whose branch `worktree-<name>` or worktree already exists is skipped and
+>    surfaced as `prior attempt evidence present` — never reused, never removed.
+> 2. Worktree: the session applies the worktree rule above for `<name>` (its `git worktree
+>    add` branch; `<name>` is the feature file's basename, `[a-z0-9-]` by the rule) — never
+>    `isolation: worktree` (the platform's own naming is unpinned; the rule's names keep
+>    `af status`'s `removable:` listing and the branch grammar true).
+> 3. Attempt: spawn ONE fresh per-feature subagent through the platform's agent tool, in the
+>    background, whose prompt names `<id>`, that worktree's absolute path and the
+>    per-feature attempt (steps 2–7 above) by reference; its first act is EnterWorktree with
+>    that path, its second a check that the Agent and Skill tools are present — otherwise it
+>    STOPs the attempt with reason `nesting unavailable`; it runs the per-feature attempt
+>    through the Skill tool, every spawn it makes (panels, implementers, the auto-reviewer,
+>    the verifier) in the foreground and naming that worktree's absolute path in its prompt;
+>    the autonomous commit approval and the unconfirmed-manual rule apply inside it as the
+>    per-feature attempt already says (it has no AskUserQuestion; its permission prompts
+>    surface in the main session for the human); it ends with ExitWorktree `keep` and a
+>    report that names its PR or its STOP reason — an attempt that ends with neither is
+>    reported as STOP `silent end`.
+> 4. Run end: `N` counts attempts started; the run ends when no attempt is live and either
+>    `N` is reached or no candidate can start (every remaining entry attempted or waiting).
+>    After any attempt STOPs, no new attempt starts and live attempts finish (the sequential
+>    loop's stop-for-a-human property kept). The report lists every attempt: shipped-and-PR'd
+>    (PR #n), stopped (why), and every entry left waiting (on whom); a `.lock` error from two
+>    worktrees touching the shared `.git` at once is retried once, then a STOP with that
+>    reason.
+> 5. Merging stays the human's, in any order: each PR's head tree carries only its own
+>    in-progress flip, so the gate's `wip_limit` count holds per PR; two attempts that both
+>    append `product/decisions/LOG.md` conflict at the second merge — the report says so, and
+>    the human resolves at merge (never a rebase by the run). The run needs no allow rule
+>    beyond the sequential loop's; `gh pr merge`, `--auto` and `--admin` are never allowed.
+>
+> Without `--parallel`, and always in CI mode (one runner, one session), the loop above is
+> sequential; interactive `/af:build` stays serial.
 
-**Never merges**: `gh pr merge` (or `--auto`/`--admin` merge flags) never
-appears anywhere in this router, in `auto.yml`, or in `agents/auto-
-reviewer.md` (round-2 A1 — the new agent is a third Bash-capable actor in
-the loop, so the literal-absence tripwire is extended to cover it too, not
-just the two files drafted in round 1) — literal absence is the
-enforcement (R2), tripwire-checked directly across all three files.
+Pinned strings (test; each inside the parallel slice, whose two markers must each occur
+exactly once — cq-5, testing-2; the five step labels `1. Admission`, `2. Worktree`, `3.
+Attempt`, `4. Run end`, `5. Merging` index-monotonic): `### Parallel mode — \`/af:auto N
+--parallel\``, `absent → the gate's \`DEFAULT_WIP\`, 2 today` (the number compared with
+`gate.DEFAULT_WIP`), `walks it in order, skipping entries this run already attempted`, `every
+attempt this run started whose PR is not yet merged, live or ended`, `gh pr view <PR> --json
+state`, `checks.glob_hits(x, y) or checks.glob_hits(y, x) or x == y`, `never a
+shell-interpolated glob`, `outside \`[A-Za-z0-9_./*-]\` is refused`, `does not block later
+disjoint entries`, `waiting: capacity`, `waiting: overlaps <id> (PR #n unmerged)`, `prior
+attempt evidence present`, `applies the worktree rule above for \`<name>\``, `never
+\`isolation: worktree\``, `its first act is EnterWorktree with that path`, `nesting
+unavailable`, `in the foreground and naming that worktree's absolute path`, `has no
+AskUserQuestion`, `STOP \`silent end\``, `After any attempt STOPs, no new attempt starts and
+live attempts finish`, `retried once`, `Merging stays the human's`, `never allowed`, `the loop
+above is sequential; interactive \`/af:build\` stays serial`; `Steps 2–7 are the per-feature
+attempt` in the sequential slice; `gh pr merge`, `--auto` and `--admin` stay absent from the
+whole file (R2's pins).
 
-### CI mode — `.github/workflows/auto.yml`
+### Surface 4 — `docs/autonomy.md` (owned doc)
 
-Trigger: `workflow_dispatch` (manual, `count` input defaulting to `"1"`) +
-`schedule` (daily cron). Chosen over the founding plan's other named
-option (label-driven) for KISS — no label-watching trigger logic to write
-or test.
+A new section `## Parallel mode (\`--parallel\`)` after the local-mode table: ONE paragraph
+for the human (what runs at once, what waits and why, who merges) ending "the rules are
+commands/auto.md's parallel section" — no table (C14, A7, simplicity-2); the local-mode step-7
+row gains "the draft PR carries /af:done's `## Evidence` block when undrafted (R6)"; the
+autonomous-commit-approval paragraph gains "and lists the diff's scope changes, rejecting an
+unexplained narrowed `must:` or any other feature's (R5)". Pinned: `## Parallel mode`, `the
+rules are commands/auto.md's parallel section`, `R6`, `R5` in their sections.
 
-```yaml
-permissions:
-  contents: write
-  pull-requests: write
-```
-Nothing else (no `issues`, no `actions`, no `packages`) — the explicit,
-least-privilege allowlist at the GitHub-token layer (R3, half of it).
+### Surface 5 — `tests/test_auto.py` (three nodes appended)
 
-**Documented prerequisite, not a code fix** (LOG 2026-08-30, checkpoint
-scenario (iv) real-fire): this `permissions:` block alone is not sufficient
-for `gh pr create` to succeed. The repo's own Actions settings must ALSO
-allow it — Settings → Actions → General → Workflow permissions → "Allow
-GitHub Actions to create and approve pull requests" — a repository-level
-gate independent of (and layered on top of) the job-level token scope above.
-Without it, `gh pr create` fails with "GitHub Actions is not permitted to
-create or approve pull requests," observed live: the session correctly
-treated this as an infra/permissions problem outside its own authority,
-left the branch and commit pushed as evidence, and reported what a human
-needs to enable — no workaround attempted, none possible in-workflow.
-`docs/autonomy.md` states this as a one-time repo setup step.
+Determinism: the nodes read only the committed router, reviewer, doc and pointer targets
+(agents/verifier.md, commands/done.md, af_lib/gate.py's `DEFAULT_WIP` by import) through the
+file's `ROUTER`, `REVIEWER`, `ws()` and `(REPO / …).read_text`; slices use a local three-line
+split that asserts each marker occurs exactly once; no clock, network, cwd or environment.
+Each node's first docstring line names its requirement.
 
-Steps: `actions/checkout@v4` (`fetch-depth: 0`, matching `ci.yml`) → install
-pytest (matching `ci.yml`, since the session's own `af check --all --strict`
-calls need it) → `anthropics/claude-code-action`, **pinned to an exact
-release tag or commit SHA resolved at build time** (C6 — a floating ref
-like a bare `@main` is a supply-chain risk for a workflow holding
-`contents: write` + `pull-requests: write` + a repo secret; the exact
-version is chosen when `auto.yml` is actually written, not guessed here),
-with:
-- `claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}` (build-time
-  correction, LOG 2026-08-29: a Claude-subscription OAuth token — minted once via
-  `claude setup-token` — rather than a separately-billed `anthropic_api_key`;
-  `claude-code-action`'s own `action.yml` documents this input as "alternative to
-  anthropic_api_key", verified against the action's real interface, not guessed)
-- `github_token: ${{ secrets.GITHUB_TOKEN }}` (build-time correction, LOG
-  2026-08-30 — checkpoint scenario (iii) real-fire: without this, the action's
-  own `setupGitHubToken()` falls back to an OIDC-based GitHub-App token
-  exchange requiring `id-token: write`, which this job's least-privilege
-  `permissions:` block never grants; passing the job's own already-scoped
-  token instead — verified in the action's source, `src/github/token.ts`,
-  as the `OVERRIDE_GITHUB_TOKEN` short-circuit — needs no new permission)
-- `plugin_marketplaces: "./"` and `plugins: "af@agentic-af"` (build-time
-  correction, LOG 2026-08-30 — checkpoint scenario (iv) real-fire: without
-  these, `claude-code-action` never loads the plugin in headless "agent
-  mode" at all — it does NOT read the checked-out repo's own
-  `.claude/settings.json` for marketplace/plugin registration; it has its
-  own separate installation step gated by these two inputs. Confirmed live:
-  omitting them produced `num_turns: 0`/`total_cost_usd: 0` no-ops
-  masquerading as "success"; adding them made `/af:auto` a real, recognized
-  command. This repo self-hosts (the checked-out repo IS the plugin source),
-  so a bare relative path is correct here — an external adopter's own copy
-  of this workflow would instead reference wherever their own
-  `.claude/settings.json` already resolves the plugin from)
-- `prompt:` carries a fixed preface BEFORE `/af:auto ${{
-  github.event.inputs.count || '1' }}` (build-time correction, LOG
-  2026-08-30, checkpoint scenario (iv) real-fire, CONFIRMED not just
-  candidate): Claude Code v2.1.198+ defaults `Agent`/`Task` subagent spawns
-  to background execution unless `run_in_background: false` is explicit
-  (`code.claude.com/docs/en/agent-sdk/subagents`) — the (protected,
-  unmodified) `planning` skill's "spawn critic + advocate in parallel" text
-  doesn't specify this, and a live headless run defaulted both to
-  background, then gave up trying to wait for them (reached for an
-  inapplicable tool instead of polling correctly), producing a silent
-  no-op: zero commits, zero PR, reported `success`. The preface instructs
-  the session to pass `run_in_background: false` on every Agent tool call
-  for the WHOLE run (not just the plan panel — `/af:build`'s implementer
-  and `auto-reviewer` spawns, `/af:done`'s verifier, all of it) — verified
-  live afterward via `subagent_stats`: every spawn requested and completed
-  in the foreground (`background: 0`). This is an /af:auto-owned addition
-  layered on top of the unmodified skills (the same shape as the existing
-  auto-reviewer-substitution and git-state-poll additions), never an edit
-  to `skills/planning/SKILL.md` itself — plugin slash commands are
-  invokable headlessly through `prompt:`, verified against the action's own
-  interface this session.
-- `claude_args` carrying, verified-real flags only:
-  `--max-turns 40`, `--max-budget-usd 5`, and
-  `--allowedTools "Read,Write,Edit,Grep,Glob,Bash(git *),Bash(gh *),Bash(python3 *),Bash(./bin/af *)"`
-  — the explicit tool allowlist (R3, other half). Never
-  `--dangerously-skip-permissions`; never an unscoped bare `Bash`.
-- job `timeout-minutes: 30` — the wall-clock budget pairing `--max-turns`
-  and `--max-budget-usd` (R4's "budgets", stated as three real, verified
-  knobs — turns, cost, wall-clock — never a fabricated "token budget" flag;
-  none exists, and this plan doesn't pretend one does).
+`test_auto_reviewer_scope_changes` (R5): the Surface 1 strings in the reviewer, the bullet's
+and the output line's positions; the Surface 2.1 string in the router's fail-closed
+paragraph; the verifier's bullet still carries `RN must: added | changed | removed` (the
+mirror's target).
 
-Failure backstop (`if: failure()`, after the action step): CI mode runs
-the IDENTICAL `/af:auto` prose as local mode, so in-flow failures (steps
-2/3/4/5/6 above) already `gh pr comment` themselves — this step is purely a
-backstop for an ABNORMAL failure the session couldn't self-report (crash,
-or the turn/budget/time cap hit before it reached a comment call). It looks
-up any PR whose head matches the run's current branch
-(`gh pr list --head "$(git branch --show-current)" --json number --jq '.[0].number'`)
-and comments there if one exists. **Honest limit, stated plainly**: a
-failure before any branch/PR exists (empty queue, blocked top-of-queue,
-spec-check fail) has nothing to attach a comment to — that shows as a red
-Actions run, not a PR comment, and this plan does not build a
-tracking-issue fallback for it (scope: named, not silently dropped).
+`test_draft_pr_evidence_body` (R6): the Surface 2.2 strings in the step-7 slice (`7. Shipped
+flip committed` to `Attempt end`); commands/done.md step 7 still carries `## Evidence` and
+`headRefOid` (the pointer's target); the step-5 draft body literal unchanged.
+
+`test_parallel_mode_route` (R7): the Surface 3 strings and step order in the parallel slice;
+the router's `DEFAULT_WIP` number equals `gate.DEFAULT_WIP`; the one-liner's three function names exist (`checks.glob_hits`, `checks._owns_globs`, `spec.load_features`) and the one-liner itself, extracted from the router, exits 1 for a pair of this repo's features that shares an owns entry and 0 for a disjoint pair; the
+sequential-loop pins of R1 unchanged; `gh pr merge`/`--auto`/`--admin` absent from the whole
+router; the doc's section and its pointer sentence exist.
+
+Seen red against (one realistic mutation per node, temporary worktree edits reverted and
+reported): R5 — the bullet moved after `Never re-run`; the other-feature clause deleted; the
+fail-closed clause deleted. R6 — the old step 7 (`git push`, `gh pr ready`) restored. R7 —
+`live or ended` reduced to `live`; the one-liner's `or x == y` deleted; `isolation:
+worktree` put back; `After any attempt STOPs` clause deleted; the `DEFAULT_WIP` number
+changed to 3.
+
+### Lens self-report
+
+- code-quality: files whose one-line job changes: three — commands/auto.md gains a second
+  loop shape (a named section; the sequential loop untouched but for one label sentence),
+  agents/auto-reviewer.md also audits spec drift (the stand-in for the human at commit time
+  is the right party, as the verifier is at /af:done), docs/autonomy.md describes two routes;
+  facts with more than one home: the evidence block (F-011 owns it, pointed at), the
+  scope-changes grammar (F-011 R8 owns it, mirrored and pointed at), the worktree rule (its
+  line owns it, step 2 points at it without re-quoting — cq-4), `DEFAULT_WIP` (gate.py owns
+  it, the router quotes "2 today" and the test compares — cq-1). The admission decision is
+  the one-liner over `glob_hits` — a named pure seam (cq-2). No volatile dependency beyond
+  the platform facts in the header.
+- security: trust-boundary crossings added or changed: three — (1) parallel attempts push
+  and open PRs from background subagents with the human's `gh` credentials: elevation — the
+  human still answers every permission prompt (a documented platform fact), no new allow
+  rule is needed, `gh pr merge` never allowed (pinned); spoofing — each attempt's PR is its
+  own draft found by head commit (F-011's rule), checkpoint leg (b) checks both PRs against
+  their own SHAs; DoS — at most `wip_limit` live attempts and `N` started, `wip_limit` itself
+  human-merged and gate-validated (accepted, security-6); (2) feature-file `owns` entries
+  reach the admission check — injection: never shell-interpolated, read by the vendored
+  parser inside one `python3 -c` with the feature IDs as argv, entries outside
+  `[A-Za-z0-9_./*-]` refused and surfaced (pinned; hostile fixture in leg (a)); `<name>`
+  comes from the worktree rule's `[a-z0-9-]` grammar; (3) the auto-reviewer reads PR-authored
+  Notes text into its report — the report is conversation, never the gate-parsed section, so
+  no parser control; it checks only that an explanation exists, the verifier (F-011 R8) and
+  the human judge it (security-4); any other feature's `must:` change is a reject. New
+  destination (security-5): the PR body receives the same `## Evidence` block as F-011's
+  interactive route, same readers, no new data class. Threat accepted without a control:
+  planted feature, BACKLOG or Notes text steering a background attempt or its reviewer —
+  accepted, the gate at merge and the human reading every PR are the backstop, the same as
+  the sequential loop's, with the human now also at the permission prompts (security-8).
+- simplicity: new moving parts: 0 files, 0 flags in code, 0 hooks, 0 keys, 0 helpers; text:
+  one reviewer bullet and one output line, one fail-closed clause, one step-7 rewrite, one
+  label sentence, one parallel section of five steps, one doc paragraph and two clauses;
+  tests: three nodes; three requirements. Refused smaller designs: `isolation: worktree`
+  (unpinned naming breaks the rule's grammar); a lock or state file (machine-local memory);
+  a merged node; re-checking a waiting feature when an attempt ends rather than when its PR
+  merges (refused — the spec's rule, and the only one that keeps two PRs off the same files;
+  simplicity-1). What the plan replaces: step 7's own push-and-undraft becomes a pointer at
+  /af:done's step; the doc restates nothing (one paragraph and a pointer).
+- testing: 3 of 3 `must:` lines pinned as strings, no branch executed; the one named error
+  path with no test at all: a `.lock` error on the shared `.git` (retried once, then STOP —
+  prose only); checkpoint-owned paths: admission with an overlap (waits) and with a
+  disjoint later entry (starts), the hostile `owns` entry (refused), a STOP inside one
+  attempt (no new attempt starts), the evidence block on each undrafted PR against its own
+  SHA, the reviewer rejecting a narrowed `must:` and approving an explained one, nested
+  panels completing in the foreground, the main checkout staying clean (A9, C5).
 
 ## Tests
 
-Same split as every other loop command in this repo: /af:auto ships no new
-backend module, so pytest pins the router/workflow TEXT as tripwires — it
-proves the instructions exist and are internally consistent, never that a
-session or a CI run obeys them. Firing is the ACTIVATION CHECKPOINT's job.
-
-- **R1** (`test_local_queue_loop`): `commands/auto.md` text —
-  `af backlog next` called; step order preserved (`ws()` + `.index()`
-  compares, the F-009/F-012 pattern): blocked-check before spec-check
-  before `/af:plan` before `/af:build` before `/af:done`; the PR-open point
-  pinned at "first content commit"; the STOP-on-any-failure phrasing
-  present at every step; `/af:plan`, `/af:build`, `/af:done` invoked
-  UNMODIFIED (no re-description of their internal mechanics — grep for
-  absence of e.g. "spawn a fresh implementer" inside auto.md, since that
-  belongs to the implementing skill, not here). PLUS (C1): the
-  `agents/auto-reviewer.md` file exists with the pinned `name:`/`tools:`
-  frontmatter and the `verdict: approve | reject` grammar (same
-  round-trip-style existence check `test_done_command.py` uses for
-  `agents/verifier.md`); `commands/auto.md` names the substitution
-  explicitly (the human-approval line is answered by `auto-reviewer`, never
-  silently skipped) at both the step-5 and step-6 commit points, and states
-  the plan-file-commit exemption (already panel-reviewed) so a reader can't
-  mistake it for a gap. PLUS (round-2 C3): the fail-closed default line —
-  anything other than a literal `verdict: approve` is treated as `reject` —
-  is present in `commands/auto.md` verbatim. Honest label: pytest cannot
-  assert a real loop iteration happened, nor that a real `auto-reviewer`
-  verdict was honest; the checkpoint's scenario (i) is the only proof of
-  firing, and content truth of any given verdict is the same residual
-  trust as the plan-review panel's (`/af:done`'s verifier + human merge
-  review).
-- **R2** (`test_skips_blocked_human_merges`): the blocked-check text
-  (ordered first, before spec-check); "skip, surfaced, STOP THE RUN" present
-  for the blocked case; `gh pr merge` (and `--auto`, `--admin` merge flags)
-  absent from ALL THREE of `commands/auto.md`, `.github/workflows/auto.yml`,
-  AND `agents/auto-reviewer.md` (round-2 A1 — literal grep, all three
-  files, not just the two drafted in round 1); the "human review + merge
-  next" summary line present. Checkpoint scenario (ii) is the real-fire
-  proof.
-- **R3** (`test_ci_permission_allowlist`): text assertions on
-  `.github/workflows/auto.yml` (no YAML parser dependency — same precedent
-  as `ci.yml`, never parsed as structured YAML by any existing test):
-  `permissions:` block contains exactly `contents: write` and
-  `pull-requests: write`, and does NOT contain `write-all`; `claude_args`
-  contains `--allowedTools` with the pinned tool list substring, and the
-  file does NOT contain `--dangerously-skip-permissions`; the
-  `claude-code-action` reference carries a pin matching either a 40-hex-
-  char commit SHA or a semver-shaped tag (`vN.N.N` or `N.N.N`) — a regex
-  check, not a bare "not `@main`" substring test (round-2 C4: the round-1
-  version only excluded the literal string `@main`, which would still
-  pass for an equally-floating ref like `@v1` or `@stable`; the exact
-  tag/SHA value itself remains a build-time fact, not asserted
-  digit-for-digit here, but its SHAPE is now enforced).
-- **R4** (`test_budgets_and_failure_comment`): `--max-turns`,
-  `--max-budget-usd`, and `timeout-minutes:` all present with numeric
-  values in `.github/workflows/auto.yml`; the `if: failure()` backstop step
-  present and calls `gh pr comment` or `gh pr list`; AND (since CI mode's
-  real guarantee rides the shared prose, not just the YAML) the
-  `gh pr comment` calls from steps 5/6 above are present in
-  `commands/auto.md` too. The stated honest gap (no PR pre-branch) is
-  itself asserted present as documented text, not silently absent.
-  Checkpoint scenario (iv) is the real-fire proof of the failure-backstop
-  specifically (round-2 C1) — scenario (iii) alone only proves R3's half.
-- Budget deltas (F-011/F-012 precedent, never exact global counts): no
-  `check_budgets` finding names commands/skills/CLAUDE.md/LOC for this
-  diff — `commands/auto.md` and `.github/workflows/auto.yml` fall outside
-  the custom-LOC scope (`bin/ af_lib/ .githooks/ hooks/`), so this feature
-  spends 0 LOC budget; `/af:auto` is the 7th command
-  (`/af:init /af:spec /af:plan /af:build /af:done /af:groom /af:auto`)
-  against a ≤12 budget — under budget, no raise, no `ci.yml` edit needed.
+| Req | Node | Genuinely asserts | Cannot assert (owner) |
+|---|---|---|---|
+| R5 | `tests/test_auto.py::test_auto_reviewer_scope_changes` | the bullet with its three cases, the other-feature reject, the explanation-exists limit, the always-present output line and the router's fail-closed consumer; positions; the verifier's mirror target | that a reviewer lists and rejects, and approves an explained change (checkpoint legs (c), (e); verifier) |
+| R6 | `tests/test_auto.py::test_draft_pr_evidence_body` | step 7 points at /af:done's push-and-PR step and adds nothing; the draft body literal unchanged; done.md's step 7 still holds the block and the head-commit selection | that each undrafted PR ends with its own block (checkpoint leg (b)) |
+| R7 | `tests/test_auto.py::test_parallel_mode_route` | the parallel section with its five steps in order and every pinned rule; the `DEFAULT_WIP` number equal to the gate's; the one-liner's functions exist; the sequential pins intact; no merge command anywhere; the doc paragraph | that two attempts run at once, an overlap waits, a later disjoint entry starts, a hostile entry is refused, a STOP admits nothing new, nested spawns complete and the main checkout stays clean (checkpoint legs (a), (d), (f)) |
 
 ## Commits
 
-1. `chore(F-013): [Discovered] R4 wording amendment` —
-   `./bin/af spec evolve F-013 --discovered "R4's 'token budgets' is satisfied by --max-turns + --max-budget-usd (a real USD-cost cap) + timeout-minutes wall-clock; no separate token-count flag exists in the claude CLI, and this plan doesn't fabricate one (ANTIPATTERNS #14)"`
-   (C4 — the paper trail this repo's convention requires before a
-   requirement's real meaning is reinterpreted at build time; a prose
-   Notes append, not a requirements-list edit, so the backend's evolve
-   mode covers it). The OTHER round-1 `[Discovered]` note (owns.code
-   gaining `agents/auto-reviewer.md`) moves to commit 2 (round-2 C5 — a
-   frontmatter naming a file that does not yet exist on disk is a
-   one-commit dead reference, the shape ANTIPATTERNS #14 targets, even
-   though F-012's precedent shows it self-resolves within the same PR;
-   this plan closes it rather than relying on that self-resolution).
-2. `feat(F-013): /af:auto local loop (commands/auto.md) + agents/auto-reviewer.md + tests` —
-   `commands/auto.md`, `agents/auto-reviewer.md`, `tests/test_auto.py`
-   (R1, R2 tests only). The SAME commit that creates
-   `agents/auto-reviewer.md` also hand-edits `owns.code` to name it (via
-   `./bin/af spec evolve F-013 --discovered "owns.code gains agents/auto-reviewer.md — VISION's autonomous-commit-review rule needs a dedicated fresh-context reviewer, kept separate from agents/critic.md (plan-review only, contract stays intact)"`
-   plus the frontmatter list edit, both landing here, not in commit 1 —
-   round-2 C5) — the file exists and is owned in the same diff, never a
-   commit apart.
-3. `feat(F-013): auto.yml CI mode + tests` — `.github/workflows/auto.yml`,
-   `tests/test_auto.py` (R3, R4 tests added).
-4. `docs(F-013): docs/autonomy.md` — local + CI mode, the same
-   "what pytest proves / doesn't" honest split as every other loop-command
-   doc section; cross-links `docs/workflow.md`'s closing ratchet paragraph
-   (which already names F-013 as the ratchet's next link) without
-   restating it; ALSO documents (C7) the honest gap that an abnormal
-   CI-mode stop (e.g. a `timeout-minutes` hit mid-`/af:build`) leaves that
-   feature `in-progress` with an open draft PR that the loop itself never
-   re-surfaces on a later run — visible to a human via `af status` /
-   the open PR, not re-attempted automatically; names a future (not grown
-   here) backlog idea, "surface stale in-progress entries by age," as the
-   home if this needs solving later. Flips `status: backlog → in-progress`
-   riding THIS commit, not commit 2 (**build-time plan correction, LOG
-   2026-08-29**: `owns.code` already named `.github/workflows/auto.yml`
-   and `owns.docs` already named `docs/autonomy.md` from the feature's
-   original frontmatter, and `check_refs` requires EVERY owns glob across
-   code+tests+docs to match an existing file the moment status leaves
-   `backlog` — flipping at commit 2, before commits 3/4 create those
-   files, breaks the dead-glob rule the moment the flip lands. Moved to
-   this commit, the last one that creates every remaining owns file, so
-   the flip and the dead-glob rule land true together).
-5. ACTIVATION CHECKPOINT (F-007/F-012 precedent — human-run, not
-   pytest-run): a fresh session, loading THIS repo's plugin from the
-   feature branch's working tree (same mechanism F-012's checkpoint used —
-   the plugin's commands/skills are read from the local checkout, so an
-   unmerged branch's new command IS available to a session pointed at it),
-   runs FOUR scratch scenarios, all mandatory before `blocked:` clears
-   (C2/C3, extended by round-2 C1 — CI mode's basic plumbing AND its
-   distinguishing failure-reporting mechanism are both proven for real,
-   not merely asserted, before this ships):
-   - **(ii) blocked-skip** — cheap, local-only, no GitHub needed: a scratch
-     repo (`af init`-scaffolded) with ONE `status: backlog` feature
-     carrying `blocked: "needs a human decision"` at the top of
-     `## Queue`. `/af:auto 1` against it must: print the id + blocked text,
-     STOP after zero `/af:plan`/`/af:build`/`/af:done` invocations, make NO
-     git commits, attempt NO `gh` call. Proves R2's skip-and-surface path
-     and that spec-check/plan/build never fire on a blocked entry.
-   - **(i) happy path** — the real-fire proof for R1/R2's PR mechanics AND
-     the autonomous-commit-approval substitution (C1): a DISPOSABLE real
-     GitHub repo (`gh repo create --private`, deleted at the end via
-     `gh repo delete --yes` regardless of outcome), `af init`-scaffolded,
-     ONE unblocked `status: backlog` feature with a tiny owns triple (one
-     src file, one pytest requirement, one doc line) and NO `manual: true`
-     requirement. `/af:auto 1` against it must: run `/af:plan` to a
-     reviewed plan, `/af:build` to a green implementation with a draft PR
-     opened after the first commit AND at least one real `auto-reviewer`
-     spawn approving a work-unit diff, `/af:done` to a `shipped` flip
-     (itself passing through `auto-reviewer`), and end with the PR marked
-     ready-for-review and **still open, never merged**. The human then
-     merges it by hand (or deletes the scratch repo without merging —
-     either way, proof is that autonomy itself never called `gh pr merge`).
-   - **(iii) CI smoke test** (C2/C3 — added in synthesis; the critic's
-     diagnosis that claude-code-action's exact interface is asserted, not
-     proven, is accepted; this is the cheap, mandatory proof, deliberately
-     narrower than a full CI-driven feature build). **Prerequisite, stated
-     here not just in the deferred-proof paragraph below (round-2 A3):**
-     the disposable repo needs the `CLAUDE_CODE_OAUTH_TOKEN` secret added
-     (build-time correction, LOG 2026-08-29: minted via `claude setup-token`
-     against the maintainer's own Claude subscription, replacing the
-     originally-drafted `ANTHROPIC_API_KEY`) before
-     this scenario can fire even one turn — without it, the run fails for
-     a reason unrelated to what this scenario tests, and that failure must
-     not be misread as "the plumbing doesn't work." Reuse scenario (i)'s
-     disposable repo, but trigger it BEFORE the scratch feature/queue entry
-     exists — `workflow_dispatch` on `.github/workflows/auto.yml` against
-     an EMPTY `## Queue`. This must: actually invoke `claude-code-action`
-     (proving it loads/recognizes this repo's plugin and its `/af:auto`
-     command), accept the `claude_args` flags without a syntax/parse error
-     (proving `--max-turns`/`--max-budget-usd`/`--allowedTools` are real,
-     accepted flags in this exact configuration), respect the permission
-     allowlist while reading `BACKLOG.md`, and exit cleanly reporting
-     "empty queue" — near-zero turns/cost/time spent.
-   - **(iv) CI failure-backstop** (round-2 C1 — added in synthesis;
-     scenario (iii) alone proves R3's plumbing but never once exercises
-     R4's distinguishing new mechanism, the `if: failure()` PR-comment
-     backstop, which is exactly the "existence ≠ activation" gap
-     ANTIPATTERNS #5 exists to prevent, applied to this feature's own
-     newest and most safety-relevant claim). Reuse scenario (i)'s
-     disposable repo AFTER it has an open draft PR from scenario (i)'s own
-     run (or open one manually for this purpose if run standalone), then
-     trigger `workflow_dispatch` again with the queue entry's `## Commits`
-     deliberately unsatisfiable within budget (e.g. `claude_args` for this
-     one run overridden to `--max-turns 1`, forcing the invoked `/af:auto`
-     to hit the turn cap mid-`/af:build`). This must: fail the
-     `claude-code-action` step, then the `if: failure()` step must find
-     the open PR and post a comment on it — asserted by reading the PR's
-     comments via `gh pr view --json comments` after the run. This is the
-     cheap, deliberate-failure counterpart to scenario (iii)'s
-     deliberate-success run; together they are the full CI-mode proof,
-     still near-zero cost (one extra turn-capped run against the same
-     disposable repo, no new infrastructure). A FULL real feature-build
-     fired through CI (the heavier mirror of scenario (i), via
-     `claude-code-action` rather than an interactive session, run to a
-     genuine `shipped` flip) stays the deliberately deferred,
-     human-triggered, post-merge proof (same honest-limit pattern as
-     `/af:build`'s no-arg mode): it spends real, larger API budget on a
-     real feature and is the human's call to make deliberately, post-merge.
-     Recorded as a `[Discovered]` entry on first real use, not a shipping
-     blocker.
-   Set `blocked: "activation checkpoint pending — all four scratch
-   scenarios must pass"` on `product/features/F-013-autonomy.md` until all
-   four pass, then a follow-up commit clears it (F-012's
-   `c367947`/`4dcbee6` pattern).
-6. `chore(F-013): acceptance review (verifier: match @ <sha>) + shipped
-   flip` — normal `/af:done` flow, only after step 5 clears `blocked:`.
+Feature status stays `shipped` throughout (the evolve shape — re-verified at `/af:done`, no
+flip). The baseline reads red ONLY on the three absent nodes.
+
+1. **Plan commit** (this file, the v1 rename, R7's reworded `must:` with its dated Notes
+   line — C11).
+2. **Unit 1 — the whole evolution, one batch (5 files)**: `agents/auto-reviewer.md`,
+   `commands/auto.md`, `docs/autonomy.md`, `tests/test_auto.py`, the F-013 feature file — one
+   mandated dated `[Discovered]` line: the two platform facts the header added after the
+   Notes line of 2026-11-06 (background permission prompts reach the main session; a nested
+   background child outlasting its spawner reports to the main conversation, hence the
+   foreground rule) — C16: nothing already recorded is repeated. Verify: `./bin/af check
+   --all --strict`. Commit: `feat(F-013): the auto-reviewer lists scope changes; the draft PR
+   carries /af:done's evidence block; /af:auto N --parallel runs up to wip_limit features at
+   once (R5, R6, R7)` with the `Lens-Review:` trailer.
+3. **ACTIVATION CHECKPOINT** (human-run; ANTIPATTERNS 5): a throwaway GitHub repository
+   af-initialised with four backlog features whose converged plans each have one unit, queued
+   F1, F3, F2, F4 — F3's owns overlap F1's on a file neither has created yet, F2 disjoint, F4
+   carrying an `owns` entry with a shell metacharacter — `wip_limit` absent, the plugin
+   loaded from this worktree (`claude --plugin-dir`): (a) `/af:auto 3 --parallel` starts F1
+   and F2 at once, F3 waits with `waiting: overlaps F1 (PR #n unmerged)` while F2 runs, F4 is
+   refused and surfaced; the main checkout's `git status` stays clean throughout; each PR's
+   diff touches only its own owns plus LOG.md and its feature file; each PR's plan carries a
+   real panel `## Review`; (b) each undrafted PR's body carries `## Evidence` with the block
+   for its own head SHA and the kept draft text; (c) a fixture unit whose implementer narrows
+   a `must:` with no Notes line → the auto-reviewer's `scope changes:` line names it, verdict
+   `reject`, the attempt stops and no new attempt starts (d); (e) a fixture unit whose
+   implementer narrows a `must:` with a dated Notes line naming the RN → listed, `approve`;
+   (f) a fixture subagent whose prompt is run with the Agent tool withheld → STOP `nesting
+   unavailable`. Outcomes as dated `[Discovered]` lines on F-013 with the literals observed;
+   `blocked:` while unrun; `/af:done F-013` after.
+4. `/af:done F-013` — the evolve route, no flip; its PR stacks on F-008's.
 
 ## Review
 
-### Round 1 — Critic ∥ Advocate (parallel, fresh context, four inputs each)
-
-**Critic** (verdict: no — four major findings needed a planner response
-before this is buildable). Diagnosis accepted in full for C1–C4; C5–C7
-(minor) accepted and applied directly. Fix TREATMENT judged rather than
-applied verbatim in two places: C2/C3's suggested fix ("fold a full real
-CI feature-build into the mandatory checkpoint") was narrowed to a cheap
-smoke-test scenario (iii) rather than the full build, preserving the
-advocate's protected deferral of CI's full real-fire proof while still
-closing the "asserted, not proven" gap the critic correctly identified.
-
-**Advocate** (verdict: accept — qualified: two labeling gaps, A2 and A6,
-worth a small addition; everything else in the protect set held).
-Both addressed directly (see Design: the honest-limit sentence under
-"Autonomous commit approval", and the explicit git-state-poll wording in
-step 5). The full A1–A11 protect set (never-merges absence, sequential-
-only, the NOT-in-scope homes, zero-new-engine-code except the one new
-agent, both mandatory checkpoint scenarios kept real, CI mode in scope
-now, the no-YAML-parser test strategy, every honest limit staying named-
-not-solved) is unchanged from the draft — nothing in the critic's findings
-required cutting any of it; C1's fix (a new small agent file) is an
-ADDITION the advocate's own A1/A3/A7 already anticipated must not be
-"solved" by weakening the never-merges guarantee or downgrading the real
-checkpoint scenarios, and it doesn't.
+**Round 1** — critic: shippable-once-fixed (C1–C16: 10 major, 6 minor); advocate: qualified
+yes (A1–A9; protect set: zero engine code, files, budget, scheduler or state file; the
+feature as the unit of parallelism with owns-disjointness as the admission rule; the session
+making each worktree with the rule's own command, never `isolation: worktree`, the rule line
+byte-identical; the session never running a skill, each attempt one fresh subagent running
+the unchanged skills with the stand-in and the unconfirmed-manual rule; never merges, the
+human merging and resolving LOG.md conflicts, never a rebase by the run; CI and interactive
+build sequential, the sequential loop and R1 pins untouched; R6 delegating to
+commands/done.md step 7, /af:auto adding nothing; R5's always-present line and its reject
+rules; the checkpoint with `blocked:` while unrun; one test per requirement with seen-red);
+code-quality: shippable-once-fixed (2 major, 3 minor); security: shippable-once-fixed (4
+major, 4 minor); simplicity: shippable-once-fixed (1 major, 3 minor); testing:
+shippable-once-fixed (3 major, 3 minor). 44 findings, 0 blockers, no contest — the reviewers
+converge on the same corrections (wait until the PR merges, overlap by glob not by tracked
+file, no new attempt after a STOP, foreground nesting, the permission fact, the doc as a
+pointer), applied below; every verdict is in its accepting set. Result: **converged**.
 
 | # | Finding (severity) | Disposition |
 |---|---|---|
-| C1 | VISION's "autonomous runs: adversarial critic reviews every diff before commit" has no home in the design (major) | Accepted. Fix: new `agents/auto-reviewer.md` (fresh context, Read/Grep/Glob/Bash, verdict approve\|reject), NOT a repurposed `agents/critic.md` (its plan-review contract stays intact). Applied to every commit `/af:build`/`/af:done` would otherwise propose to a human — the plan-file commit is exempted (already panel-reviewed). `owns.code` expands via `[Discovered]` + a frontmatter hand-edit (legal pre-shipped). Replaces: nothing removed; this is the one net addition to `owns` this synthesis makes |
-| C2 | claude-code-action's exact interface (flags, `prompt:`-as-slash-command) is asserted from this session's own verification, never structurally proven before shipping (major) | Accepted. Fix judged, not applied verbatim: rather than folding a full real CI feature-build into the mandatory checkpoint (critic's suggestion — rejected as unnecessarily expensive, and it would undo the advocate's A7-protected deferral), added mandatory checkpoint scenario (iii): a cheap `workflow_dispatch` smoke test against an empty queue, proving the action fires, recognizes the plugin, and accepts the exact `claude_args` flags — without spending a full build's turns/cost |
-| C3 | Neither mandatory checkpoint scenario ever touches `.github/workflows/auto.yml`; R3/R4 (all of CI mode) ship with zero real firing — the exact existence-vs-activation failure ANTIPATTERNS #5 exists to prevent, on a new mechanism (major, borderline blocker) | Accepted, same fix as C2 (scenario iii) — **round-2 correction (its own C6): this row overstated closure.** Scenario (iii) only proves R3's plumbing half; R4's distinguishing failure-backstop mechanism was still unfired after round 1. Closed in round 2 by scenario (iv) — see round-2 table |
-| C4 | R4's feature-file text says "token budgets"; the plan substitutes turn/cost/wall-clock knobs with no paper trail on the feature file (major) | Accepted verbatim. Fix: `[Discovered]` entry via `af spec evolve` landed in Commits step 1, before the CI-mode commit, documenting the reinterpretation and citing ANTIPATTERNS #14 (no flag is fabricated) |
-| C5 | "`N` is a required positive integer" immediately followed by "no `N` → default `N=1`" is self-contradictory (minor) | Accepted, applied verbatim: reworded to "optional, defaults to 1, must be a positive integer when given" |
-| C6 | `anthropics/claude-code-action` referenced with no version/SHA pin, unlike every other mechanic in this plan (minor) | Accepted, applied: pin to an exact tag/SHA (resolved at build time, not guessed in the plan), asserted as "`@`-suffixed, not bare `@main`" in `test_ci_permission_allowlist` |
-| C7 | An abnormal CI timeout mid-build leaves a stale in-progress feature + open draft PR the loop never re-surfaces (minor) | Accepted, applied: named as an explicit honest gap in `docs/autonomy.md` (Commits step 4), with a named-but-not-grown-here future backlog idea; no design change to this diff |
-| A1 | Protect: literal absence of `gh pr merge`/`--auto`/`--admin` across both files is the single load-bearing safety property | Honored — untouched by any accepted fix; C1's new commit-approval mechanism is an ADDITIONAL safeguard on top, not a replacement |
-| A2 | R2's enforcement is router-text tripwire only (weakest ANTIPATTERNS #4 tier); the plan states other honest limits but not this one | Accepted, applied: honest-limit sentence added under "Autonomous commit approval", naming the repo-settings-level structural backstop (branch protection) as the real enforcement tier, explicitly refusing a new runtime hook as the fix |
-| A3 | Protect: the NOT-in-scope list with named homes is already ANTIPATTERNS #9 discipline; reject any fix reopening skip-blocked/parallel-PR/etc. as a "small addition" | Honored — no accepted fix touches any NOT-in-scope item; the skip-blocked bullet's owns-file description was updated only to stay accurate about the new agent file, not to reopen the deferred flag |
-| A4 | Protect: sequential-only, one-PR-in-flight | Honored — unchanged |
-| A5 | STOP-THE-RUN (not skip-to-next) is a real tradeoff; accept the diagnosis, but any fix must stay process-level (groom keeps the queue clean), never code-level | Honored — no fix proposed or applied touches this; noted as already-judged in Scope |
-| A6 | "the moment the branch carries its first content commit" implies an ambiguous mid-flight detection mechanism; a "clarifying" fix could quietly inject a hook into `/af:build` | Accepted, applied: reworded to explicitly name /af:auto's own git-state poll between implementer-spawn steps, never a callback into the invoked skill |
-| A7 | Protect: both mandatory checkpoint scenarios, especially the real disposable-repo happy path; equally protect the deferred CI full-real-fire proof as correctly labeled | Honored — scenario (i) unchanged and still mandatory; new scenario (iii) is cheap/narrow by design, not a downgrade of anything; the FULL CI build stays deferred exactly as drafted |
-| A8 | Protect: R3/R4 (CI mode) as in-scope now; refuse any "ship local mode first" split | Honored — no such fix proposed; CI mode's code+tests+docs are Commits steps 3–4, unchanged in scope |
-| A9 | Protect: no-YAML-parser text-test strategy; reject a `pyyaml` dependency | Honored — R3/R4 tests stay text-assertion only, including the new C6 version-pin check (a substring assertion, not a parse) |
-| A10 | Protect: the failure-backstop's honest limit (pre-branch failures show as a red Actions run, no tracking-issue fallback) should stay named, not "solved" | Honored — unchanged; C7's fix adds a DIFFERENT honest-gap note (stale in-progress, not pre-branch failure) without touching this one |
-| A11 | Protect: default `N=1`; don't impose a max-N ceiling or force `N` always-explicit | Honored — C5's reword keeps the default, only fixes the contradictory phrasing |
+| C1 | admission re-checks before the PR merges; no queue re-read (major) | accepted — §Surface 3 step 1: OCCUPIED = every attempt of this run with an unmerged PR, `gh pr view --json state`; the re-read is the next run's (§Scope) |
+| C2 | `git ls-files` misses uncreated files (major) | accepted — §Surface 3 step 1: overlap by `glob_hits` both ways or equal entry, through the one-liner; fixture F3 collides on a new file |
+| C3 | waiting vs capacity unpinned; head-of-line; `backlog next` exclusion; theater leg (major) | accepted — §Surface 3 step 1: the session walks `## Queue` itself, a waiting entry does not block later ones, two report reasons pinned; leg (a) orders F1, F3, F2 with capacity free |
+| C4 | background subagents with no completion signal; nested children abandoned (major) | accepted — §header: the completion notification and the nested-background rule, so every nested spawn is foreground; `silent end` a reported STOP; leg (a) asserts a real panel review per PR |
+| C5 | nested agents' working directory unverified (major) | accepted — §header (undocumented), §Surface 3 step 3: every spawn names the worktree's absolute path; leg (a) asserts the main checkout clean and each PR's diff within its owns |
+| C6 | no fail-closed path if nesting is unavailable (major) | accepted — §Surface 3 step 3: `nesting unavailable` STOP, pinned; leg (f) |
+| C7 | background-subagent permissions unverified (major) | accepted — §header: prompts surface in the main session (documented); §Surface 3 step 5: no allow rule beyond the sequential loop's, merge never allowed; the fact recorded by unit 1 |
+| C8 | per-attempt STOP contradicts the sequential loop's stop-for-a-human (major) | accepted (option a) — §Surface 3 step 4: after any STOP no new attempt starts, live ones finish; leg (d) |
+| C9 | R5/R6 point at unmerged F-011 text (major) | accepted — §header: the branch stacks on F-011's head, the targets are on this branch and asserted; the skill-vs-command confusion fixed (commands/done.md step 7, the step `/af:done` runs) |
+| C10 | the always-present line has no consumer (major) | accepted — §Surface 2.1: a report without it is no verdict → reject, pinned |
+| C11 | R7's `must:` still says platform isolation (minor) | accepted — §Scope: reworded in the plan commit with a dated Notes line naming R7 |
+| C12 | re-running after a STOP collides with the kept branch (minor) | accepted — §Surface 3 step 1: `prior attempt evidence present`, skip and surface; `<name>` pinned to the rule's grammar |
+| C13 | concurrent git locks (minor) | accepted — §Surface 3 step 4: one retry then a STOP; named in the testing self-report |
+| C14 | the docs table restates the router (minor) | accepted — §Surface 4: one paragraph and a pointer (with A7, simplicity-2) |
+| C15 | an either-or pin (minor) | accepted — §Surface 3 pinned strings are exact phrases (with A8) |
+| C16 | a duplicate Notes mandate (minor) | accepted — §Commits 2 mandates only the two new facts |
+| A1 | re-check before merge; run-end hole (major) | accepted — with C1; §Surface 3 step 4 ends the run when no attempt is live and nothing can start, leftovers reported |
+| A2 | "in order" undefined when a feature waits (major) | accepted — §Surface 3 step 1: a waiting candidate does not block later disjoint entries and keeps its position |
+| A3 | an `af backlog next` mode that may not exist (major) | accepted — §Surface 3 step 1: the session reads `## Queue` once; `af backlog next` unchanged |
+| A4 | new files slip past disjointness (major) | accepted — with C2 |
+| A5 | a STOP no longer stops the run (major) | accepted — with C8 |
+| A6 | R5/R6 depend on F-011 (major) | accepted — with C9 |
+| A7 | the docs table repeats the command file (minor) | accepted — with C14 |
+| A8 | an ambiguous pin (minor) | accepted — with C15 |
+| A9 | nested background subagents unnamed as a risk (note) | accepted — §header foreground rule, leg (a) asserts panels completed |
+| code-quality-1 | job changes undercounted; `DEFAULT_WIP` restated (major) | accepted — §Lens self-report: three files; the router quotes "2 today" and the test compares with `gate.DEFAULT_WIP` |
+| code-quality-2 | admission has no seam; tracked-only resolution (major) | accepted (second option) — §Surface 3 step 1 one-liner over `glob_hits`, a named pure seam; no engine code |
+| code-quality-3 | step numbers as a dependency (minor) | accepted — "the per-feature attempt" label sentence in the sequential loop, referenced by name; the subagent skips worktree creation (the session's step 2) |
+| code-quality-4 | the worktree command re-quoted (minor) | accepted — §Surface 3 step 2 points at the rule without re-quoting the command |
+| code-quality-5 | slices break silently; no seam (minor) | accepted — §Surface 5 markers asserted exactly once; the seam under cq-2 |
+| security-1 | `owns` globs reach a shell (major) | accepted — §Surface 3 step 1: never shell-interpolated, parsed by the vendored module with paths as argv, entries outside the character set refused; crossing (2); leg (a) fixture F4 |
+| security-2 | background permissions unverified; `gh *` risk (major) | accepted — §header documented fact, §Surface 3 step 5, self-report crossing (1) |
+| security-3 | R5 misses other features' files (major) | accepted — §Surface 1: `git diff HEAD -- product/features/`, any other feature's `must:` change a reject |
+| security-4 | the explanation is written by the actor checked (minor) | accepted — §Surface 1 last sentence names the verifier and the human as judges |
+| security-5 | the PR body destination unwalked (minor) | accepted — self-report: same block, same readers |
+| security-6 | no concurrency ceiling (minor) | accepted as "accepted with reason" — §Scope: af.json human-merged and gate-validated, `N` bounds the run |
+| security-7 | two controls without a hostile test (minor) | accepted — leg (b) both PRs against their own SHAs; leg (a) the hostile `owns` entry |
+| security-8 | the self-report miscounts and names the wrong accepted threat (major) | accepted — rewritten: three crossings, the planted-text threat accepted with its reason |
+| simplicity-1 | the wait rule narrowed without a Notes line (major) | accepted (first option) — the spec's rule kept (§Surface 3 step 1); the refusal of the other recorded in the self-report |
+| simplicity-2 | the doc table as a second home (minor) | accepted — with C14 |
+| simplicity-3 | the always-present line has no reader; pair-naming is bookkeeping (minor) | accepted in part — the reader is the router's fail-closed rule (C10); the LOG-conflict sentence kept as one clause |
+| simplicity-4 | step 3 restates the loop's rules (minor) | accepted in part — the attempt referenced by name; the three new rules (tool check, foreground spawns with the path, `silent end`) stay because they are new |
+| testing-1 | no seen-red per node (major) | accepted — §Surface 5 "Seen red against" per node, realistic mutations |
+| testing-2 | weak substring oracles; fragile slices (major) | accepted — markers exactly once, step order by index, whole-phrase pins |
+| testing-3 | boundary clauses unpinned; spec/plan divergence (major) | accepted — the default and the run-end rule pinned; the wait rule aligned with the spec (C1) |
+| testing-4 | the range and `added` clauses unpinned (minor) | accepted — §Surface 1 pins both; leg (e) the approve side |
+| testing-5 | the R5 leg tests only reject (minor) | accepted — leg (e); outcomes recorded with the literals observed |
+| testing-6 | the self-report's form (minor) | accepted — restated in the lens's form with the named error path |
 
-### Round 2
-
-Triggered: round 1's critic verdict was a hard `no` (not a qualified
-accept), C3 was flagged "major, borderline blocker," and two dispositions
-(C1, C2/C3) are judged fixes rather than the critic's suggested fix applied
-verbatim — precisely what round 2 exists to re-verify honestly, per the
-planning skill ("reviewers are explicitly asked to verify the round-1
-dispositions were honest"). Re-spawned as fresh instances with the same
-four inputs, the plan now carrying this revision plus the round-1
-`## Review` above.
-
-**Critic round 2** (verdict: no — four major findings, C1–C4, each a real
-unresolved gap or an overstated round-1 closure). **Advocate round 2**
-(verdict: reject, but qualified as "small, targeted fixes only... none of
-which reopen any protected scope" — functionally a shippable-once-fixed
-read, not a substantive objection).
-
-This is the max round (per the planning skill: never a round 3). None of
-the eight round-2 findings (four critic majors, three advocate items plus
-one confirmation) identified a genuine unknown requiring further external
-verification — unlike round 1's C2/C3, which needed the claude-code-action
-flag verification this session already did before drafting. Every round-2
-finding is a concrete, fully-specified design gap (which entity executes a
-step already described elsewhere in this repo's own conventions; a
-fail-closed default; a regex too loose; a commit-ordering dead reference; a
-missing checkpoint scenario for an already-designed mechanism; two grep
-scopes that didn't track a new file; one stale claim in the Goal
-paragraph) — each resolved directly in this revision with no residual
-uncertainty. Per the skill, "softer disagreement is planner judgment,
-self-attested... residual trust: verifier cross-check + human merge
-review" — none of these were labeled `blocker` severity by either
-reviewer, and all eight are closed below with a concrete, checkable change
-to the plan text itself, not an argument for why the finding doesn't
-matter.
-
-| # | Finding (severity) | Disposition |
-|---|---|---|
-| C1 | Scenario (iii) proves R3's plumbing but never induces a CI-mode failure — R4's `if: failure()` PR-comment backstop, its distinguishing new mechanism, ships with zero real firing (major) | Accepted verbatim. Fix: new mandatory checkpoint scenario (iv) — a deliberately turn-capped `workflow_dispatch` run against scenario (i)'s repo with an open PR, asserting the failure step actually posts a PR comment. Corrects round-1's C3 disposition row, which had overstated closure |
-| C2 | The auto-reviewer substitution mechanism never pins WHICH entity (orchestrating session vs. fresh implementer subagent) executes the commit-proposal step it intercepts — a fail-open risk if the wrong one does (major) | Accepted verbatim. Fix: cited the `implementing` skill's own existing contract ("the implementer never commits") — the orchestrating `/af:build`/`/af:done` session (which IS the /af:auto session, since invocation is inline/same-session) is where the proposal already happens; no new mechanism invented, just pinned explicitly in Design |
-| C3 | No stated behavior for `auto-reviewer` erroring, timing out, or returning malformed output instead of a clean verdict — an unhandled path structurally identical to ANTIPATTERNS #2's fail-open failure (major) | Accepted verbatim. Fix: explicit fail-closed rule added — anything other than a literal `verdict: approve` line is `reject` — stated in Design and tripwired in R1's test description |
-| C4 | The C6 test only excludes the literal string `@main`; a still-floating ref like `@v1`/`@stable` would pass (major) | Accepted verbatim. Fix: tightened to a regex requiring a 40-hex-char SHA or a semver-shaped tag, still text-only (preserves advocate A9/round-1's no-YAML-parser protect) |
-| C5 | Commits step 1 names `agents/auto-reviewer.md` in `owns.code` before that file exists — a one-commit dead reference (minor) | Accepted verbatim. Fix: the owns.code frontmatter edit moved into commit 2, landing in the SAME commit that creates the file; commit 1 now carries only the R4-wording `[Discovered]` note |
-| C6 | Round-1's disposition row for C2/C3 reads as fully closing both, but only closes R3's half (minor, review-record honesty) | Accepted verbatim. Fix: round-1 table row amended in place with a correction note pointing to this table's C1 |
-| A1 | The never-merges literal-absence tripwire (R2's core guarantee) wasn't extended to the new `agents/auto-reviewer.md` file — silent scope-shrink of a protected guarantee (major) | Accepted verbatim. Fix: `agents/auto-reviewer.md` added to the never-merges grep scope (Design + R2 test description) and given its own explicit "never merges" clause in its contract |
-| A2 | The Goal section's "zero new engine code... unmodified" claim is now literally false and contradicts the Design/disposition table's own honesty about the one new agent (moderate, internal contradiction) | Accepted verbatim. Fix: Goal reworded to scope the claim precisely (no new `af_lib`/hooks/orchestration code; one new small review-agent file is the sole roster addition) and cross-references `## Review` for why |
-| A3 | Scenario (iii) needs `ANTHROPIC_API_KEY` to fire at all, but that prerequisite is named only in the deferred-full-build paragraph, not inside scenario (iii) itself — a human could misread a missing-secret failure as a plumbing failure (minor-moderate) | Accepted verbatim. Fix: one line added inside scenario (iii)'s own text naming the prerequisite before describing what the scenario proves |
-| A4 | CLAUDE.md's budgets have no line for `agents/*.md` files at all — an uncapped addition class (systemic observation, not this plan's to fix) | Noted, no fix applied — explicitly out of this diff's `owns` and this plan's authority; a candidate for a future budget-review decision, not grown here |
-| A5/A6 | Confirms: scenario (iii) stayed cheap/narrow (no creep toward the full-CI-build deferral); the never-merges guarantee's DESIGN intent (not just its test coverage, per A1) stayed intact through the C1 addition | Confirmed, no fix needed — both cited as evidence the protect set held |
-
-`blocked:` is NOT set on the feature. Every round-2 finding — including
-both hard `no`/`reject` overall verdicts — resolved to a concrete,
-non-blocker-severity fix applied directly above; per the skill, escalation
-to `blocked:` is for a standing reject/no verdict that survives synthesis,
-not for the verdict label itself when every underlying finding closes.
-This plan is build-ready.
+outcome: converged (round 1)
