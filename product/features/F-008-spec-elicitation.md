@@ -3,7 +3,7 @@ id: F-008
 title: Spec elicitation (/af:spec)
 status: shipped
 parent: null
-blocked: null
+blocked: "ACTIVATION CHECKPOINT unrun (product/plans/F-008-plan.md ## Commits 3): human-run, two scratch-repo runs with the plugin loaded from this worktree (claude --plugin-dir) — run 1 interview mode: the spec(F-NNN) commit as an AskUserQuestion with approve/amend/drop, a free-text approving phrase re-asked unchanged, drop leaving the minted file with its path named and the route stopped; run 2 evolve mode (/af:spec F-001 on the scratch starter): the evolve commit as the same question; record each outcome as a dated Notes line via af spec evolve, clear this field, then /af:done F-008"
 personas: [product-owner, maintainer]
 owns:
   code: [af_lib/specgen.py, commands/spec.md, skills/spec-writing/]
