@@ -3,7 +3,7 @@ id: F-013
 title: Autonomy (/af:auto + CI mode)
 status: shipped
 parent: null
-blocked: null
+blocked: "ACTIVATION CHECKPOINT unrun (product/plans/F-013-plan.md ## Commits 3): human-run on a throwaway GitHub repository af-initialised with four backlog features queued F1, F3, F2, F4 (F3's owns overlap F1's on an uncreated file, F2 disjoint, F4 with a shell-metacharacter owns entry, plus two planted malformed Queue lines), the plugin loaded from this worktree (claude --plugin-dir) — (a) /af:auto 3 --parallel starts F1 and F2 at once, F3 waits naming F1's PR, F4 and the planted lines are refused and surfaced, the main checkout stays clean, each PR's diff stays within its owns, each plan carries a real panel review; (b) each undrafted PR's body carries ## Evidence for its own head SHA; (c) a narrowed must: with no Notes line → scope changes names it, reject, the attempt stops and (d) no new attempt starts; (e) an explained narrowing → approve; (f) the Agent tool withheld → STOP nesting unavailable. Record each outcome as a dated Notes line via af spec evolve, clear this field, then /af:done F-013"
 personas: [maintainer]
 owns:
   code: [commands/auto.md, .github/workflows/auto.yml, agents/auto-reviewer.md]
