@@ -34,7 +34,7 @@ subagent is NOT documented, so every spawn an attempt makes names the worktree's
 path in its prompt and the checkpoint asserts the main checkout stays clean. Gate facts:
 `wip_limit` lives in product/af.json, `DEFAULT_WIP` in af_lib/gate.py (2 today; the test
 compares the router's number with that constant), the check counts in-progress features on
-each gated range's head tree; `af_lib.checks.glob_hits(pattern, path)` is the one owns-glob matcher the checks and the gate share and `af_lib.spec.load_features(root)` the loader (returning `(features, errors)`) — the admission rule reuses both through a `python3 -c` one-liner run 2026-11-06 against this repo (F-011/F-012 overlap on docs/workflow.md → exit 1; F-005/F-013 → exit 0), never a shell-interpolated glob.
+each gated range's head tree; `af_lib.checks.glob_hits(pattern, path)` is the one owns-glob matcher the checks and the gate share and `af_lib.spec.load_features(root)` the loader (returning `(features, errors)`) — the admission rule reuses both through a `python3 -c` one-liner run 2026-11-06 against this repo (F-011/F-012 overlap on docs/workflow.md → exit 3; F-005/F-013 → exit 0; an unknown ID → a traceback, exit 1, which the route reads as a STOP, never as a verdict), never a shell-interpolated glob.
 
 ## Goal
 
@@ -149,9 +149,8 @@ attempt" (cq-3) — a label added in one sentence before step 2 of the sequentia
 >    merged, live or ended (`gh pr view <PR> --json state`; R7's "waits until the earlier
 >    PR merges"). Overlap is decided by one `python3 -c` line over the vendored matcher,
 >    never a shell-interpolated glob:
->    `python3 -c 'import sys; from af_lib import checks, spec; by = {f.id: f for f in spec.load_features(".")[0]}; a, b = (checks._owns_globs(by[i]) for i in sys.argv[1:3]); hit = any(checks.glob_hits(x, y) or checks.glob_hits(y, x) or x == y for _, x in a for _, y in b); sys.exit(1 if hit else 0)' <id A> <id B>`
->    — exit 1 = overlap (a glob of one matching an entry of the other, or an equal entry,
->    so a file neither has created yet still collides); an `owns` entry outside
+>    `python3 -c 'import sys; from af_lib import checks, spec; by = {f.id: f for f in spec.load_features(".")[0]}; a, b = (checks._owns_globs(by[i]) for i in sys.argv[1:3]); hit = any(checks.glob_hits(x, y) or checks.glob_hits(y, x) or x == y for _, x in a for _, y in b); sys.exit(3 if hit else 0)' <id A> <id B>`
+>    — exit 3 = overlap (a glob of one matching an entry of the other, or an equal entry, so a file neither has created yet still collides), exit 0 = disjoint, any other exit (a traceback exits 1) = STOP the run naming the output — a crash is never read as a verdict; an `owns` entry outside
 >    `[A-Za-z0-9_./*-]` is refused: skip, surfaced (`owns entry refused: <entry>`). A
 >    waiting candidate does not block later disjoint entries and keeps its queue position;
 >    it is re-checked when a live attempt ends or a PR of this run merges. The report names
@@ -211,13 +210,7 @@ whole file (R2's pins).
 
 ### Surface 4 — `docs/autonomy.md` (owned doc)
 
-A new section `## Parallel mode (\`--parallel\`)` after the local-mode table: ONE paragraph
-for the human (what runs at once, what waits and why, who merges) ending "the rules are
-commands/auto.md's parallel section" — no table (C14, A7, simplicity-2); the local-mode step-7
-row gains "the draft PR carries /af:done's `## Evidence` block when undrafted (R6)"; the
-autonomous-commit-approval paragraph gains "and lists the diff's scope changes, rejecting an
-unexplained narrowed `must:` or any other feature's (R5)". Pinned: `## Parallel mode`, `the
-rules are commands/auto.md's parallel section`, `R6`, `R5` in their sections.
+The doc's real structure (the implementer's 2026-11-06 reading): the local-mode table has no step-7 row, the shipped-flip / `gh pr ready` sentence lives in the section "The never-merges guarantee", line 9 says "one feature in flight at a time", and lines 54–57 say "Sequential-only … Parallel-PR semantics are out of scope". Edits: a new section `## Parallel mode (\`--parallel\`)` placed immediately BEFORE `## CI mode` (so the local-mode subsections keep their parent): ONE paragraph for the human (what runs at once, what waits and why, who merges) ending "the rules are commands/auto.md's parallel section" — no table (C14, A7, simplicity-2); line 9's clause becomes "one feature in flight at a time, or up to `wip_limit` with `--parallel`"; the "Sequential-only … out of scope" sentences become "Sequential by default; `--parallel` runs up to `wip_limit` features at once (the section below)"; "The never-merges guarantee" gains, at its `gh pr ready` sentence, "the draft PR carries /af:done's `## Evidence` block when undrafted (R6)"; the autonomous-commit-approval paragraph gains "and lists the diff's scope changes, rejecting an unexplained narrowed `must:` or any other feature's (R5)". Pinned: `## Parallel mode`, `the rules are commands/auto.md's parallel section`, `up to \`wip_limit\` with \`--parallel\``, `R6`, `R5` in their sections, and the absence of `Parallel-PR semantics are out of scope`.
 
 ### Surface 5 — `tests/test_auto.py` (three nodes appended)
 
@@ -237,14 +230,14 @@ flip committed` to `Attempt end`); commands/done.md step 7 still carries `## Evi
 `headRefOid` (the pointer's target); the step-5 draft body literal unchanged.
 
 `test_parallel_mode_route` (R7): the Surface 3 strings and step order in the parallel slice;
-the router's `DEFAULT_WIP` number equals `gate.DEFAULT_WIP`; the one-liner's three function names exist (`checks.glob_hits`, `checks._owns_globs`, `spec.load_features`) and the one-liner itself, extracted from the router, exits 1 for a pair of this repo's features that shares an owns entry and 0 for a disjoint pair; the
+the router's `DEFAULT_WIP` number equals `gate.DEFAULT_WIP`; the one-liner's three function names exist (`checks.glob_hits`, `checks._owns_globs`, `spec.load_features`) and the one-liner itself, extracted from the router, exits 3 for a pair of this repo's features that shares an owns entry, 0 for a disjoint pair, and 1 (never 3) when run with an unknown ID; the
 sequential-loop pins of R1 unchanged; `gh pr merge`/`--auto`/`--admin` absent from the whole
 router; the doc's section and its pointer sentence exist.
 
 Seen red against (one realistic mutation per node, temporary worktree edits reverted and
 reported): R5 — the bullet moved after `Never re-run`; the other-feature clause deleted; the
 fail-closed clause deleted. R6 — the old step 7 (`git push`, `gh pr ready`) restored. R7 —
-`live or ended` reduced to `live`; the one-liner's `or x == y` deleted; `isolation:
+`live or ended` reduced to `live`; the one-liner's `or x == y` deleted; its exit code changed back to 1 (a crash would then read as overlap); `isolation:
 worktree` put back; `After any attempt STOPs` clause deleted; the `DEFAULT_WIP` number
 changed to 3.
 
