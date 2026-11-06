@@ -3,7 +3,7 @@ id: F-011
 title: Done workflow (/af:done)
 status: shipped
 parent: null
-blocked: null
+blocked: "ACTIVATION CHECKPOINT unrun (product/plans/F-011-plan.md ## Commits 3): human-run — real-work legs (a)-(d) on the first interactive /af:done of milestone 2 with the plugin loaded from this worktree (claude --plugin-dir), F-021 after its own legs or any milestone-2 feature with a manual requirement, never F-011 itself; scratch-fixture legs (e)-(i) on a throwaway GitHub repository (cannot-verify-now and free-text 'confirmed' both unconfirmed, an open PR filled under ## Evidence with its marker kept, drop ends the route, a narrowed must: mismatches, the commit-pinned screenshot link renders); record each outcome as a dated Notes line via af spec evolve, clear this field, then /af:done F-011"
 personas: [maintainer]
 owns:
   code: [commands/done.md, agents/verifier.md, skills/completing/]
