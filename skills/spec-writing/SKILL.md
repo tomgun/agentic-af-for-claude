@@ -85,7 +85,8 @@ NO per-requirement `id` — the backend assigns `R1..Rn` positionally and refuse
 an `id` key. `owns` must hold exactly code/tests/docs. The backend pins
 `status: backlog`, seeds Notes and Acceptance review, and self-validates by
 re-parsing its own render; a nonzero exit means fix the INPUT — never write the
-file by hand.
+file by hand. After the handoff, commands/spec.md's commit step proposes the minted file as
+the structured question its hard line names — never a typed 'commit'.
 
 ## Evolve etiquette (`/af:spec F-NNN`)
 

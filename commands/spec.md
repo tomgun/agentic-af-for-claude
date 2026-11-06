@@ -11,10 +11,15 @@ Worktree rule: before any write — `git fetch origin` first (a failed fetch: st
    skill and follow it — its lens step presents the effective set
    (`./bin/af spec lenses`: the project defaults every code-owning feature
    gets; the interview asks only for additions and reasoned drops) — ending
-   with `./bin/af spec new --json -` on the handoff.
+   with `./bin/af spec new --json -` on the handoff. Then propose ONE
+   commit — the minted feature file, `spec(F-NNN): <title> — seeded at
+   /af:spec` — as the structured question the hard line below names.
 2. `F-NNN`/`NFR-NNN` argument → evolve mode: per finding run
    `./bin/af spec evolve F-NNN --discovered "<one line>"`; requirement rewording
    is your own edit to the same file (see the skill's evolve etiquette).
+   Then propose ONE commit — the evolved file, `spec(F-NNN): <what
+   changed> (evolve)` — as the structured question the hard line below
+   names.
 3. `--harvest` argument → harvest mode (F-020, the graduation PR): one feature
    file per capability the prototype already has, proposed by a fresh subagent
    and gated by the human before any write. Preconditions, all state-based:
@@ -43,9 +48,11 @@ Worktree rule: before any write — `git fetch origin` first (a failed fetch: st
      (status pinned `backlog` by the backend). After the last mint
      `./bin/af check --fast --changed`; relay findings VERBATIM.
    - Propose ONE commit — the minted feature files plus the harvest JSON —
-     to the human (`spec(harvest): <N> features from the prototype`); nothing
+     to the human, as the structured question the hard line below names
+     (`spec(harvest): <N> features from the prototype`); nothing
      is committed without approval.
-   - Then propose ONE separate `groom:` commit, /af:kickoff's precedent:
+   - Then propose ONE separate `groom:` commit — the same structured
+     question — /af:kickoff's precedent:
      `./bin/af backlog queue <ID> [<ID> ...]` over the untested IDs in ID
      order (the starter stays unqueued), `./bin/af check --fast --changed`,
      `groom(harvest): queue <N> features for hardening`. Next:
@@ -55,6 +62,13 @@ Hard lines:
 - NEVER edit BACKLOG.md — queue changes ride only in groom commits.
 - After any write run `./bin/af check --fast --changed`; relay findings VERBATIM.
 - Unresolved interview questions land in `blocked:` — never in guesses.
+- Every commit this route proposes is /af:build's structured question through the
+  AskUserQuestion tool (commands/build.md step 3 owns it: the commit message and the
+  files-changed summary in the question, `approve` / `amend` / `drop`) — approval is its
+  `approve` option, never a typed word; here `drop` commits nothing, leaves the written
+  file in the tree, names its uncommitted path to the human and stops — a dropped
+  harvest spec commit skips the groom commit too; /af:auto never runs this route
+  (commands/auto.md loop step 3 refuses an unspecced feature), so no stand-in applies.
 - If `./bin/af spec` fails with an unknown-subcommand/invalid-choice error, the
   vendored checker predates F-008: STOP and instruct `af init --upgrade` — never
   hand-write the file instead.

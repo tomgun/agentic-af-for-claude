@@ -312,3 +312,59 @@ def test_spec_writing_reads_catalog_from_repo():
     assert "the catalog table in `docs/spec-format.md`" in step
     assert not re.search(r'CLAUDE_PLUGIN_ROOT\}?"?/docs', raw)
     assert "directory-source" not in step
+
+
+def test_structured_spec_commit():
+    """R5: every /af:spec commit — interview, evolve, harvest spec and groom — is proposed
+    as /af:build's structured question. A TRIPWIRE on text: it proves the instruction and
+    both pointer targets exist, never that a session asks (checkpoint + verifier own that).
+    Seen red: each route pointer deleted or reworded, the `drop` clause moved out of the
+    hard lines, the /af:auto clause, the skill sentence and the evolve doc clause deleted,
+    `files-changed summary` gone from build.md step 3, `STOP THE RUN` from auto.md step 3."""
+    def read(*parts):
+        return re.sub(r"\s+", " ", REPO.joinpath(*parts).read_text(encoding="utf-8"))
+
+    def between(text, start, end):
+        return text.split(start, 1)[1].split(end, 1)[0]
+
+    router = read("commands", "spec.md")
+    pointer = "as the structured question the hard line below names"
+    interview = between(router, "1. Bare", "2. `F-NNN`")
+    evolve = between(router, "2. `F-NNN`", "3. `--harvest`")
+    harvest = between(router, "3. `--harvest`", "Hard lines:")
+    hard = router.split("Hard lines:", 1)[1]
+    assert interview.count(pointer) == 1
+    assert "`spec(F-NNN): <title> — seeded at /af:spec`" in interview
+    assert evolve.count(pointer) == 1
+    assert "`spec(F-NNN): <what changed> (evolve)`" in evolve
+    assert harvest.count(pointer) == 1
+    assert harvest.count("the same structured question") == 1
+    for clause in (
+            "/af:build's structured question through the AskUserQuestion tool "
+            "(commands/build.md step 3 owns it",
+            "approval is its `approve` option, never a typed word",
+            "leaves the written file in the tree, names its uncommitted path to the human "
+            "and stops",
+            "a dropped harvest spec commit skips the groom commit too",
+            "/af:auto never runs this route (commands/auto.md loop step 3 refuses an "
+            "unspecced feature)"):
+        assert hard.count(clause) == 1, clause
+
+    skill = read("skills", "spec-writing", "SKILL.md")
+    assert skill.count("commands/spec.md's commit step") == 1
+
+    rows = (REPO / "docs" / "workflow.md").read_text(encoding="utf-8").splitlines()
+    for cell in ("| `/af:spec` or `/af:spec \"an idea\"` |",
+                 "| `/af:spec F-NNN` (or `NFR-NNN`) |",
+                 "| `/af:spec --harvest`"):
+        row = [r for r in rows if r.startswith(cell)]
+        assert len(row) == 1, cell
+        assert "proposed as /af:build's structured question (R5)" in row[0], cell
+
+    build_step3 = between(read("commands", "build.md"), "3. Work-unit loop",
+                          "4. Implementer spawn")
+    for term in ("AskUserQuestion", "`approve`", "`amend`", "`drop`",
+                 "files-changed summary"):
+        assert term in build_step3, term
+    auto_step3 = between(read("commands", "auto.md"), "3. Spec-check", "4. `/af:plan")
+    assert "STOP THE RUN" in auto_step3
