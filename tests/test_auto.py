@@ -5,8 +5,12 @@ instructions exist and stay — never that a session or a CI run obeys them.
 job (scenarios (i)-(iv)), content truth is the auto-reviewer's + the human
 merge review. R1/R2 cover `commands/auto.md` + `agents/auto-reviewer.md`;
 R3/R4 cover `.github/workflows/auto.yml` and extend the never-merges grep
-to that third file now that it exists."""
+to that third file now that it exists. R5-R7 pin the evolution's text the
+same way (auto-reviewer scope changes, the draft PR's evidence body, the
+parallel route); the parallel route's owns-overlap one-liner is also run."""
+import os
 import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -234,3 +238,171 @@ def test_budgets_and_failure_comment():
 
     # the shared prose: gh pr comment calls from router steps 5/6
     assert "gh pr comment" in ROUTER
+
+
+def slice_once(text, start, end):
+    """The text between two markers, each required to occur exactly once."""
+    assert text.count(start) == 1 and text.count(end) == 1, (start, end)
+    assert text.index(start) < text.index(end), (start, end)
+    return text.split(start, 1)[1].split(end, 1)[0]
+
+
+def test_auto_reviewer_scope_changes():
+    """R5: the auto-reviewer lists a pending diff's scope changes and rejects an unexplained must: change.
+
+    Seen red against: the bullet moved after `Never re-run`; the
+    other-feature clause deleted; the router's fail-closed clause deleted;
+    "is a `reject`" in the changed/removed sentence flipped to "is an approve"."""
+    rv = ws(REVIEWER)
+    bullet = slice_once(rv, "- Scope changes (F-013 R5", "Never re-run")
+    assert rv.index("Violations of the feature's lens docs") < rv.index(
+        "- Scope changes (F-013 R5")
+    for pin in ("`git diff HEAD -- product/features/`",
+                "`RN must: changed | removed`",
+                "a `changed` or `removed` `must:` with no dated Notes line in the "
+                "same diff that names that RN (an ID range such as R6–R8 names "
+                "each ID in it) is a `reject`",
+                "an `added` requirement is listed, never a reject by itself",
+                "Any change to another feature's `must:` lines is a `reject`",
+                "the verifier's judgment at /af:done (F-011 R8)"):
+        assert pin in bullet, pin
+
+    output = slice_once(rv, "Output, and nothing else:", "Exactly one closing line")
+    assert ("`scope changes: <the items above, or none>` — always present: "
+            "commands/auto.md treats a report without it as no verdict") in output
+
+    fail_closed = slice_once(ws(ROUTER), "**Fail-closed default**",
+                             "Honest limit: this is enforcement")
+    assert "a report without its `scope changes:` line" in fail_closed
+
+    verifier = ws((REPO / "agents" / "verifier.md").read_text(encoding="utf-8"))
+    assert "`RN must: added | changed | removed`" in verifier
+
+    doc = ws((REPO / "docs" / "autonomy.md").read_text(encoding="utf-8"))
+    approval = slice_once(doc, "### Autonomous commit approval",
+                          "### The never-merges guarantee")
+    assert ("lists the diff's scope changes, rejecting an unexplained "
+            "narrowed `must:` or any other feature's (R5)") in approval
+
+
+def test_draft_pr_evidence_body():
+    """R6: the draft PR /af:auto opened is filled with /af:done's evidence block before it is undrafted.
+
+    Seen red against: the old step 7 (`git push`, `gh pr ready`) restored."""
+    r = ws(ROUTER)
+    step7 = slice_once(r, "7. Shipped flip committed", "Attempt end")
+    assert ("`/af:done`'s push-and-PR step (commands/done.md step 7) has "
+            "pushed, found this attempt's draft PR by its head commit and "
+            "filled it under `## Evidence`") in step7
+    assert "/af:auto adds nothing to the body (R6)" in step7
+    assert "`git push`" not in step7
+    assert step7.index("`## Evidence`") < step7.index("`gh pr ready <PR>`")
+    assert "human review + merge next" in step7
+
+    assert ('`gh pr create --draft --title "<id>: <title>" --body "Opened by '
+            "/af:auto — do not merge before the shipped flip; see the PR's own "
+            'commits for the acceptance review."`') in r
+
+    done = ws((REPO / "commands" / "done.md").read_text(encoding="utf-8"))
+    push_and_pr = slice_once(done, "7. Push and PR (R7)", "Harvest route")
+    assert "`## Evidence`" in push_and_pr
+    assert "headRefOid" in push_and_pr
+
+    doc = ws((REPO / "docs" / "autonomy.md").read_text(encoding="utf-8"))
+    never_merges = slice_once(doc, "### The never-merges guarantee",
+                              "Same split as every other loop command")
+    assert "the draft PR carries /af:done's `## Evidence` block when undrafted (R6)" in never_merges
+
+
+OVERLAP_FIXTURE = {  # id -> owns; nothing under these paths exists in tmp_path
+    "F-001": "code: [src/new_module.py]",
+    "F-002": "tests: [src/new_module.py]",
+    "F-003": "code: [lib/*.py]",
+    "F-004": "docs: [lib/util.py]",
+    "F-005": "code: [docs/other.md]",
+}
+
+
+def test_parallel_mode_route(tmp_path):
+    """R7: /af:auto N --parallel runs up to wip_limit owns-disjoint features at once, each a fresh subagent in its own worktree.
+
+    Seen red against: `live or ended` reduced to `live`; the one-liner's exit
+    code changed back to 1; either `glob_hits` direction deleted from the
+    one-liner; `isolation: worktree` put back; the `After any attempt STOPs`
+    clause deleted; the `DEFAULT_WIP` number changed to 3; the queue-entry
+    id clause deleted."""
+    from af_lib import gate, spec
+
+    for fn in (checks.glob_hits, checks._owns_globs, spec.load_features):
+        assert callable(fn), fn
+    one_liner = re.findall(r"`python3 -c '(.+?)' <id A> <id B>`", ROUTER)
+    assert len(one_liner) == 1, one_liner
+    features = tmp_path / "product" / "features"
+    features.mkdir(parents=True)
+    for fid, owns in OVERLAP_FIXTURE.items():
+        (features / f"{fid}-fixture.md").write_text(
+            f"---\nid: {fid}\nowns:\n  {owns}\n---\n", encoding="utf-8")
+
+    def overlap_exit(a, b):
+        return subprocess.run(
+            [sys.executable, "-c", one_liner[0], a, b], cwd=tmp_path,
+            env={**os.environ, "PYTHONPATH": str(REPO)},
+            capture_output=True).returncode
+
+    assert overlap_exit("F-001", "F-002") == 3  # equal entry, file uncreated
+    assert overlap_exit("F-003", "F-004") == 3  # A's glob matches B's entry
+    assert overlap_exit("F-004", "F-003") == 3  # B's glob matches A's entry
+    assert overlap_exit("F-003", "F-005") == 0
+    assert overlap_exit("F-999", "F-001") == 1  # a crash, never a verdict
+
+    r = ws(ROUTER)
+    par = slice_once(r, "### Parallel mode — `/af:auto N --parallel`",
+                     "### Autonomous commit approval")
+    labels = ["1. Admission", "2. Worktree", "3. Attempt", "4. Run end",
+              "5. Merging"]
+    at = [par.index(label) for label in labels]
+    assert at == sorted(at), at
+    for pin in ("walks it in order, skipping entries this run already attempted",
+                "admitted only when its id matches the backend's grammar "
+                "`(F|NFR)-\\d{3}` and a `product/features/<id>-*.md` file "
+                "exists — checked before the id reaches any command line",
+                "`queue entry refused: <line>`",
+                "every attempt this run started whose PR is not yet merged, live or ended",
+                "gh pr view <PR> --json state",
+                "checks.glob_hits(x, y) or checks.glob_hits(y, x) or x == y",
+                "never a shell-interpolated glob",
+                "outside `[A-Za-z0-9_./*-]` is refused",
+                "does not block later disjoint entries",
+                "waiting: capacity",
+                "waiting: overlaps <id> (PR #n unmerged)",
+                "prior attempt evidence present",
+                "applies the worktree rule above for `<name>`",
+                "never `isolation: worktree`",
+                "its first act is EnterWorktree with that path",
+                "nesting unavailable",
+                "in the foreground and naming that worktree's absolute path",
+                "has no AskUserQuestion",
+                "STOP `silent end`",
+                "After any attempt STOPs, no new attempt starts and live attempts finish",
+                "retried once",
+                "Merging stays the human's",
+                "never allowed",
+                "the loop above is sequential; interactive `/af:build` stays serial"):
+        assert pin in par, pin
+
+    wip = re.search(r"absent → the gate's `DEFAULT_WIP`, (\d+) today", par)
+    assert wip and int(wip.group(1)) == gate.DEFAULT_WIP, wip
+
+    sequential = slice_once(r, "Loop, for `i` in `1..N`",
+                            "### Parallel mode — `/af:auto N --parallel`")
+    assert "Steps 2–7 are the per-feature attempt" in sequential
+    assert "`--parallel` after `N` selects the parallel mode below" in r
+    for name in ("gh pr merge", "--auto", "--admin"):
+        assert name not in ROUTER, name
+
+
+    doc = ws((REPO / "docs" / "autonomy.md").read_text(encoding="utf-8"))
+    section = slice_once(doc, "## Parallel mode (`--parallel`)", "## CI mode")
+    assert "the rules are commands/auto.md's parallel section" in section
+    assert "one feature in flight at a time, or up to `wip_limit` with `--parallel`" in doc
+    assert "Parallel-PR semantics are out of scope" not in doc

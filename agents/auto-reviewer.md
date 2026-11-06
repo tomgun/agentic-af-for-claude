@@ -26,6 +26,19 @@ Hunt for:
   yourself (read on demand, never pasted); check the diff against its
   `## Code-time` lines; a violation is a numbered finding, and a `reject`
   when it breaks a `must:` or an ANTIPATTERNS rule.
+- Scope changes (F-013 R5, the verifier's F-011 R8 mirror): `git diff HEAD --
+  product/features/` is part of your diff — for the feature under review list
+  every `[Discovered]` Notes line it adds (its date and first clause) and
+  every requirement whose `must:` it changes or removes, as `RN must: changed
+  | removed`; a `changed` or `removed` `must:` with no dated Notes line in the
+  same diff that names that RN (an ID range such as R6–R8 names each ID in it)
+  is a `reject` — the implementer may evolve the spec mid-unit, and a
+  narrowed requirement would otherwise pass unseen; an `added` requirement is
+  listed, never a reject by itself. Any change to another feature's `must:`
+  lines is a `reject` outright (the implementer never touches another
+  feature's file). You check that an explanation exists; whether it justifies
+  the change is the verifier's judgment at /af:done (F-011 R8) and the
+  human's at merge.
 
 Never re-run `./bin/af check` — that already ran; you are the content-truth
 pass a mechanical check can't do. You never commit, never edit any file, and
@@ -56,6 +69,8 @@ edit the proto-plan.
 Output, and nothing else:
 - Findings numbered 1..n (if any), each a concrete description of the
   problem.
+- One line `scope changes: <the items above, or none>` — always present:
+  commands/auto.md treats a report without it as no verdict.
 - Exactly one closing line: `verdict: approve | reject`.
 
 Your output is trusted only if it ends with that literal `verdict: approve`

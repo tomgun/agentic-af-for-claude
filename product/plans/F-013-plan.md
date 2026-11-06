@@ -144,7 +144,7 @@ attempt" (cq-3) — a label added in one sentence before step 2 of the sequentia
 >
 > 1. Admission: the session reads `## Queue` of `product/BACKLOG.md` once (read-only, the
 >    backend's order) and walks it in order, skipping entries this run already attempted;
->    `af backlog next` is unchanged. A candidate starts only when its `owns` do not overlap
+>    `af backlog next` is unchanged. A Queue entry is a candidate only if its id matches the backend's grammar `(F|NFR)-\d{3}` and `product/features/<id>-*.md` exists — anything else is skipped and reported `queue entry refused: <line>` (the raw line never reaches a command). A candidate starts only when its `owns` do not overlap
 >    any OCCUPIED set — the owns of every attempt this run started whose PR is not yet
 >    merged, live or ended (`gh pr view <PR> --json state`; R7's "waits until the earlier
 >    PR merges"). Overlap is decided by one `python3 -c` line over the vendored matcher,
@@ -198,8 +198,7 @@ Attempt`, `4. Run end`, `5. Merging` index-monotonic): `### Parallel mode — \`
 attempt this run started whose PR is not yet merged, live or ended`, `gh pr view <PR> --json
 state`, `checks.glob_hits(x, y) or checks.glob_hits(y, x) or x == y`, `never a
 shell-interpolated glob`, `outside \`[A-Za-z0-9_./*-]\` is refused`, `does not block later
-disjoint entries`, `waiting: capacity`, `waiting: overlaps <id> (PR #n unmerged)`, `prior
-attempt evidence present`, `applies the worktree rule above for \`<name>\``, `never
+disjoint entries`, `waiting: capacity`, `waiting: overlaps <id> (PR #n unmerged)`, `queue entry refused: <line>`, `prior attempt evidence present`, `applies the worktree rule above for \`<name>\``, `never
 \`isolation: worktree\``, `its first act is EnterWorktree with that path`, `nesting
 unavailable`, `in the foreground and naming that worktree's absolute path`, `has no
 AskUserQuestion`, `STOP \`silent end\``, `After any attempt STOPs, no new attempt starts and
@@ -230,7 +229,7 @@ flip committed` to `Attempt end`); commands/done.md step 7 still carries `## Evi
 `headRefOid` (the pointer's target); the step-5 draft body literal unchanged.
 
 `test_parallel_mode_route` (R7): the Surface 3 strings and step order in the parallel slice;
-the router's `DEFAULT_WIP` number equals `gate.DEFAULT_WIP`; the one-liner's three function names exist (`checks.glob_hits`, `checks._owns_globs`, `spec.load_features`) and the one-liner itself, extracted from the router, exits 3 for a pair of this repo's features that shares an owns entry, 0 for a disjoint pair, and 1 (never 3) when run with an unknown ID; the
+the router's `DEFAULT_WIP` number equals `gate.DEFAULT_WIP`; the one-liner's three function names exist (`checks.glob_hits`, `checks._owns_globs`, `spec.load_features`) and the one-liner itself, extracted from the router, runs against a `tmp_path` fixture of synthetic feature files (the per-unit testing lens's finding): exit 3 for an equal entry neither feature has created, for a glob of one matching an entry of the other in each direction, 0 for a disjoint pair, and 1 (never 3) for an unknown ID; the reviewer's `changed`/`removed` reject sentence is pinned whole by the R5 node; the
 sequential-loop pins of R1 unchanged; `gh pr merge`/`--auto`/`--admin` absent from the whole
 router; the doc's section and its pointer sentence exist.
 
@@ -259,11 +258,7 @@ changed to 3.
   rule is needed, `gh pr merge` never allowed (pinned); spoofing — each attempt's PR is its
   own draft found by head commit (F-011's rule), checkpoint leg (b) checks both PRs against
   their own SHAs; DoS — at most `wip_limit` live attempts and `N` started, `wip_limit` itself
-  human-merged and gate-validated (accepted, security-6); (2) feature-file `owns` entries
-  reach the admission check — injection: never shell-interpolated, read by the vendored
-  parser inside one `python3 -c` with the feature IDs as argv, entries outside
-  `[A-Za-z0-9_./*-]` refused and surfaced (pinned; hostile fixture in leg (a)); `<name>`
-  comes from the worktree rule's `[a-z0-9-]` grammar; (3) the auto-reviewer reads PR-authored
+  human-merged and gate-validated (accepted, security-6); (2) feature-file `owns` entries and Queue ids reach the admission check — injection: never shell-interpolated, read by the vendored parser inside one `python3 -c` with the feature IDs as argv, an id admitted only when it matches the backend's `(F|NFR)-\d{3}` grammar and its feature file exists (the per-unit security lens's finding, fixed in the one lens-fix iteration), entries outside `[A-Za-z0-9_./*-]` refused and surfaced (pinned; hostile fixture in leg (a)); `<name>` comes from the worktree rule's `[a-z0-9-]` grammar; (3) the auto-reviewer reads PR-authored
   Notes text into its report — the report is conversation, never the gate-parsed section, so
   no parser control; it checks only that an explanation exists, the verifier (F-011 R8) and
   the human judge it (security-4); any other feature's `must:` change is a reject. New
@@ -319,7 +314,9 @@ flip). The baseline reads red ONLY on the three absent nodes.
    carrying an `owns` entry with a shell metacharacter — `wip_limit` absent, the plugin
    loaded from this worktree (`claude --plugin-dir`): (a) `/af:auto 3 --parallel` starts F1
    and F2 at once, F3 waits with `waiting: overlaps F1 (PR #n unmerged)` while F2 runs, F4 is
-   refused and surfaced; the main checkout's `git status` stays clean throughout; each PR's
+   refused and surfaced, and a planted `## Queue` line with a malformed id (`F-001; touch x`)
+   and one with a well-formed id but no feature file are each surfaced as `queue entry
+   refused: <line>` (the re-spawned security lens's finding); the main checkout's `git status` stays clean throughout; each PR's
    diff touches only its own owns plus LOG.md and its feature file; each PR's plan carries a
    real panel `## Review`; (b) each undrafted PR's body carries `## Evidence` with the block
    for its own head SHA and the kept draft text; (c) a fixture unit whose implementer narrows

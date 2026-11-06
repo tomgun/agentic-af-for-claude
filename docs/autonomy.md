@@ -6,7 +6,8 @@ summary: "/af:auto (F-013): the local Queue loop and its CI-mode twin — loop o
 
 The fourth link in the loop `/af:spec` → `/af:plan` → `/af:build` → `/af:done`
 (CLAUDE.md): `/af:auto` runs that same chain, unmodified, over the Queue —
-sequential attempts, one feature in flight at a time, every attempt ending in
+sequential attempts, one feature in flight at a time, or up to `wip_limit`
+with `--parallel`, every attempt ending in
 an opened (never merged) PR or an early, surfaced stop. It ships as two
 surfaces sharing one set of instructions: a local slash command
 (`commands/auto.md`) and a CI workflow
@@ -51,10 +52,8 @@ invoked skill — is what detects the feature's branch carrying its first
 content commit; that is the moment `/af:auto` pushes the branch and opens the
 PR as a draft. Every later comment in the run lands on that same PR.
 
-Sequential-only, one PR in flight per invocation: `N` budgets sequential
-attempts within a single run, never concurrent features. Parallel-PR
-semantics are out of scope for this feature (a future feature's call, if the
-backlog's pace ever demands it).
+Sequential by default; `--parallel` runs up to `wip_limit` features at once
+(the section below).
 
 ### Autonomous commit approval
 
@@ -68,7 +67,9 @@ own instructions intercept the moment and spawn `agents/auto-reviewer.md`
 over the pending diff instead. That agent reads the diff itself (`git
 diff`/`git show`, never a diff pasted into its prompt and trusted
 uninspected), hunts for correctness bugs, ANTIPATTERNS violations, scope
-creep beyond the feature file's own requirements, and secrets, then emits
+creep beyond the feature file's own requirements, and secrets, and lists
+the diff's scope changes, rejecting an unexplained narrowed `must:` or any
+other feature's (R5), then emits
 numbered findings (if any) and exactly one closing line, `verdict: approve |
 reject`. `/af:auto` treats anything other than a literal `verdict: approve`
 line — a crash, a timeout, truncated or malformed output, a missing verdict
@@ -104,7 +105,8 @@ anywhere across all three files a run can execute code from —
 `agents/auto-reviewer.md` (the reviewer agent is a third Bash-capable actor
 in the loop, so the tripwire covers it too, not just the router and the
 workflow). A shipped flip only opens the PR for review (`gh pr ready`,
-undraft) and posts a one-line human-facing summary; it never closes the
+undraft) and posts a one-line human-facing summary — the draft PR carries
+/af:done's `## Evidence` block when undrafted (R6); it never closes the
 loop by merging.
 
 ### What pytest proves here — and what it doesn't
@@ -124,6 +126,21 @@ repo happy-path scenario that must run a genuine `/af:plan` → `/af:build` →
 with the PR open and unmerged. Content truth of any given `auto-reviewer`
 verdict is the same residual trust as the plan-review panel's — owned by
 the human merge review, not by pytest.
+
+## Parallel mode (`--parallel`)
+
+`/af:auto N --parallel` keeps up to `wip_limit` features (`product/af.json`,
+the gate's default when absent) in flight at once so LLM latency stops idling you: each
+feature runs the same per-feature attempt in its own fresh subagent and its
+own worktree, ending in its own PR. A queued feature whose `owns` overlap a
+feature this run started waits until that feature's PR merges — two PRs
+never touch the same files — while later disjoint entries go ahead; any stop
+admits nothing new and lets the live attempts finish. Background attempts
+ask you their permission prompts in the main session, and you merge every
+PR, in any order (two PRs that both append the decision LOG conflict at the
+second merge, and you resolve it there). CI mode and interactive
+`/af:build` stay sequential; the rules are commands/auto.md's parallel
+section.
 
 ## CI mode — `.github/workflows/auto.yml`
 
