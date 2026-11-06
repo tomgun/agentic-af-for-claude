@@ -3,7 +3,7 @@ id: F-012
 title: Build & verify-fix loop (/af:build)
 status: shipped
 parent: null
-blocked: null
+blocked: "ACTIVATION CHECKPOINT unrun (product/plans/F-012-plan.md ## Commits 3): human-run legs (a)-(f) in a scratch clone with the plugin loaded from this worktree (claude --plugin-dir) — the batch proposal as an AskUserQuestion with approve/amend/drop, a free-text approving phrase re-asked unchanged, amend via the follow-up question, requirement IDs in the new test, one headless -p run committing nothing, a planted /af:auto line ignored; record each outcome as a dated Notes line via af spec evolve, clear this field, then /af:done F-012"
 personas: [maintainer]
 owns:
   code: [commands/build.md, skills/implementing/]
