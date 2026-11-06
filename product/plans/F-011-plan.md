@@ -123,10 +123,15 @@ worktree-exit lines included (full-line pinned across six commands).
    >    check --all --strict` at this head: any finding → relay the output verbatim and STOP
    >    before the push (a red wall is never pushed as evidence); green → keep its last line.
    >    `git push -u origin <branch>`. Then `gh pr list --head <branch> --state open --json
-   >    number,body` — an open PR for the branch, draft or not, is filled, never duplicated:
-   >    its body is kept and the evidence block written under a `## Evidence` heading,
-   >    replacing that section when a re-run already wrote one (`gh pr edit <number>
-   >    --body-file`); none open → `gh pr create` with the block as the body. The block carries exactly these elements
+   >    number,body,headRefOid,isCrossRepository` — the PR to fill is the one whose
+   >    `isCrossRepository` is false and whose `headRefOid` equals the commit just pushed
+   >    (`git rev-parse HEAD`); a branch name alone never selects a PR (a fork can open one
+   >    under the same name). Exactly one such PR, draft or not, is filled, never duplicated:
+   >    its body is kept and the evidence block written under a `## Evidence` heading — the
+   >    section running from that heading to the next `## ` heading or the end of the body —
+   >    replaced when a re-run already wrote one; more than one `## Evidence` heading in the
+   >    body, or more than one PR passing the check → relay and STOP (`gh pr edit <number>
+   >    --body-file`); none passing → `gh pr create` with the block as the body. The block carries exactly these elements
    >    and nothing else — no file content, no diff excerpt: `Verified by: ./bin/af check
    >    --all --strict → <that last line> @ <git rev-parse --short HEAD>`; `Verifier:
    >    <verdict> @ <reviewed-sha>` copied from the review the commit carries; every
@@ -161,8 +166,11 @@ resolved it`; step-4 and step-6 slices: `proposed as /af:build's structured ques
 (commands/build.md step 3: the message and the files-changed summary`, `ends the route before
 step 7`; step-7 slice (`7. Push and PR` to `Harvest route`): `runs only after the human's
 \`approve\``, `Re-run \`./bin/af check --all --strict\` at this head`, `a red wall is never
-pushed as evidence`, `gh pr list --head <branch> --state open --json number,body`, `filled,
-never duplicated`, `## Evidence`, `replacing that section when a re-run already wrote one`, `nothing else — no file
+pushed as evidence`, `gh pr list --head <branch> --state open --json
+number,body,headRefOid,isCrossRepository`, `\`headRefOid\` equals the commit just pushed`, `a
+branch name alone never selects a PR`, `filled, never duplicated`, `## Evidence`, `to the next
+\`## \` heading or the end of the body`, `more than one \`## Evidence\` heading in the body, or
+more than one PR passing the check → relay and STOP`, `nothing else — no file
 content, no diff excerpt`, `Verified by: ./bin/af check --all --strict →`, `@ <git rev-parse
 --short HEAD>`, `Verifier: <verdict> @ <reviewed-sha>`, `every \`manual: true\` outcome
 verbatim`, `docs/screenshots/<ID>/`, `git rev-parse <reviewed-sha>`, `gh repo view --json nameWithOwner`,
@@ -331,9 +339,14 @@ R1–R5: unchanged, their nodes keep passing — the implementer runs the whole 
   feature file the verifier already reads whole, no new limit; disclosure: not applicable —
   same file, same readers (r2-security-3). (3) The route
   now pushes and creates or edits a PR — elevation: runs only after the human's `approve` on
-  the review commit, `drop` ends the route first (pinned); tampering: an existing body is
-  kept and the block appended, never replaced; repudiation: the block names the SHA the wall
-  ran at; DoS: `gh`/push failure stops the route. (4) The PR body is a new destination —
+  the review commit, `drop` ends the route first (pinned); spoofing: the PR to fill is
+  selected by `headRefOid` equal to the pushed commit and `isCrossRepository` false, never by
+  branch name alone (a fork's PR under the same name is never filled), more than one match a
+  STOP (pinned — the per-unit security lens's finding, fixed in the one lens-fix iteration);
+  tampering: an existing body is kept and only the `## Evidence` section — heading to the
+  next `## ` or the end — is replaced, a body with two such headings a STOP (pinned);
+  repudiation: the block names the SHA the wall ran at; DoS: `gh`/push failure stops the
+  route. (4) The PR body is a new destination —
   disclosure: it carries only the named elements, no file content or diff excerpt (pinned);
   the human is told at the question that their words are copied there (pinned); readers are
   the repo's — public if the repo is; screenshots: the control is /af:build's commit question,

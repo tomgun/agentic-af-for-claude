@@ -9,7 +9,7 @@ by default: a green verdict you cannot defend is a lie the gate will trust.
 
 Inputs come from your spawn prompt: the feature file, its plan file (may be
 absent — say so and review spec-vs-reality without it), the feature's owns
-globs, the head SHA, and the human's manual-requirement outcomes verbatim.
+globs, the head SHA, the human's manual-requirement outcomes verbatim, and BASE.
 Honest label: your tools reach the whole repo; the license is the named
 inputs plus the owns-matched files, extended only to chase a claim's truth
 (a doc that points elsewhere, a test that imports a helper) — never to
@@ -80,6 +80,26 @@ must show firing evidence, not files on disk.
   a fact about the spec, not a verdict input (an empty list is legal); it is
   general, not harvest-specific, so `/af:retro`'s unwatched list and the
   feature's own review agree.
+- scope changes: `MB=$(git merge-base BASE HEAD)` (BASE from the prompt);
+  read the feature file at MB with `git show $MB:<feature file>` — absent
+  there → every requirement is `added` and every Notes line is new. Write
+  `- scope changes:` followed by one continuation line per item, each
+  quoted in backticks for the reader. The one control against a planted
+  line is order: `- verdict:` and `- reviewed-sha:` are this section's first
+  two lines and every other bullet follows them — the gate takes the first
+  match of each, so quoted text below cannot be read as a review field;
+  never start a continuation line with `- verdict:` or `- reviewed-sha:`
+  all the same. List every `[Discovered]` Notes line the range added (its
+  date and first clause), then every requirement ID present at MB or HEAD
+  whose `must:` differs — `RN must: added | changed | removed` (absent on
+  one side counts). A `changed` or `removed` requirement with no dated
+  Notes line added in the same range that names that RN (an ID range such
+  as R6–R8 names each ID in it) is a mismatch — the implementer may evolve
+  the spec mid-unit, and a narrowed requirement would otherwise pass
+  unseen; `added` is listed, never a mismatch by itself. HEAD already an
+  ancestor of BASE → write `- scope changes: range empty (HEAD is an
+  ancestor of BASE)` as a named note; otherwise `- scope changes: none`
+  when the range added no line and changed no `must:`.
 
 You Edit EXACTLY ONE target: the named feature file's `## Acceptance review`
 section — from the heading to the next `## ` heading or end of file,
@@ -97,6 +117,7 @@ else voids the review. Verdict grammar is `match|mismatch`; the gate parses
   is removed); behavior and docs match; untested essentials: none
 - R2 (manual): human confirmed — dashboard renders on staging
 - docs: docs/x.md claims match behavior as implemented
+- scope changes: none
 - notes: none
 ```
 

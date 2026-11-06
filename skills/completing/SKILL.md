@@ -54,7 +54,10 @@ human accepts by merging.
    and passed in the spawn prompt. No human answer = unconfirmed → the
    verifier writes mismatch. Never auto-confirmed — a headless session
    (F-013 territory) without a human therefore cannot flip a feature with
-   manual requirements, by design.
+   manual requirements, by design. Each requirement is one AskUserQuestion
+   with options exactly `confirmed` / `not confirmed` / `cannot verify now`
+   (commands/done.md step 2 carries the contract); anything but `confirmed`
+   is unconfirmed.
 4. **Verifier**: record `head=$(git rev-parse HEAD)`, spawn the `verifier`
    subagent fresh-context. It is the ONLY writer of `verdict:` and
    `reviewed-sha:` — the session NEVER writes or edits those lines
@@ -81,9 +84,22 @@ human accepts by merging.
    separate state commit, never a separate PR. Then `./bin/af check --fast
    --changed`; relay findings VERBATIM — any finding after the flip commit
    means the flip is UNSOUND: amend or revert it and re-run from step 2.
+8. **Push and PR**: after the human's `approve` on the review commit —
+   re-run the wall at this head, push, fill the open PR for the branch
+   (never a second PR) — only a same-repo PR whose head is the pushed
+   commit, never one matched by branch name alone — or create one; the
+   evidence block, under
+   `## Evidence`, carries only: `Verified by:` (the wall's last line and the
+   short SHA it ran at), `Verifier:` (verdict and reviewed-sha), manual
+   outcomes verbatim, screenshots under `docs/screenshots/<ID>/` linked to
+   the reviewed commit for a ux-usability feature; the evolve shape runs
+   this step after its review commit; commands/done.md step 7 is the owner
+   of this contract.
 
 Every commit in this sequence is proposed to the human for approval per the
-constitution; the flip commit is never made without it.
+constitution; the flip commit is never made without it — as /af:build's
+structured question (commands/build.md step 3: `approve` / `amend` /
+`drop`); `drop` ends the route.
 
 ## What is structural, what is prose
 
@@ -94,7 +110,7 @@ constitution; the flip commit is never made without it.
   (`af check --all --strict`).
 - **Prose + checkpoint + evidence (session-side)**: everything above — the
   ordering, the stop-on-red, the specialist diff panel and its stop, the
-  one-writer rule, the manual protocol. pytest pins these as content
+  one-writer rule, the manual protocol, the push-and-PR body. pytest pins these as content
   tripwires; the activation checkpoint proves a fresh session fires them;
   the committed review is the file evidence that the verifier actually ran
   (a skipped invocation is detectable).

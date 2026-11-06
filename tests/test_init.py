@@ -707,7 +707,7 @@ def test_no_plugin_root_doc_reads():
     assert ("agents/critic.md", "docs/ANTIPATTERNS.md") in doc_paths  # the sweep sees reads
     unresolved = {(rel, p) for rel, p in doc_paths
                   if p not in init.DOC_FOOTPRINT
-                  and not p.startswith((init.LENS_DIR, "docs/domain/"))
+                  and not p.startswith((init.LENS_DIR, "docs/domain/", "docs/screenshots/"))
                   and (rel, p) not in DOC_PATH_EXEMPT}
     assert unresolved == set(), sorted(unresolved)
     assert ("agents/advocate.md", 9) in rules
